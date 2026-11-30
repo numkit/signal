@@ -50,10 +50,15 @@ Value runDctLines(const Value &x, keel::i32 n, keel::i32 dim, keel::i32 type, bo
         }
         for (keel::usize i = copyN; i < nOut; ++i) inBuf[i] = 0.0;
 
+        const keel::signal::DctType dtype =
+            (type == 1) ? keel::signal::DctType::Type1
+            : (type == 3) ? keel::signal::DctType::Type3
+            : (type == 4) ? keel::signal::DctType::Type4
+                          : keel::signal::DctType::Type2;
         if (inverse) {
-            (void)keel::signal::idct(inBuf.as_ref(), outBuf.as_mut_ref(), type, mr);
+            (void)keel::signal::idct(inBuf.as_ref(), dtype, outBuf.as_mut_ref(), mr);
         } else {
-            (void)keel::signal::dct(inBuf.as_ref(), outBuf.as_mut_ref(), type, mr);
+            (void)keel::signal::dct(inBuf.as_ref(), dtype, outBuf.as_mut_ref(), mr);
         }
 
         if (d == 1) {
@@ -73,7 +78,7 @@ Value dct(const Value &x, keel::Allocator *mr) {
     auto r = createLike(x, ValueType::DOUBLE, mr);
     if (N == 0) return r;
     (void)keel::signal::dct(keel::ArrayRef<keel::f64>(x.doubleData(), N),
-                            keel::MutArrayRef<keel::f64>(r.doubleDataMut(), N), 2, mr);
+                            keel::MutArrayRef<keel::f64>(r.doubleDataMut(), N), mr);
     return r;
 }
 
@@ -82,7 +87,7 @@ Value idct(const Value &x, keel::Allocator *mr) {
     auto r = createLike(x, ValueType::DOUBLE, mr);
     if (N == 0) return r;
     (void)keel::signal::idct(keel::ArrayRef<keel::f64>(x.doubleData(), N),
-                             keel::MutArrayRef<keel::f64>(r.doubleDataMut(), N), 2, mr);
+                             keel::MutArrayRef<keel::f64>(r.doubleDataMut(), N), mr);
     return r;
 }
 

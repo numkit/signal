@@ -72,14 +72,14 @@ Value fillgaps(const Value &x, keel::usize maxlen, keel::usize order, keel::Allo
         keel::c64 *dst = r.complexDataMut();
         const keel::usize R = x.dims().rows();
         if (R <= 1 || x.dims().isVector()) {
-            (void)keel::signal::fillgaps_c64(keel::ArrayRef<keel::c64>(src, total), maxlen, order,
-                                             keel::MutArrayRef<keel::c64>(dst, total), mr);
+            (void)keel::signal::fillgaps(keel::ArrayRef<keel::c64>(src, total), maxlen, order,
+                                         keel::MutArrayRef<keel::c64>(dst, total), mr);
         } else {
             const keel::usize ncols = total / R;
             for (keel::usize c = 0; c < ncols; ++c) {
-                (void)keel::signal::fillgaps_c64(keel::ArrayRef<keel::c64>(src + c * R, R),
-                                                 maxlen, order,
-                                                 keel::MutArrayRef<keel::c64>(dst + c * R, R), mr);
+                (void)keel::signal::fillgaps(keel::ArrayRef<keel::c64>(src + c * R, R),
+                                             maxlen, order,
+                                             keel::MutArrayRef<keel::c64>(dst + c * R, R), mr);
             }
         }
         return r;

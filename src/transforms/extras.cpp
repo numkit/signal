@@ -60,7 +60,8 @@ Value dftmtx(keel::usize N, keel::Allocator *mr)
         throw Error("dftmtx: N must be positive",
                      0, 0, "dftmtx", "", "numkit:dftmtx:badN");
     auto out = Value::complexMatrix(N, N, mr);
-    (void)keel::signal::dftmtx(N, keel::MutArrayRef<keel::c64>(out.complexDataMut(), N * N));
+    (void)keel::signal::dftmtx(
+        keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(out.complexDataMut(), N * N), N, N));
     return out;
 }
 
@@ -143,8 +144,9 @@ Value cceps(const Value &x, keel::f64 *ndOut, keel::Allocator *mr)
     if (n == 0) return out;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto xv = readReal(x, scratch.allocator());
-    (void)keel::signal::cceps(xv.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), n),
-                              ndOut, scratch.allocator());
+    const auto nd_res = keel::signal::cceps(
+        xv.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), n), scratch.allocator());
+    if (ndOut && nd_res.is_ok()) *ndOut = *nd_res;
     return out;
 }
 

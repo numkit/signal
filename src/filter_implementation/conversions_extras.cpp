@@ -27,7 +27,7 @@ namespace {
 Value rowFromVec(keel::ArrayRef<keel::f64> v, keel::Allocator *mr)
 {
     auto out = Value::matrix(1, v.size(), ValueType::DOUBLE, mr);
-    if (!v.empty()) keel::copy_n(out.doubleDataMut(), v.data(), v.size());
+    if (!v.empty()) keel::copy_n(v.data(), v.size(), out.doubleDataMut());
     return out;
 }
 
@@ -94,8 +94,10 @@ sos2tf(const Value &sos, keel::f64 g, keel::Allocator *mr)
     const keel::usize L = sos.dims().rows();
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto sBuf = readColMajorReal(sos, scratch.allocator());
-    keel::signal::TfResult tf;
-    (void)keel::signal::sos2tf(sBuf.as_ref(), L, g, tf, scratch.allocator());
+    auto tf_opt = keel::signal::sos2tf(
+        keel::MatRef<keel::f64>(sBuf.as_ref(), L, 6), g, scratch.allocator());
+    const keel::signal::TfResult tf =
+        tf_opt.is_ok() ? keel::move(*tf_opt) : keel::signal::TfResult(scratch.allocator());
     return keel::make_tuple(rowFromVec(tf.b.as_ref(), mr), rowFromVec(tf.a.as_ref(), mr));
 }
 
@@ -106,8 +108,10 @@ sos2zp(const Value &sos, keel::f64 g, keel::Allocator *mr)
     const keel::usize L = sos.dims().rows();
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto sBuf = readColMajorReal(sos, scratch.allocator());
-    keel::signal::ZpkResult zpk;
-    (void)keel::signal::sos2zp(sBuf.as_ref(), L, g, zpk, scratch.allocator());
+    auto zpk_opt = keel::signal::sos2zp(
+        keel::MatRef<keel::f64>(sBuf.as_ref(), L, 6), g, scratch.allocator());
+    const keel::signal::ZpkResult zpk =
+        zpk_opt.is_ok() ? keel::move(*zpk_opt) : keel::signal::ZpkResult(scratch.allocator());
     return keel::make_tuple(complexColFromVec(zpk.z.as_ref(), mr),
                             complexColFromVec(zpk.p.as_ref(), mr),
                             zpk.k);
@@ -137,17 +141,18 @@ tf2ss(const Value &b, const Value &a, keel::Allocator *mr)
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto bv = readColMajorReal(b, scratch.allocator());
     auto av = readColMajorReal(a, scratch.allocator());
-    keel::signal::StateSpaceResult ss;
-    (void)keel::signal::tf2ss(bv.as_ref(), av.as_ref(), ss, scratch.allocator());
+    auto ss_opt = keel::signal::tf2ss(bv.as_ref(), av.as_ref(), scratch.allocator());
+    const keel::signal::StateSpaceResult ss =
+        ss_opt.is_ok() ? keel::move(*ss_opt) : keel::signal::StateSpaceResult(scratch.allocator());
 
     const keel::usize N = ss.order;
     auto AVal = Value::matrix(N, N, ValueType::DOUBLE, mr);
     auto BVal = Value::matrix(N, 1, ValueType::DOUBLE, mr);
     auto CVal = Value::matrix(1, N, ValueType::DOUBLE, mr);
     if (N > 0) {
-        keel::copy_n(AVal.doubleDataMut(), ss.a_col_major.data(), N * N);
-        keel::copy_n(BVal.doubleDataMut(), ss.b.data(), N);
-        keel::copy_n(CVal.doubleDataMut(), ss.c.data(), N);
+        keel::copy_n(ss.a.data(), N * N, AVal.doubleDataMut());
+        keel::copy_n(ss.b.data(), N, BVal.doubleDataMut());
+        keel::copy_n(ss.c.data(), N, CVal.doubleDataMut());
     }
     return keel::make_tuple(keel::move(AVal), keel::move(BVal),
                             keel::move(CVal), Value::scalar(ss.d, mr));
@@ -167,12 +172,21 @@ ss2tf(const Value &A, const Value &B, const Value &C, keel::f64 D, keel::Allocat
         throw Error("ss2tf: C must be 1xN",
                      0, 0, "ss2tf", "", "numkit:ss2tf:badShape");
 
+    if (N == 0) {
+        const keel::f64 b1[1] = {D};
+        const keel::f64 a1[1] = {1.0};
+        return keel::make_tuple(rowFromVec(keel::ArrayRef<keel::f64>(b1, 1), mr),
+                                rowFromVec(keel::ArrayRef<keel::f64>(a1, 1), mr));
+    }
+
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto Av = readColMajorReal(A, scratch.allocator());
     auto Bv = readColMajorReal(B, scratch.allocator());
     auto Cv = readColMajorReal(C, scratch.allocator());
-    keel::signal::TfResult tf;
-    (void)keel::signal::ss2tf(Av.as_ref(), N, Bv.as_ref(), Cv.as_ref(), D, tf, scratch.allocator());
+    auto tf_opt = keel::signal::ss2tf(
+        keel::MatRef<keel::f64>(Av.as_ref(), N, N), Bv.as_ref(), Cv.as_ref(), D, scratch.allocator());
+    const keel::signal::TfResult tf =
+        tf_opt.is_ok() ? keel::move(*tf_opt) : keel::signal::TfResult(scratch.allocator());
     return keel::make_tuple(rowFromVec(tf.b.as_ref(), mr), rowFromVec(tf.a.as_ref(), mr));
 }
 

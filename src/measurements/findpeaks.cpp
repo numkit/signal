@@ -30,19 +30,20 @@ findpeaksImpl(const Value &x, const keel::f64 *locArr, const PeakOpts &opt,
     kopt.use_min_dist     = opt.useMinDist;
     kopt.min_dist         = opt.minDist;
     kopt.max_peaks        = keel::as<keel::i32>(opt.nPeaks);
-    kopt.sort_mode        = (opt.sortMode == 1) ? keel::signal::PeakSort::kAscend
-                          : (opt.sortMode == 2) ? keel::signal::PeakSort::kDescend
-                                                : keel::signal::PeakSort::kNone;
-    kopt.width_ref        = (opt.widthRef == 1) ? keel::signal::PeakWidthRef::kHalfHeight
-                                                : keel::signal::PeakWidthRef::kHalfProm;
+    kopt.sort_mode        = (opt.sortMode == 1) ? keel::signal::PeakSort::Ascend
+                          : (opt.sortMode == 2) ? keel::signal::PeakSort::Descend
+                                                : keel::signal::PeakSort::None;
+    kopt.width_ref        = (opt.widthRef == 1) ? keel::signal::PeakWidthRef::HalfHeight
+                                                : keel::signal::PeakWidthRef::HalfProm;
 
     const keel::usize n = x.numel();
     keel::ArrayRef<keel::f64> xRef(n > 0 ? x.doubleData() : nullptr, n);
     keel::ArrayRef<keel::f64> locRef(locArr ? locArr : nullptr, locArr ? n : 0);
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    keel::signal::PeakResult res;
-    (void)keel::signal::findpeaks(xRef, locRef, kopt, res, scratch.allocator());
+    auto res_opt = keel::signal::findpeaks(xRef, locRef, kopt, scratch.allocator());
+    const keel::signal::PeakResult res =
+        res_opt.is_ok() ? keel::move(*res_opt) : keel::signal::PeakResult(scratch.allocator());
 
     const keel::usize keepN = res.values.size();
     const bool col = (x.dims().ndim() == 2 && x.dims().dim(0) > 1 && x.dims().dim(1) == 1);
@@ -56,7 +57,13 @@ findpeaksImpl(const Value &x, const keel::f64 *locArr, const PeakOpts &opt,
     Value proms = makeRowOrCol(keepN);
     if (keepN > 0) {
         keel::copy(res.values.begin(), res.values.end(), vals.doubleDataMut());
-        keel::copy(res.locations.begin(), res.locations.end(), locs.doubleDataMut());
+        keel::f64 *ld = locs.doubleDataMut();
+        if (locArr == nullptr) {
+            for (keel::usize i = 0; i < keepN; ++i)
+                ld[i] = res.locations[i] + 1.0;
+        } else {
+            keel::copy(res.locations.begin(), res.locations.end(), ld);
+        }
         keel::copy(res.widths.begin(), res.widths.end(), wids.doubleDataMut());
         keel::copy(res.prominences.begin(), res.prominences.end(), proms.doubleDataMut());
     }

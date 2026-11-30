@@ -56,7 +56,7 @@ periodogram(const Value &x, const Value &window, keel::usize nfft, keel::f64 fs,
     if (isCplx) {
         auto Pxx = Value::matrix(nfft, 1, ValueType::DOUBLE, mr);
         auto F   = Value::matrix(nfft, 1, ValueType::DOUBLE, mr);
-        (void)keel::signal::periodogram_c64(
+        (void)keel::signal::periodogram(
             keel::ArrayRef<keel::c64>(x.complexData(), N), winRef, nfft, fs,
             keel::MutArrayRef<keel::f64>(Pxx.doubleDataMut(), nfft),
             keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nfft),
@@ -120,7 +120,7 @@ pwelch(const Value &x, const Value &window, keel::usize noverlap, keel::usize nf
     if (isCplx) {
         auto Pxx = Value::matrix(nfft, 1, ValueType::DOUBLE, mr);
         auto F   = Value::matrix(nfft, 1, ValueType::DOUBLE, mr);
-        (void)keel::signal::pwelch_c64(
+        (void)keel::signal::pwelch(
             keel::ArrayRef<keel::c64>(x.complexData(), nx), win.as_ref(), noverlap, nfft, fs,
             keel::MutArrayRef<keel::f64>(Pxx.doubleDataMut(), nfft),
             keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nfft),

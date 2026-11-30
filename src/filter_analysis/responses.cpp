@@ -39,9 +39,8 @@ keel::usize impzlength(const Value &b, const Value &a, keel::Allocator *mr)
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto bv = readReal(b, scratch.allocator());
     auto av = readReal(a, scratch.allocator());
-    keel::usize outLen = 1;
-    (void)keel::signal::impzlength(bv.as_ref(), av.as_ref(), outLen, scratch.allocator());
-    return outLen;
+    const auto res = keel::signal::impzlength(bv.as_ref(), av.as_ref(), scratch.allocator());
+    return res.value_or(1);
 }
 
 keel::Tuple<Value, Value>

@@ -112,16 +112,18 @@ Value xcorr2(const Value &A, const Value &B, keel::Allocator *mr)
     if (anyCplx) {
         auto toC = [&](const Value &v) {
             keel::Array<keel::c64> buf(v.numel(), scratch.allocator());
-            if (v.isComplex()) keel::copy_n(buf.data(), v.complexData(), v.numel());
+            if (v.isComplex()) keel::copy_n(v.complexData(), v.numel(), buf.data());
             else for (keel::usize i = 0; i < v.numel(); ++i) buf[i] = keel::c64(v.elemAsDouble(i), 0.0);
             return buf;
         };
         auto ac = toC(A);
         auto bc = toC(B);
         auto outC = Value::matrix(rOut, cOut, ValueType::COMPLEX, mr);
-        (void)keel::signal::xcorr2_c64(
-            ac.as_ref(), rA, cA, bc.as_ref(), rB, cB,
-            keel::MutArrayRef<keel::c64>(outC.complexDataMut(), rOut * cOut));
+        (void)keel::signal::xcorr2(
+            keel::MatRef<keel::c64>(ac.as_ref(), rA, cA),
+            keel::MatRef<keel::c64>(bc.as_ref(), rB, cB),
+            keel::MutMatRef<keel::c64>(
+                keel::MutArrayRef<keel::c64>(outC.complexDataMut(), rOut * cOut), rOut, cOut));
         return outC;
     }
 
@@ -129,8 +131,10 @@ Value xcorr2(const Value &A, const Value &B, keel::Allocator *mr)
     auto br = readRealVec(B, scratch.allocator());
     auto out = Value::matrix(rOut, cOut, ValueType::DOUBLE, mr);
     (void)keel::signal::xcorr2(
-        ar.as_ref(), rA, cA, br.as_ref(), rB, cB,
-        keel::MutArrayRef<keel::f64>(out.doubleDataMut(), rOut * cOut),
+        keel::MatRef<keel::f64>(ar.as_ref(), rA, cA),
+        keel::MatRef<keel::f64>(br.as_ref(), rB, cB),
+        keel::MutMatRef<keel::f64>(
+            keel::MutArrayRef<keel::f64>(out.doubleDataMut(), rOut * cOut), rOut, cOut),
         scratch.allocator());
     return detail::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
 }
@@ -140,9 +144,8 @@ keel::i64 finddelay(const Value &x, const Value &y, keel::i64 max_lag, keel::All
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto xv = readRealVec(x, scratch.allocator());
     auto yv = readRealVec(y, scratch.allocator());
-    keel::i64 delay = 0;
-    (void)keel::signal::finddelay(xv.as_ref(), yv.as_ref(), max_lag, delay, scratch.allocator());
-    return delay;
+    const auto res = keel::signal::finddelay(xv.as_ref(), yv.as_ref(), max_lag, scratch.allocator());
+    return res.value_or(0);
 }
 
 keel::Tuple<Value, Value>

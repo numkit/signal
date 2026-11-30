@@ -51,7 +51,7 @@ freqz(const Value &b, const Value &a, keel::usize npts, bool whole, keel::f64 fs
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         auto bc = asComplexBuf(b, scratch.allocator());
         auto ac = asComplexBuf(a, scratch.allocator());
-        (void)keel::signal::freqz_grid_c64(
+        (void)keel::signal::freqz_grid(
             bc.as_ref(), ac.as_ref(), npts, whole, fs,
             keel::MutArrayRef<keel::c64>(H.complexDataMut(), npts),
             keel::MutArrayRef<keel::f64>(W.doubleDataMut(), npts));
@@ -74,13 +74,13 @@ freqz(const Value &b, const Value &a, const Value &wvec, keel::Allocator *mr)
     auto W = Value::matrix(rows, cols, ValueType::DOUBLE, mr);
     auto H = Value::complexMatrix(rows, cols, mr);
     if (n > 0) {
-        keel::copy_n(W.doubleDataMut(), wvec.doubleData(), n);
+        keel::copy_n(wvec.doubleData(), n, W.doubleDataMut());
     }
     if (b.isComplex() || a.isComplex()) {
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         auto bc = asComplexBuf(b, scratch.allocator());
         auto ac = asComplexBuf(a, scratch.allocator());
-        (void)keel::signal::freqz_c64(
+        (void)keel::signal::freqz(
             bc.as_ref(), ac.as_ref(),
             keel::ArrayRef<keel::f64>(wvec.doubleData(), n),
             keel::MutArrayRef<keel::c64>(H.complexDataMut(), n));
@@ -103,7 +103,7 @@ phasez(const Value &b, const Value &a, keel::usize npts, keel::f64 fs, keel::All
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         auto bc = asComplexBuf(b, scratch.allocator());
         auto ac = asComplexBuf(a, scratch.allocator());
-        (void)keel::signal::phasez_c64(
+        (void)keel::signal::phasez(
             bc.as_ref(), ac.as_ref(), npts, fs,
             keel::MutArrayRef<keel::f64>(phi.doubleDataMut(), npts),
             keel::MutArrayRef<keel::f64>(W.doubleDataMut(), npts));

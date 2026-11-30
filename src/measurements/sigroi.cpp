@@ -42,7 +42,7 @@ keel::Array<keel::signal::SigRoi> readRois(const Value &roi, keel::Allocator *mr
     const keel::usize n = roi.dims().rows();
     keel::Array<keel::signal::SigRoi> out(n, keel::signal::SigRoi{}, mr);
     for (keel::usize i = 0; i < n; ++i) {
-        out[i] = keel::signal::SigRoi{roiStart(roi, i), roiEnd(roi, i)};
+        out[i] = keel::signal::SigRoi{roiStart(roi, i) - 1, roiEnd(roi, i) - 1};
     }
     return out;
 }
@@ -54,8 +54,8 @@ Value roisToValue(keel::ArrayRef<keel::signal::SigRoi> rois, bool narrowSingle, 
     if (m == 0) return detail::narrowDoubleToSingleIf(keel::move(out), narrowSingle, mr);
     keel::f64 *od = out.doubleDataMut();
     for (keel::usize i = 0; i < m; ++i) {
-        od[i + 0 * m] = keel::as<keel::f64>(rois[i].start);
-        od[i + 1 * m] = keel::as<keel::f64>(rois[i].end);
+        od[i + 0 * m] = keel::as<keel::f64>(rois[i].start + 1);
+        od[i + 1 * m] = keel::as<keel::f64>(rois[i].end + 1);
     }
     return detail::narrowDoubleToSingleIf(keel::move(out), narrowSingle, mr);
 }
@@ -86,9 +86,8 @@ Value binmask2sigroi(const Value &m, keel::Allocator *mr)
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     keel::Array<keel::u8> mask(L, keel::u8{0}, scratch.allocator());
     for (keel::usize i = 0; i < L; ++i) mask[i] = truthyAt(m, i) ? 1 : 0;
-    keel::Array<keel::signal::SigRoi> rois(scratch.allocator());
-    (void)keel::signal::binmask2sigroi(mask.as_ref(), rois, scratch.allocator());
-    return roisToValue(rois.as_ref(), false, mr);
+    const auto res = keel::signal::binmask2sigroi(mask.as_ref(), scratch.allocator());
+    return res.is_ok() ? roisToValue(res->as_ref(), false, mr) : roisToValue({}, false, mr);
 }
 
 Value sigroi2binmask(const Value &roi, keel::i64 len_user, keel::Allocator *mr)
@@ -99,11 +98,10 @@ Value sigroi2binmask(const Value &roi, keel::i64 len_user, keel::Allocator *mr)
                     0, 0, "sigroi2binmask", "", "numkit:sigroi2binmask:lenPositive");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto rois = readRois(roi, scratch.allocator());
-    keel::Array<keel::u8> mask(scratch.allocator());
-    (void)keel::signal::sigroi2binmask(rois.as_ref(), len_user, mask, scratch.allocator());
-    const keel::usize len = mask.size();
+    const auto res = keel::signal::sigroi2binmask(rois.as_ref(), len_user, scratch.allocator());
+    const keel::usize len = res.is_ok() ? res->size() : 0;
     Value out = Value::matrix(len, len == 0 ? 0 : 1, ValueType::LOGICAL, mr);
-    if (len > 0) keel::copy_n(out.logicalDataMut(), mask.data(), len);
+    if (len > 0) keel::copy_n(res->data(), len, out.logicalDataMut());
     return out;
 }
 
@@ -115,9 +113,9 @@ Value extendsigroi(const Value &roi, keel::i64 Lpre, keel::i64 Lpost, keel::Allo
                     0, 0, "extendsigroi", "", "numkit:extendsigroi:nonnegative");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto rois = readRois(roi, scratch.allocator());
-    keel::Array<keel::signal::SigRoi> outRois(scratch.allocator());
-    (void)keel::signal::extendsigroi(rois.as_ref(), Lpre, Lpost, outRois, scratch.allocator());
-    return roisToValue(outRois.as_ref(), roi.type() == ValueType::SINGLE, mr);
+    const auto res = keel::signal::extendsigroi(rois.as_ref(), Lpre, Lpost, scratch.allocator());
+    const bool isSingle = (roi.type() == ValueType::SINGLE);
+    return res.is_ok() ? roisToValue(res->as_ref(), isSingle, mr) : roisToValue({}, isSingle, mr);
 }
 
 Value shortensigroi(const Value &roi, keel::i64 Lpre, keel::i64 Lpost, keel::Allocator *mr)
@@ -125,9 +123,9 @@ Value shortensigroi(const Value &roi, keel::i64 Lpre, keel::i64 Lpost, keel::All
     sigroi_argcheck(roi, "shortensigroi");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto rois = readRois(roi, scratch.allocator());
-    keel::Array<keel::signal::SigRoi> outRois(scratch.allocator());
-    (void)keel::signal::shortensigroi(rois.as_ref(), Lpre, Lpost, outRois, scratch.allocator());
-    return roisToValue(outRois.as_ref(), roi.type() == ValueType::SINGLE, mr);
+    const auto res = keel::signal::shortensigroi(rois.as_ref(), Lpre, Lpost, scratch.allocator());
+    const bool isSingle = (roi.type() == ValueType::SINGLE);
+    return res.is_ok() ? roisToValue(res->as_ref(), isSingle, mr) : roisToValue({}, isSingle, mr);
 }
 
 Value mergesigroi(const Value &roi, keel::i64 sep, keel::Allocator *mr)
@@ -138,9 +136,9 @@ Value mergesigroi(const Value &roi, keel::i64 sep, keel::Allocator *mr)
                     0, 0, "mergesigroi", "", "numkit:mergesigroi:nonnegative");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto rois = readRois(roi, scratch.allocator());
-    keel::Array<keel::signal::SigRoi> outRois(scratch.allocator());
-    (void)keel::signal::mergesigroi(rois.as_ref(), sep, outRois, scratch.allocator());
-    return roisToValue(outRois.as_ref(), roi.type() == ValueType::SINGLE, mr);
+    const auto res = keel::signal::mergesigroi(rois.as_ref(), sep, scratch.allocator());
+    const bool isSingle = (roi.type() == ValueType::SINGLE);
+    return res.is_ok() ? roisToValue(res->as_ref(), isSingle, mr) : roisToValue({}, isSingle, mr);
 }
 
 Value removesigroi(const Value &roi, keel::i64 maxLen, keel::Allocator *mr)
@@ -148,9 +146,9 @@ Value removesigroi(const Value &roi, keel::i64 maxLen, keel::Allocator *mr)
     sigroi_argcheck(roi, "removesigroi");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto rois = readRois(roi, scratch.allocator());
-    keel::Array<keel::signal::SigRoi> outRois(scratch.allocator());
-    (void)keel::signal::removesigroi(rois.as_ref(), maxLen, outRois, scratch.allocator());
-    return roisToValue(outRois.as_ref(), roi.type() == ValueType::SINGLE, mr);
+    const auto res = keel::signal::removesigroi(rois.as_ref(), maxLen, scratch.allocator());
+    const bool isSingle = (roi.type() == ValueType::SINGLE);
+    return res.is_ok() ? roisToValue(res->as_ref(), isSingle, mr) : roisToValue({}, isSingle, mr);
 }
 
 Value extractsigroi(const Value &x, const Value &roi, bool concat, keel::Allocator *mr)

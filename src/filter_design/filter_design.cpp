@@ -62,19 +62,17 @@ butter(keel::i32 N, keel::f64 Wn, keel::StringRef type, keel::Allocator *mr)
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const keel::f64 wn_arr[1] = {Wn};
-    const auto ftype = (type == "low") ? keel::signal::FilterType::kLowpass
-                                       : keel::signal::FilterType::kHighpass;
-    keel::signal::TfResult tf{
-        keel::Array<keel::f64>(scratch.allocator()),
-        keel::Array<keel::f64>(scratch.allocator()),
-    };
-    (void)keel::signal::butter(N, keel::ArrayRef<keel::f64>(wn_arr, 1), ftype, false, tf,
-                               scratch.allocator());
+    const auto ftype = (type == "low") ? keel::signal::FilterType::Lowpass
+                                       : keel::signal::FilterType::Highpass;
+    auto tf_res = keel::signal::butter(
+        N, keel::ArrayRef<keel::f64>(wn_arr, 1), ftype, false, scratch.allocator());
+    const keel::signal::TfResult tf =
+        tf_res.is_ok() ? keel::move(*tf_res) : keel::signal::TfResult(scratch.allocator());
 
     Value bv = Value::matrix(1, tf.b.size(), ValueType::DOUBLE, mr);
     Value av = Value::matrix(1, tf.a.size(), ValueType::DOUBLE, mr);
-    keel::copy_n(bv.doubleDataMut(), tf.b.data(), tf.b.size());
-    keel::copy_n(av.doubleDataMut(), tf.a.data(), tf.a.size());
+    if (!tf.b.empty()) keel::copy_n(tf.b.data(), tf.b.size(), bv.doubleDataMut());
+    if (!tf.a.empty()) keel::copy_n(tf.a.data(), tf.a.size(), av.doubleDataMut());
     return keel::make_tuple(keel::move(bv), keel::move(av));
 }
 
@@ -86,13 +84,13 @@ Value firls(keel::i32 N, const Value &Farg, const Value &Aarg,
         throw Error("firls: filter order must be a positive integer",
                     0, 0, "firls", "", "numkit:firls:badOrder");
 
-    keel::signal::FirFtype kftype = keel::signal::FirFtype::kStandard;
+    keel::signal::FirFtype kftype = keel::signal::FirFtype::Standard;
     if (!ftype.empty()) {
         keel::String fl;
         fl.reserve(ftype.size());
         for (char c : ftype) fl.push_back(keel::to_ascii_lower(c));
-        if (fl == "hilbert" || fl == "h")             kftype = keel::signal::FirFtype::kHilbert;
-        else if (fl == "differentiator" || fl == "d") kftype = keel::signal::FirFtype::kDifferentiator;
+        if (fl == "hilbert" || fl == "h")             kftype = keel::signal::FirFtype::Hilbert;
+        else if (fl == "differentiator" || fl == "d") kftype = keel::signal::FirFtype::Differentiator;
         else
             throw Error("firls: ftype must be 'hilbert' or 'differentiator'",
                         0, 0, "firls", "", "numkit:firls:badFtype");
@@ -141,7 +139,7 @@ Value firls(keel::i32 N, const Value &Farg, const Value &Aarg,
         N, Fv.as_ref(), Av.as_ref(), Wv.as_ref(), kftype,
         keel::MutArrayRef<keel::f64>(bv.doubleDataMut(), len),
         scratch.allocator());
-    if (st != keel::signal::SignalStatus::kOk)
+    if (!st.is_ok())
         throw Error("firls: Q matrix is not positive-definite",
                     0, 0, "firls", "", "numkit:firls:singular");
     return bv;
@@ -213,11 +211,11 @@ Value fir1(keel::i32 N, const Value &Wn, keel::StringRef typeIn,
         winVec = valueToDoubleRow(window, scratch);
     }
 
-    keel::Array<keel::f64> h(scratch.allocator());
-    (void)keel::signal::fir1_multiband(N, w.as_ref(), firstBandPass, winVec.as_ref(), scale, h,
-                                       scratch.allocator());
-    Value bv = Value::matrix(1, h.size(), ValueType::DOUBLE, mr);
-    keel::copy_n(bv.doubleDataMut(), h.data(), h.size());
+    Value bv = Value::matrix(1, filtLen, ValueType::DOUBLE, mr);
+    (void)keel::signal::fir1_multiband(
+        N, w.as_ref(), firstBandPass, winVec.as_ref(), scale,
+        keel::MutArrayRef<keel::f64>(bv.doubleDataMut(), filtLen),
+        scratch.allocator());
     return bv;
 }
 
@@ -317,15 +315,16 @@ Value fir2(keel::i32 n, const Value &f, const Value &m,
         winVec = valueToDoubleRow(opts.window, arena);
     }
 
-    keel::Array<keel::f64> h(arena.allocator());
-    const auto st = keel::signal::fir2(n, fv.as_ref(), mv.as_ref(), opts.npt, opts.lap,
-                                       winVec.as_ref(), h, arena.allocator());
-    if (st != keel::signal::SignalStatus::kOk)
+    const keel::usize filtLen = keel::as<keel::usize>(nn);
+    Value b = Value::matrix(1, filtLen, ValueType::DOUBLE, mr);
+    const auto st = keel::signal::fir2(
+        n, fv.as_ref(), mv.as_ref(), opts.npt, opts.lap,
+        winVec.as_ref(), keel::MutArrayRef<keel::f64>(b.doubleDataMut(), filtLen),
+        arena.allocator());
+    if (!st.is_ok())
         throw numkit::Error("Internal grid index out of range.", 0, 0,
                             "fir2", "", "numkit:fir2:SignalErr");
 
-    Value b = Value::matrix(1, h.size(), ValueType::DOUBLE, mr);
-    keel::copy_n(b.doubleDataMut(), h.data(), h.size());
     return b;
 }
 
@@ -360,12 +359,12 @@ firpm(keel::i32 N, const Value &Farg, const Value &Aarg, const Value &Warg,
             throw Error("firpm: F must be non-decreasing",
                         0, 0, "firpm", "", "numkit:firpm:badF");
 
-    keel::signal::FirFtype kftype = keel::signal::FirFtype::kStandard;
+    keel::signal::FirFtype kftype = keel::signal::FirFtype::Standard;
     if (!ftype.empty()) {
         if (ftype.equals_ignore_ascii_case("hilbert"))
-            kftype = keel::signal::FirFtype::kHilbert;
+            kftype = keel::signal::FirFtype::Hilbert;
         else if (ftype.equals_ignore_ascii_case("differentiator"))
-            kftype = keel::signal::FirFtype::kDifferentiator;
+            kftype = keel::signal::FirFtype::Differentiator;
         else
             throw Error("firpm: ftype must be 'hilbert' or 'differentiator'",
                         0, 0, "firpm", "", "numkit:firpm:badFtype");
@@ -383,15 +382,14 @@ firpm(keel::i32 N, const Value &Farg, const Value &Aarg, const Value &Warg,
 
     const keel::usize len = keel::as<keel::usize>(N + 1);
     Value bOut = Value::matrix(1, len, ValueType::DOUBLE, mr);
-    keel::f64 delta = 0.0;
-    const auto st = keel::signal::firpm(
+    const auto res = keel::signal::firpm(
         N, Fv.as_ref(), Av.as_ref(), Wv.as_ref(), kftype,
         keel::MutArrayRef<keel::f64>(bOut.doubleDataMut(), len),
-        delta, arena.allocator());
-    if (st != keel::signal::SignalStatus::kOk)
+        arena.allocator());
+    if (!res.is_ok())
         throw Error("firpm: dense grid too small for filter order",
                     0, 0, "firpm", "", "numkit:firpm:internal");
-    return keel::make_tuple(keel::move(bOut), delta);
+    return keel::make_tuple(keel::move(bOut), *res);
 }
 
 } // namespace numkit::signal

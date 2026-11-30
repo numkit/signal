@@ -83,9 +83,11 @@ Value polyscale(const Value &p, const Value &scale, keel::Allocator *mr)
         keel::Array<keel::c64> sBuf(scale.numel(), scratch.allocator());
         for (keel::usize i = 0; i < scale.numel(); ++i) sBuf[i] = elemAsComplex(scale, i);
         Value out = Value::matrix(m, n, ValueType::COMPLEX, mr);
-        (void)keel::signal::polyscale_c64(
-            pBuf.as_ref(), m, n, sBuf.as_ref(),
-            keel::MutArrayRef<keel::c64>(out.complexDataMut(), total), scratch.allocator());
+        (void)keel::signal::polyscale(
+            keel::MatRef<keel::c64>(pBuf.as_ref(), m, n),
+            sBuf.as_ref(),
+            keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(out.complexDataMut(), total), m, n),
+            scratch.allocator());
         return out;
     }
 
@@ -95,8 +97,10 @@ Value polyscale(const Value &p, const Value &scale, keel::Allocator *mr)
     for (keel::usize i = 0; i < scale.numel(); ++i) sBuf[i] = scale.elemAsDouble(i);
     Value out = Value::matrix(m, n, ValueType::DOUBLE, mr);
     (void)keel::signal::polyscale(
-        pBuf.as_ref(), m, n, sBuf.as_ref(),
-        keel::MutArrayRef<keel::f64>(out.doubleDataMut(), total), scratch.allocator());
+        keel::MatRef<keel::f64>(pBuf.as_ref(), m, n),
+        sBuf.as_ref(),
+        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(out.doubleDataMut(), total), m, n),
+        scratch.allocator());
     return detail::narrowDoubleToSingleIf(keel::move(out), pSingle, mr);
 }
 
@@ -112,21 +116,35 @@ Value polystab(const Value &a, keel::Allocator *mr)
     keel::ArenaTemp scratch = keel::get_scratch(mr);
 
     if (aComplex) {
-        keel::Array<keel::c64> av(n, scratch.allocator());
-        for (keel::usize k = 0; k < n; ++k) av[k] = elemAsComplex(a, k);
-        keel::Array<keel::c64> res(scratch.allocator());
-        (void)keel::signal::polystab_c64(av.as_ref(), res, scratch.allocator());
-        Value out = Value::matrix(1, res.size(), ValueType::COMPLEX, mr);
-        if (!res.empty()) keel::copy_n(out.complexDataMut(), res.data(), res.size());
+        keel::usize lead = 0;
+        while (lead < n && elemAsComplex(a, lead) == keel::c64(0.0, 0.0)) ++lead;
+        if (lead == n)
+            return Value::matrix(1, n, ValueType::COMPLEX, mr);
+        const keel::usize m = n - lead;
+        keel::Array<keel::c64> av(m, scratch.allocator());
+        for (keel::usize k = 0; k < m; ++k) av[k] = elemAsComplex(a, lead + k);
+        Value out = Value::matrix(1, m, ValueType::COMPLEX, mr);
+        (void)keel::signal::polystab(
+            av.as_ref(),
+            keel::MutArrayRef<keel::c64>(out.complexDataMut(), m),
+            scratch.allocator());
         return out;
     }
 
-    keel::Array<keel::f64> av(n, scratch.allocator());
-    for (keel::usize k = 0; k < n; ++k) av[k] = a.elemAsDouble(k);
-    keel::Array<keel::f64> res(scratch.allocator());
-    (void)keel::signal::polystab(av.as_ref(), res, scratch.allocator());
-    Value out = Value::matrix(1, res.size(), ValueType::DOUBLE, mr);
-    if (!res.empty()) keel::copy_n(out.doubleDataMut(), res.data(), res.size());
+    keel::usize lead = 0;
+    while (lead < n && a.elemAsDouble(lead) == 0.0) ++lead;
+    if (lead == n) {
+        Value out = Value::matrix(1, n, ValueType::DOUBLE, mr);
+        return detail::narrowDoubleToSingleIf(keel::move(out), aSingle, mr);
+    }
+    const keel::usize m = n - lead;
+    keel::Array<keel::f64> av(m, scratch.allocator());
+    for (keel::usize k = 0; k < m; ++k) av[k] = a.elemAsDouble(lead + k);
+    Value out = Value::matrix(1, m, ValueType::DOUBLE, mr);
+    (void)keel::signal::polystab(
+        av.as_ref(),
+        keel::MutArrayRef<keel::f64>(out.doubleDataMut(), m),
+        scratch.allocator());
     return detail::narrowDoubleToSingleIf(keel::move(out), aSingle, mr);
 }
 

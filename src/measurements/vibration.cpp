@@ -29,7 +29,7 @@ keel::Array<keel::f64> readVec(const Value &x, keel::Allocator *mr)
 Value vecCol(keel::Allocator *mr, keel::ArrayRef<keel::f64> v)
 {
     auto out = Value::matrix(v.size(), 1, ValueType::DOUBLE, mr);
-    if (!v.empty()) keel::copy_n(out.doubleDataMut(), v.data(), v.size());
+    if (!v.empty()) keel::copy_n(v.data(), v.size(), out.doubleDataMut());
     return out;
 }
 
@@ -40,9 +40,9 @@ envspectrum(const Value &x, keel::f64 fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto xv = readVec(x, scratch.allocator());
-    keel::Array<keel::f64> es(scratch.allocator()), f(scratch.allocator());
-    (void)keel::signal::envspectrum(xv.as_ref(), fs, es, f, scratch.allocator());
-    return keel::make_tuple(vecCol(mr, es.as_ref()), vecCol(mr, f.as_ref()));
+    const auto res = keel::signal::envspectrum(xv.as_ref(), fs, scratch.allocator());
+    if (!res.is_ok()) return keel::make_tuple(vecCol(mr, {}), vecCol(mr, {}));
+    return keel::make_tuple(vecCol(mr, res->es.as_ref()), vecCol(mr, res->f.as_ref()));
 }
 
 keel::Tuple<Value, Value>
@@ -50,23 +50,22 @@ tachorpm(const Value &x, keel::f64 fs, const Value &threshold, keel::i32 ppr, ke
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto xv = readVec(x, scratch.allocator());
-    const bool hasThr = !threshold.isEmpty();
-    const keel::f64 thr = hasThr ? threshold.toScalar() : 0.0;
-    keel::Array<keel::f64> rpm(scratch.allocator()), times(scratch.allocator());
-    (void)keel::signal::tachorpm(xv.as_ref(), fs, hasThr, thr, ppr, rpm, times, scratch.allocator());
-    return keel::make_tuple(vecCol(mr, rpm.as_ref()), vecCol(mr, times.as_ref()));
+    const keel::Optional<keel::f64> thr =
+        threshold.isEmpty() ? keel::kNullOpt : keel::Optional<keel::f64>(threshold.toScalar());
+    const auto res = keel::signal::tachorpm(xv.as_ref(), fs, thr, ppr, scratch.allocator());
+    if (!res.is_ok()) return keel::make_tuple(vecCol(mr, {}), vecCol(mr, {}));
+    return keel::make_tuple(vecCol(mr, res->rpm.as_ref()), vecCol(mr, res->time.as_ref()));
 }
 
 Value rainflow(const Value &x, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto xv = readVec(x, scratch.allocator());
-    keel::Array<keel::signal::RainflowCycle> cycles(scratch.allocator());
-    (void)keel::signal::rainflow(xv.as_ref(), cycles, scratch.allocator());
-
-    const keel::usize rows = cycles.size();
+    const auto res = keel::signal::rainflow(xv.as_ref(), scratch.allocator());
+    const keel::usize rows = res.is_ok() ? res->size() : 0;
     auto out = Value::matrix(rows, 5, ValueType::DOUBLE, mr);
     if (rows == 0) return out;
+    const auto &cycles = *res;
     keel::f64 *d = out.doubleDataMut();
     for (keel::usize i = 0; i < rows; ++i) {
         d[i + 0 * rows] = cycles[i].count;
@@ -85,10 +84,10 @@ tsa(const Value &x, keel::f64 fs, const Value &rpm, keel::f64 fs_rpm, keel::i32 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto xv = readVec(x, scratch.allocator());
     auto rv = readVec(rpm, scratch.allocator());
-    keel::Array<keel::f64> avg(scratch.allocator()), th(scratch.allocator());
-    (void)keel::signal::tsa(xv.as_ref(), fs, rv.as_ref(), fs_rpm, n_per_rev, avg, th,
-                            scratch.allocator());
-    return keel::make_tuple(vecCol(mr, avg.as_ref()), vecCol(mr, th.as_ref()));
+    const auto res = keel::signal::tsa(xv.as_ref(), fs, rv.as_ref(), fs_rpm, n_per_rev,
+                                       scratch.allocator());
+    if (!res.is_ok()) return keel::make_tuple(vecCol(mr, {}), vecCol(mr, {}));
+    return keel::make_tuple(vecCol(mr, res->avg.as_ref()), vecCol(mr, res->theta.as_ref()));
 }
 
 } // namespace numkit::signal

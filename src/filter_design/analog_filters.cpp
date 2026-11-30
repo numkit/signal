@@ -48,22 +48,27 @@ Value packComplexCol(keel::ArrayRef<keel::c64> v, keel::Allocator *mr)
     if (v.empty())
         return Value::matrix(0, 0, ValueType::DOUBLE, mr);
     auto out = Value::complexMatrix(v.size(), 1, mr);
-    keel::copy_n(out.complexDataMut(), v.data(), v.size());
+    keel::copy_n(v.data(), v.size(), out.complexDataMut());
     return out;
 }
 
 Value packDoubleRow(keel::ArrayRef<keel::f64> v, keel::Allocator *mr)
 {
     auto out = Value::matrix(1, v.size(), ValueType::DOUBLE, mr);
-    if (!v.empty()) keel::copy_n(out.doubleDataMut(), v.data(), v.size());
+    if (!v.empty()) keel::copy_n(v.data(), v.size(), out.doubleDataMut());
     return out;
 }
 
-keel::Tuple<Value, Value, Value> packZpk(const keel::signal::ZpkResult &res, keel::Allocator *mr)
+keel::Tuple<Value, Value, Value> packZpk(const keel::Result<keel::signal::ZpkResult> &res, keel::Allocator *mr)
 {
-    return keel::make_tuple(packComplexCol(res.z.as_ref(), mr),
-                           packComplexCol(res.p.as_ref(), mr),
-                           Value::scalar(res.k, mr));
+    if (!res.is_ok()) {
+        return keel::make_tuple(Value::matrix(0, 0, ValueType::DOUBLE, mr),
+                                Value::matrix(0, 0, ValueType::DOUBLE, mr),
+                                Value::scalar(1.0, mr));
+    }
+    return keel::make_tuple(packComplexCol(res->z.as_ref(), mr),
+                            packComplexCol(res->p.as_ref(), mr),
+                            Value::scalar(res->k, mr));
 }
 
 void impinvar_argcheck(const Value &b, const Value &a)
@@ -80,45 +85,35 @@ keel::Tuple<Value, Value, Value>
 buttap(keel::i32 N, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    keel::signal::ZpkResult res;
-    (void)keel::signal::buttap(N, res, scratch.allocator());
-    return packZpk(res, mr);
+    return packZpk(keel::signal::buttap(N, scratch.allocator()), mr);
 }
 
 keel::Tuple<Value, Value, Value>
 cheb1ap(keel::i32 N, keel::f64 Rp, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    keel::signal::ZpkResult res;
-    (void)keel::signal::cheb1ap(N, Rp, res, scratch.allocator());
-    return packZpk(res, mr);
+    return packZpk(keel::signal::cheb1ap(N, Rp, scratch.allocator()), mr);
 }
 
 keel::Tuple<Value, Value, Value>
 cheb2ap(keel::i32 N, keel::f64 Rs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    keel::signal::ZpkResult res;
-    (void)keel::signal::cheb2ap(N, Rs, res, scratch.allocator());
-    return packZpk(res, mr);
+    return packZpk(keel::signal::cheb2ap(N, Rs, scratch.allocator()), mr);
 }
 
 keel::Tuple<Value, Value, Value>
 besselap(keel::i32 N, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    keel::signal::ZpkResult res;
-    (void)keel::signal::besselap(N, res, scratch.allocator());
-    return packZpk(res, mr);
+    return packZpk(keel::signal::besselap(N, scratch.allocator()), mr);
 }
 
 keel::Tuple<Value, Value, Value>
 ellipap(keel::i32 N, keel::f64 Rp, keel::f64 Rs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    keel::signal::ZpkResult res;
-    (void)keel::signal::ellipap(N, Rp, Rs, res, scratch.allocator());
-    return packZpk(res, mr);
+    return packZpk(keel::signal::ellipap(N, Rp, Rs, scratch.allocator()), mr);
 }
 
 keel::Tuple<Value, Value, Value>
@@ -127,9 +122,7 @@ lp2lp(const Value &z, const Value &p, keel::f64 k, keel::f64 Wo, keel::Allocator
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto zv = readComplexVec(z, scratch.allocator());
     const auto pv = readComplexVec(p, scratch.allocator());
-    keel::signal::ZpkResult res;
-    (void)keel::signal::lp2lp(zv.as_ref(), pv.as_ref(), k, Wo, res, scratch.allocator());
-    return packZpk(res, mr);
+    return packZpk(keel::signal::lp2lp(zv.as_ref(), pv.as_ref(), k, Wo, scratch.allocator()), mr);
 }
 
 keel::Tuple<Value, Value, Value>
@@ -138,9 +131,7 @@ lp2hp(const Value &z, const Value &p, keel::f64 k, keel::f64 Wo, keel::Allocator
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto zv = readComplexVec(z, scratch.allocator());
     const auto pv = readComplexVec(p, scratch.allocator());
-    keel::signal::ZpkResult res;
-    (void)keel::signal::lp2hp(zv.as_ref(), pv.as_ref(), k, Wo, res, scratch.allocator());
-    return packZpk(res, mr);
+    return packZpk(keel::signal::lp2hp(zv.as_ref(), pv.as_ref(), k, Wo, scratch.allocator()), mr);
 }
 
 keel::Tuple<Value, Value, Value>
@@ -149,9 +140,7 @@ lp2bp(const Value &z, const Value &p, keel::f64 k, keel::f64 Wo, keel::f64 Bw, k
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto zv = readComplexVec(z, scratch.allocator());
     const auto pv = readComplexVec(p, scratch.allocator());
-    keel::signal::ZpkResult res;
-    (void)keel::signal::lp2bp(zv.as_ref(), pv.as_ref(), k, Wo, Bw, res, scratch.allocator());
-    return packZpk(res, mr);
+    return packZpk(keel::signal::lp2bp(zv.as_ref(), pv.as_ref(), k, Wo, Bw, scratch.allocator()), mr);
 }
 
 keel::Tuple<Value, Value, Value>
@@ -160,9 +149,7 @@ lp2bs(const Value &z, const Value &p, keel::f64 k, keel::f64 Wo, keel::f64 Bw, k
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto zv = readComplexVec(z, scratch.allocator());
     const auto pv = readComplexVec(p, scratch.allocator());
-    keel::signal::ZpkResult res;
-    (void)keel::signal::lp2bs(zv.as_ref(), pv.as_ref(), k, Wo, Bw, res, scratch.allocator());
-    return packZpk(res, mr);
+    return packZpk(keel::signal::lp2bs(zv.as_ref(), pv.as_ref(), k, Wo, Bw, scratch.allocator()), mr);
 }
 
 keel::Tuple<Value, Value>
@@ -171,9 +158,11 @@ bilinear(const Value &b, const Value &a, keel::f64 fs, keel::f64 fp, keel::Alloc
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto bv = readVec(b, scratch.allocator());
     const auto av = readVec(a, scratch.allocator());
-    keel::signal::TfResult res;
-    (void)keel::signal::bilinear(bv.as_ref(), av.as_ref(), fs, fp, res, scratch.allocator());
-    return keel::make_tuple(packDoubleRow(res.b.as_ref(), mr), packDoubleRow(res.a.as_ref(), mr));
+    const auto res = keel::signal::bilinear(bv.as_ref(), av.as_ref(), fs, fp, scratch.allocator());
+    if (!res.is_ok()) {
+        return keel::make_tuple(packDoubleRow({}, mr), packDoubleRow({}, mr));
+    }
+    return keel::make_tuple(packDoubleRow(res->b.as_ref(), mr), packDoubleRow(res->a.as_ref(), mr));
 }
 
 keel::Tuple<Value, Value>
@@ -183,11 +172,10 @@ impinvar(const Value &b, const Value &a, keel::f64 fs, keel::f64 /*tol*/, keel::
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto bv = readVec(b, scratch.allocator());
     const auto av = readVec(a, scratch.allocator());
-    keel::signal::TfResult res;
-    const auto st = keel::signal::impinvar(bv.as_ref(), av.as_ref(), fs, res, scratch.allocator());
-    if (st != keel::signal::SignalStatus::kOk)
+    const auto res = keel::signal::impinvar(bv.as_ref(), av.as_ref(), fs, scratch.allocator());
+    if (!res.is_ok())
         throw numkit::Error("impinvar: roots() returned unexpected count");
-    return keel::make_tuple(packDoubleRow(res.b.as_ref(), mr), packDoubleRow(res.a.as_ref(), mr));
+    return keel::make_tuple(packDoubleRow(res->b.as_ref(), mr), packDoubleRow(res->a.as_ref(), mr));
 }
 
 Value freqs(const Value &b, const Value &a, const Value &w, keel::Allocator *mr)

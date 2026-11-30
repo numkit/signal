@@ -35,9 +35,9 @@ keel::usize resolveLen(keel::usize L, keel::usize n) {
 }
 
 keel::signal::FwhtOrdering parseOrdering(keel::StringRef ordering) {
-    if (ordering == "sequency") return keel::signal::FwhtOrdering::kSequency;
-    if (ordering == "hadamard") return keel::signal::FwhtOrdering::kHadamard;
-    if (ordering == "dyadic")   return keel::signal::FwhtOrdering::kDyadic;
+    if (ordering == "sequency") return keel::signal::FwhtOrdering::Sequency;
+    if (ordering == "hadamard") return keel::signal::FwhtOrdering::Hadamard;
+    if (ordering == "dyadic")   return keel::signal::FwhtOrdering::Dyadic;
     throw Error("fwht: ordering must be 'sequency', 'hadamard', or 'dyadic'",
                 0, 0, "fwht", "", "numkit:fwht:badOrdering");
 }
@@ -76,11 +76,11 @@ Value runWalshHadamard(const Value &x, keel::usize n,
         }
         keel::f64 *dstCol = isRowVec ? od : od + c * N;
         if (forward) {
-            (void)keel::signal::fwht(srcCol.as_ref(), keel::MutArrayRef<keel::f64>(dstCol, N),
-                                     ord, scratch.allocator());
+            (void)keel::signal::fwht(srcCol.as_ref(), ord, keel::MutArrayRef<keel::f64>(dstCol, N),
+                                     scratch.allocator());
         } else {
-            (void)keel::signal::ifwht(srcCol.as_ref(), keel::MutArrayRef<keel::f64>(dstCol, N),
-                                      ord, scratch.allocator());
+            (void)keel::signal::ifwht(srcCol.as_ref(), ord, keel::MutArrayRef<keel::f64>(dstCol, N),
+                                      scratch.allocator());
         }
     }
     return out;

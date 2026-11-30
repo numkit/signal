@@ -49,7 +49,7 @@ Value blackman(keel::usize N, keel::Allocator *mr)
 Value kaiser(keel::usize N, keel::f64 beta, keel::Allocator *mr)
 {
     auto r = Value::matrix(N, 1, ValueType::DOUBLE, mr);
-    keel::signal::kaiser({r.doubleDataMut(), N}, beta);
+    (void)keel::signal::kaiser(beta, {r.doubleDataMut(), N});
     return r;
 }
 
@@ -77,7 +77,7 @@ Value triang(keel::usize N, keel::Allocator *mr)
 Value tukeywin(keel::usize N, keel::f64 r, keel::Allocator *mr)
 {
     auto out = Value::matrix(N, 1, ValueType::DOUBLE, mr);
-    keel::signal::tukeywin({out.doubleDataMut(), N}, r);
+    (void)keel::signal::tukeywin(r, {out.doubleDataMut(), N});
     return out;
 }
 
@@ -92,7 +92,7 @@ Value gausswin(keel::usize N, keel::f64 alpha, keel::Allocator *mr)
 {
     gausswin_argcheck(alpha);
     auto out = Value::matrix(N, 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::gausswin({out.doubleDataMut(), N}, alpha);
+    (void)keel::signal::gausswin(alpha, {out.doubleDataMut(), N});
     return out;
 }
 
@@ -102,7 +102,7 @@ Value chebwin(keel::usize N, keel::f64 at, keel::Allocator *mr)
         throw Error("chebwin: at must be positive (sidelobe attenuation in dB)",
                      0, 0, "chebwin", "", "numkit:chebwin:badAt");
     auto out = Value::matrix(N, 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::chebwin({out.doubleDataMut(), N}, at, mr);
+    (void)keel::signal::chebwin(at, {out.doubleDataMut(), N}, mr);
     return out;
 }
 
@@ -130,7 +130,7 @@ Value taylorwin(keel::usize N, keel::i32 nbar, keel::f64 sll, keel::Allocator *m
                      0, 0, "taylorwin", "", "numkit:taylorwin:badNbar");
     auto out = Value::matrix(N, 1, ValueType::DOUBLE, mr);
     if (N == 0) return out;
-    (void)keel::signal::taylorwin({out.doubleDataMut(), N}, keel::as<keel::i32>(nbar), sll, mr);
+    (void)keel::signal::taylorwin(nbar, sll, {out.doubleDataMut(), N}, mr);
     return out;
 }
 
@@ -165,7 +165,10 @@ keel::Pair<Value, Value> dpss(keel::usize N, keel::f64 nw, keel::usize k,
     if (k > N) k = N;
     Value E = Value::matrix(N, k, ValueType::DOUBLE, mr);
     Value V = Value::matrix(k, 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::dpss(N, nw, {E.doubleDataMut(), N * k}, {V.doubleDataMut(), k}, mr);
+    (void)keel::signal::dpss(
+        N, nw,
+        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(E.doubleDataMut(), N * k), N, k),
+        {V.doubleDataMut(), k}, mr);
     return {keel::move(E), keel::move(V)};
 }
 

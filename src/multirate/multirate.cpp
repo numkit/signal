@@ -160,13 +160,13 @@ Value decimate(const Value &x, keel::usize factor, keel::Allocator *mr)
     Value xD = detail::widenSingleToDouble(x, mr);
     const bool isRow = (xD.dims().rows() == 1);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    keel::Array<keel::f64> outBuf(scratch.allocator());
-    (void)keel::signal::decimate(
+    auto out_res = keel::signal::decimate(
         keel::ArrayRef<keel::f64>(xD.doubleData(), xD.numel()),
-        factor, outBuf, scratch.allocator());
-    Value r = isRow ? Value::matrix(1, outBuf.size(), ValueType::DOUBLE, mr)
-                    : Value::matrix(outBuf.size(), 1, ValueType::DOUBLE, mr);
-    if (!outBuf.empty()) keel::copy_n(r.doubleDataMut(), outBuf.data(), outBuf.size());
+        factor, scratch.allocator());
+    const keel::usize outLen = out_res.is_ok() ? out_res->size() : 0;
+    Value r = isRow ? Value::matrix(1, outLen, ValueType::DOUBLE, mr)
+                    : Value::matrix(outLen, 1, ValueType::DOUBLE, mr);
+    if (outLen > 0) keel::copy_n(out_res->data(), outLen, r.doubleDataMut());
     return detail::narrowDoubleToSingleIf(keel::move(r), xSingle, mr);
 }
 
@@ -209,16 +209,17 @@ keel::Pair<Value, Value> resampleWithFilter(const Value &x, keel::usize p, keel:
     Value xD = detail::widenSingleToDouble(x, mr);
     const bool isRow = (xD.dims().rows() == 1);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    keel::Array<keel::f64> yBuf(scratch.allocator()), bBuf(scratch.allocator());
-    (void)keel::signal::resample(
+    auto res_opt = keel::signal::resample_with_filter(
         keel::ArrayRef<keel::f64>(xD.doubleData(), xD.numel()),
-        p, q, n_order, beta_in, yBuf, &bBuf, scratch.allocator());
+        p, q, n_order, beta_in, scratch.allocator());
+    const keel::signal::ResampleResult res =
+        res_opt.is_ok() ? keel::move(*res_opt) : keel::signal::ResampleResult(scratch.allocator());
 
-    Value r = isRow ? Value::matrix(1, yBuf.size(), ValueType::DOUBLE, mr)
-                    : Value::matrix(yBuf.size(), 1, ValueType::DOUBLE, mr);
-    if (!yBuf.empty()) keel::copy_n(r.doubleDataMut(), yBuf.data(), yBuf.size());
-    Value bOut = Value::matrix(1, bBuf.size(), ValueType::DOUBLE, mr);
-    if (!bBuf.empty()) keel::copy_n(bOut.doubleDataMut(), bBuf.data(), bBuf.size());
+    Value r = isRow ? Value::matrix(1, res.y.size(), ValueType::DOUBLE, mr)
+                    : Value::matrix(res.y.size(), 1, ValueType::DOUBLE, mr);
+    if (!res.y.empty()) keel::copy_n(res.y.data(), res.y.size(), r.doubleDataMut());
+    Value bOut = Value::matrix(1, res.b.size(), ValueType::DOUBLE, mr);
+    if (!res.b.empty()) keel::copy_n(res.b.data(), res.b.size(), bOut.doubleDataMut());
     return {detail::narrowDoubleToSingleIf(keel::move(r), xSingle, mr), keel::move(bOut)};
 }
 

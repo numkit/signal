@@ -31,7 +31,7 @@ keel::Array<keel::f64> readVec(const Value &x, keel::Allocator *mr)
     keel::Array<keel::f64> v(n, mr);
     if (n == 0) return v;
     if (x.type() == ValueType::DOUBLE) {
-        keel::copy_n(v.data(), x.doubleData(), n);
+        keel::copy_n(x.doubleData(), n, v.data());
     } else {
         for (keel::usize i = 0; i < n; ++i) v[i] = x.elemAsDouble(i);
     }
@@ -42,8 +42,14 @@ Value colVec(keel::ArrayRef<keel::f64> v, keel::Allocator *mr)
 {
     if (v.empty()) return Value::matrix(0, 1, ValueType::DOUBLE, mr);
     auto out = Value::matrix(v.size(), 1, ValueType::DOUBLE, mr);
-    keel::copy_n(out.doubleDataMut(), v.data(), v.size());
+    keel::copy_n(v.data(), v.size(), out.doubleDataMut());
     return out;
+}
+
+Value colResult(const keel::Result<keel::Array<keel::f64>> &res, keel::Allocator *mr)
+{
+    if (!res.is_ok()) return Value::matrix(0, 1, ValueType::DOUBLE, mr);
+    return colVec(res->as_ref(), mr);
 }
 
 void pulseRiseFall_argcheck(keel::ArrayRef<Value> args, const char *fnname)
@@ -59,8 +65,8 @@ Value statelevels(const Value &x, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto v = readVec(x, scratch.allocator());
-    keel::signal::StateLevels lh;
-    (void)keel::signal::statelevels(v.as_ref(), lh);
+    const auto lh_res = keel::signal::statelevels(v.as_ref());
+    const keel::signal::StateLevels lh = lh_res.value_or(keel::signal::StateLevels{});
     auto out = Value::matrix(1, 2, ValueType::DOUBLE, mr);
     out.doubleDataMut()[0] = lh.low;
     out.doubleDataMut()[1] = lh.high;
@@ -71,38 +77,32 @@ Value midcross(const Value &x, const Value &fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto v = readVec(x, scratch.allocator());
-    keel::Array<keel::f64> times(scratch.allocator());
-    (void)keel::signal::midcross(v.as_ref(), scalarOrDefault(fs, 0.0), times, scratch.allocator());
-    return colVec(times.as_ref(), mr);
+    return colResult(keel::signal::midcross(v.as_ref(), scalarOrDefault(fs, 0.0), scratch.allocator()), mr);
 }
 
 Value risetime(const Value &x, const Value &fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto v = readVec(x, scratch.allocator());
-    keel::signal::RiseFallResult res;
-    (void)keel::signal::risetime_full(v.as_ref(), scalarOrDefault(fs, 1.0), true, res,
-                                      scratch.allocator());
-    return colVec(res.dur.as_ref(), mr);
+    const auto res = keel::signal::risetime_full(v.as_ref(), scalarOrDefault(fs, 1.0), true,
+                                                 scratch.allocator());
+    return res.is_ok() ? colVec(res->dur.as_ref(), mr) : Value::matrix(0, 1, ValueType::DOUBLE, mr);
 }
 
 Value falltime(const Value &x, const Value &fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto v = readVec(x, scratch.allocator());
-    keel::signal::RiseFallResult res;
-    (void)keel::signal::risetime_full(v.as_ref(), scalarOrDefault(fs, 1.0), false, res,
-                                      scratch.allocator());
-    return colVec(res.dur.as_ref(), mr);
+    const auto res = keel::signal::risetime_full(v.as_ref(), scalarOrDefault(fs, 1.0), false,
+                                                 scratch.allocator());
+    return res.is_ok() ? colVec(res->dur.as_ref(), mr) : Value::matrix(0, 1, ValueType::DOUBLE, mr);
 }
 
 Value slewrate(const Value &x, const Value &fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto v = readVec(x, scratch.allocator());
-    keel::Array<keel::f64> out(scratch.allocator());
-    (void)keel::signal::slewrate(v.as_ref(), scalarOrDefault(fs, 1.0), out, scratch.allocator());
-    return colVec(out.as_ref(), mr);
+    return colResult(keel::signal::slewrate(v.as_ref(), scalarOrDefault(fs, 1.0), scratch.allocator()), mr);
 }
 
 Value overshoot(const Value &x, const Value &fs, keel::Allocator *mr)
@@ -110,9 +110,7 @@ Value overshoot(const Value &x, const Value &fs, keel::Allocator *mr)
     (void)fs;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto v = readVec(x, scratch.allocator());
-    keel::Array<keel::f64> out(scratch.allocator());
-    (void)keel::signal::overshoot(v.as_ref(), out, scratch.allocator());
-    return colVec(out.as_ref(), mr);
+    return colResult(keel::signal::overshoot(v.as_ref(), scratch.allocator()), mr);
 }
 
 Value undershoot(const Value &x, const Value &fs, keel::Allocator *mr)
@@ -120,46 +118,36 @@ Value undershoot(const Value &x, const Value &fs, keel::Allocator *mr)
     (void)fs;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto v = readVec(x, scratch.allocator());
-    keel::Array<keel::f64> out(scratch.allocator());
-    (void)keel::signal::undershoot(v.as_ref(), out, scratch.allocator());
-    return colVec(out.as_ref(), mr);
+    return colResult(keel::signal::undershoot(v.as_ref(), scratch.allocator()), mr);
 }
 
 Value settlingtime(const Value &x, const Value &fs, keel::f64 tol, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto v = readVec(x, scratch.allocator());
-    keel::Array<keel::f64> out(scratch.allocator());
-    (void)keel::signal::settlingtime(v.as_ref(), scalarOrDefault(fs, 1.0), tol, out,
-                                     scratch.allocator());
-    return colVec(out.as_ref(), mr);
+    return colResult(
+        keel::signal::settlingtime(v.as_ref(), scalarOrDefault(fs, 1.0), tol, scratch.allocator()), mr);
 }
 
 Value pulsewidth(const Value &x, const Value &fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto v = readVec(x, scratch.allocator());
-    keel::Array<keel::f64> out(scratch.allocator());
-    (void)keel::signal::pulsewidth(v.as_ref(), scalarOrDefault(fs, 1.0), out, scratch.allocator());
-    return colVec(out.as_ref(), mr);
+    return colResult(keel::signal::pulsewidth(v.as_ref(), scalarOrDefault(fs, 1.0), scratch.allocator()), mr);
 }
 
 Value pulseperiod(const Value &x, const Value &fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto v = readVec(x, scratch.allocator());
-    keel::Array<keel::f64> out(scratch.allocator());
-    (void)keel::signal::pulseperiod(v.as_ref(), scalarOrDefault(fs, 1.0), out, scratch.allocator());
-    return colVec(out.as_ref(), mr);
+    return colResult(keel::signal::pulseperiod(v.as_ref(), scalarOrDefault(fs, 1.0), scratch.allocator()), mr);
 }
 
 Value pulsesep(const Value &x, const Value &fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto v = readVec(x, scratch.allocator());
-    keel::Array<keel::f64> out(scratch.allocator());
-    (void)keel::signal::pulsesep(v.as_ref(), scalarOrDefault(fs, 1.0), out, scratch.allocator());
-    return colVec(out.as_ref(), mr);
+    return colResult(keel::signal::pulsesep(v.as_ref(), scalarOrDefault(fs, 1.0), scratch.allocator()), mr);
 }
 
 Value dutycycle(const Value &x, const Value &fs, keel::Allocator *mr)
@@ -167,9 +155,7 @@ Value dutycycle(const Value &x, const Value &fs, keel::Allocator *mr)
     (void)fs;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto v = readVec(x, scratch.allocator());
-    keel::Array<keel::f64> out(scratch.allocator());
-    (void)keel::signal::dutycycle(v.as_ref(), out, scratch.allocator());
-    return colVec(out.as_ref(), mr);
+    return colResult(keel::signal::dutycycle(v.as_ref(), scratch.allocator()), mr);
 }
 
 void pulseRiseFall(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs,
@@ -179,9 +165,10 @@ void pulseRiseFall(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArr
     const Value &fsv = (args.size() >= 2) ? args[1] : Value::Empty;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto v = readVec(args[0], scratch.allocator());
-    keel::signal::RiseFallResult res;
-    (void)keel::signal::risetime_full(v.as_ref(), scalarOrDefault(fsv, 1.0), rising, res,
-                                      scratch.allocator());
+    auto res_opt = keel::signal::risetime_full(
+        v.as_ref(), scalarOrDefault(fsv, 1.0), rising, scratch.allocator());
+    const keel::signal::RiseFallResult res =
+        res_opt.is_ok() ? keel::move(*res_opt) : keel::signal::RiseFallResult(scratch.allocator());
     outs[0] = colVec(res.dur.as_ref(), mr);
     if (nargout > 1) outs[1] = colVec(res.lt.as_ref(), mr);
     if (nargout > 2) outs[2] = colVec(res.ut.as_ref(), mr);

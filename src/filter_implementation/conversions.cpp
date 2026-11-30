@@ -75,8 +75,8 @@ void zp2sos_argcheck(const Value &zerosV, const Value &polesV)
 Value sosFromResult(const keel::signal::SosResult &res, keel::Allocator *mr)
 {
     auto sos = Value::matrix(res.num_sections, 6, ValueType::DOUBLE, mr);
-    if (!res.sos_col_major.empty())
-        keel::copy_n(sos.doubleDataMut(), res.sos_col_major.data(), res.sos_col_major.size());
+    if (!res.sos.empty())
+        keel::copy_n(res.sos.data(), res.sos.size(), sos.doubleDataMut());
     return sos;
 }
 
@@ -95,16 +95,15 @@ zp2sosWithGain(const Value &zerosV, const Value &polesV, keel::f64 gain, bool su
         throw Error("zp2sos: more zeros than poles is not supported",
                      0, 0, "zp2sos", "", "numkit:zp2sos:moreZeros");
 
-    keel::signal::SosResult res;
-    const keel::signal::SignalStatus st = keel::signal::zp2sos(
-        zeros.as_ref(), poles.as_ref(), gain, surplusAtOrigin, res, scratch.allocator());
-    if (st != keel::signal::SignalStatus::kOk)
+    const auto res = keel::signal::zp2sos(
+        zeros.as_ref(), poles.as_ref(), gain, surplusAtOrigin, scratch.allocator());
+    if (!res.is_ok())
         throw Error("zp2sos: complex root has no conjugate in input",
                      0, 0, "zp2sos", "", "numkit:zp2sos:noConj");
 
-    Value sos = sosFromResult(res, mr);
+    Value sos = sosFromResult(*res, mr);
     return keel::make_tuple(detail::narrowDoubleToSingleIf(keel::move(sos), anySingle, mr),
-                            res.gain);
+                            res->gain);
 }
 
 Value zp2sos(const Value &zerosV, const Value &polesV, keel::f64 gain, keel::Allocator *mr)
@@ -140,16 +139,14 @@ tf2sosWithGain(const Value &b, const Value &a, keel::Allocator *mr)
         throw Error("tf2sos: b is empty",
                      0, 0, "tf2sos", "", "numkit:tf2sos:emptyB");
 
-    keel::signal::SosResult res;
-    const keel::signal::SignalStatus st =
-        keel::signal::tf2sos(bv.as_ref(), av.as_ref(), res, scratch.allocator());
-    if (st != keel::signal::SignalStatus::kOk)
+    const auto res = keel::signal::tf2sos(bv.as_ref(), av.as_ref(), scratch.allocator());
+    if (!res.is_ok())
         throw Error("zp2sos: complex root has no conjugate in input",
                      0, 0, "zp2sos", "", "numkit:zp2sos:noConj");
 
-    Value sos = sosFromResult(res, mr);
+    Value sos = sosFromResult(*res, mr);
     return keel::make_tuple(detail::narrowDoubleToSingleIf(keel::move(sos), anySingle, mr),
-                            res.gain);
+                            res->gain);
 }
 
 Value tf2sos(const Value &b, const Value &a, keel::Allocator *mr)

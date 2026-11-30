@@ -47,7 +47,7 @@ Value goertzel(const Value &x, const Value &ind, keel::Allocator *mr)
     if (xComplex) {
         const keel::ArrayRef<keel::c64> xRef(x.complexData(), N);
         for (keel::usize m = 0; m < M; ++m) {
-            od[m] = keel::signal::goertzel_bin_c64(xRef, id[m] - 1.0);
+            od[m] = keel::signal::goertzel_bin(xRef, id[m] - 1.0);
         }
     } else if (x.type() == ValueType::DOUBLE) {
         const keel::ArrayRef<keel::f64> xRef(x.doubleData(), N);

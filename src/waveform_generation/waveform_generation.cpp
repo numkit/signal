@@ -127,11 +127,11 @@ Value pulstran(const Value &t, const Value &d, keel::StringRef fnName,
 
     keel::signal::PulstranKind kind;
     if (lower == "rectpuls") {
-        kind = keel::signal::PulstranKind::kRectpuls;
+        kind = keel::signal::PulstranKind::Rectpuls;
     } else if (lower == "tripuls") {
-        kind = keel::signal::PulstranKind::kTripuls;
+        kind = keel::signal::PulstranKind::Tripuls;
     } else if (lower == "gauspuls") {
-        kind = keel::signal::PulstranKind::kGauspuls;
+        kind = keel::signal::PulstranKind::Gauspuls;
     } else {
         throw Error(keel::format("pulstran: unsupported pulse function '{}' (built-ins: 'rectpuls'/'tripuls'/'gauspuls'). Custom handles need the engine callback API (planned).", fnName),
                      0, 0, "pulstran", "", "numkit:pulstran:fnUnsupported");
@@ -220,14 +220,14 @@ Value chirp(const Value &t, keel::f64 f0, keel::f64 t1, keel::f64 f1,
     keel::String m = keel::String::from(method);
     m.to_ascii_lower_in_place();
     keel::signal::ChirpMethod mode;
-    if      (m.empty() || keel::StringRef("linear").starts_with(m) || m == "li")        mode = keel::signal::ChirpMethod::kLinear;
-    else if (keel::StringRef("quadratic").starts_with(m) || m == "q")                   mode = keel::signal::ChirpMethod::kQuadratic;
-    else if (keel::StringRef("logarithmic").starts_with(m) || m == "lo")                mode = keel::signal::ChirpMethod::kLogarithmic;
+    if      (m.empty() || keel::StringRef("linear").starts_with(m) || m == "li")        mode = keel::signal::ChirpMethod::Linear;
+    else if (keel::StringRef("quadratic").starts_with(m) || m == "q")                   mode = keel::signal::ChirpMethod::Quadratic;
+    else if (keel::StringRef("logarithmic").starts_with(m) || m == "lo")                mode = keel::signal::ChirpMethod::Logarithmic;
     else
         throw Error("chirp: method must be 'linear', 'quadratic', or 'logarithmic'",
                      0, 0, "chirp", "", "numkit:chirp:badMethod");
 
-    if (mode == keel::signal::ChirpMethod::kLogarithmic) {
+    if (mode == keel::signal::ChirpMethod::Logarithmic) {
         if (f0 <= 0 || f1 <= 0)
             throw Error("chirp: 'logarithmic' requires f0 > 0 and f1 > 0",
                          0, 0, "chirp", "", "numkit:chirp:badFreq");
@@ -236,13 +236,13 @@ Value chirp(const Value &t, keel::f64 f0, keel::f64 t1, keel::f64 f1,
                          0, 0, "chirp", "", "numkit:chirp:badFreq");
     }
 
-    keel::signal::ChirpQuadShape qshape = keel::signal::ChirpQuadShape::kDefault;
-    if (mode == keel::signal::ChirpMethod::kQuadratic) {
+    keel::signal::ChirpQuadShape qshape = keel::signal::ChirpQuadShape::Default;
+    if (mode == keel::signal::ChirpMethod::Quadratic) {
         keel::String sh = keel::String::from(quad_shape);
         sh.to_ascii_lower_in_place();
         if (!sh.empty()) {
-            if (keel::StringRef("convex").starts_with(sh))       qshape = keel::signal::ChirpQuadShape::kConvex;
-            else if (keel::StringRef("concave").starts_with(sh)) qshape = keel::signal::ChirpQuadShape::kConcave;
+            if (keel::StringRef("convex").starts_with(sh))       qshape = keel::signal::ChirpQuadShape::Convex;
+            else if (keel::StringRef("concave").starts_with(sh)) qshape = keel::signal::ChirpQuadShape::Concave;
             else
                 throw Error("chirp: shape must be 'convex' or 'concave'",
                             0, 0, "chirp", "", "numkit:chirp:badShape");
@@ -274,10 +274,10 @@ Value demod(const Value &y, keel::f64 Fc, keel::f64 Fs,
     keel::String m = keel::String::from(method);
     m.to_ascii_lower_in_place();
     keel::signal::ModulationMethod km;
-    if (m == "am" || m == "amdsb-sc")      km = keel::signal::ModulationMethod::kAm;
-    else if (m == "amdsb-tc")              km = keel::signal::ModulationMethod::kAmdsbTc;
-    else if (m == "fm")                    km = keel::signal::ModulationMethod::kFm;
-    else if (m == "pm")                    km = keel::signal::ModulationMethod::kPm;
+    if (m == "am" || m == "amdsb-sc")      km = keel::signal::ModulationMethod::Am;
+    else if (m == "amdsb-tc")              km = keel::signal::ModulationMethod::AmdsbTc;
+    else if (m == "fm")                    km = keel::signal::ModulationMethod::Fm;
+    else if (m == "pm")                    km = keel::signal::ModulationMethod::Pm;
     else
         throw Error("demod: only am/amdsb-sc/amdsb-tc/fm/pm supported "
                     "(amssb/pwm/ptm/ppm/qam deferred)",
@@ -291,11 +291,13 @@ Value demod(const Value &y, keel::f64 Fc, keel::f64 Fs,
     auto yv = readReal(y, scratch.allocator());
     Value out = isRowVec ? Value::matrix(1, len, ValueType::DOUBLE, mr)
                          : Value::matrix(len, cols, ValueType::DOUBLE, mr);
-    const bool hasOpt = !opt.isEmpty();
-    const keel::f64 optVal = hasOpt ? opt.toScalar() : 0.0;
+    const keel::Optional<keel::f64> optArg =
+        opt.isEmpty() ? keel::kNullOpt : keel::Optional<keel::f64>(opt.toScalar());
     (void)keel::signal::demod(
-        yv.as_ref(), len, cols, Fc, Fs, km, hasOpt, optVal,
-        keel::MutArrayRef<keel::f64>(out.doubleDataMut(), len * cols), scratch.allocator());
+        keel::MatRef<keel::f64>(yv.as_ref(), len, cols), Fc, Fs, km, optArg,
+        keel::MutMatRef<keel::f64>(
+            keel::MutArrayRef<keel::f64>(out.doubleDataMut(), len * cols), len, cols),
+        scratch.allocator());
     return detail::narrowDoubleToSingleIf(keel::move(out), ySingle, mr);
 }
 
@@ -316,11 +318,11 @@ Value modulate(const Value &x, keel::f64 Fc, keel::f64 Fs,
     keel::String m = keel::String::from(method);
     m.to_ascii_lower_in_place();
     keel::signal::ModulationMethod km;
-    if (m == "am" || m == "amdsb-sc")      km = keel::signal::ModulationMethod::kAm;
-    else if (m == "amssb")                 km = keel::signal::ModulationMethod::kAmssb;
-    else if (m == "amdsb-tc")              km = keel::signal::ModulationMethod::kAmdsbTc;
-    else if (m == "fm")                    km = keel::signal::ModulationMethod::kFm;
-    else if (m == "pm")                    km = keel::signal::ModulationMethod::kPm;
+    if (m == "am" || m == "amdsb-sc")      km = keel::signal::ModulationMethod::Am;
+    else if (m == "amssb")                 km = keel::signal::ModulationMethod::Amssb;
+    else if (m == "amdsb-tc")              km = keel::signal::ModulationMethod::AmdsbTc;
+    else if (m == "fm")                    km = keel::signal::ModulationMethod::Fm;
+    else if (m == "pm")                    km = keel::signal::ModulationMethod::Pm;
     else
         throw Error("modulate: method must be 'am'/'amdsb-sc'/'amdsb-tc'/'amssb'/'fm'/'pm'",
                     0, 0, "modulate", "", "numkit:modulate:UnsupportedMethod");
@@ -333,11 +335,13 @@ Value modulate(const Value &x, keel::f64 Fc, keel::f64 Fs,
     auto xv = readReal(x, scratch.allocator());
     Value out = isRowVec ? Value::matrix(1, len, ValueType::DOUBLE, mr)
                          : Value::matrix(len, cols, ValueType::DOUBLE, mr);
-    const bool hasOpt = !opt.isEmpty();
-    const keel::f64 optVal = hasOpt ? opt.toScalar() : 0.0;
+    const keel::Optional<keel::f64> optArg =
+        opt.isEmpty() ? keel::kNullOpt : keel::Optional<keel::f64>(opt.toScalar());
     (void)keel::signal::modulate(
-        xv.as_ref(), len, cols, Fc, Fs, km, hasOpt, optVal,
-        keel::MutArrayRef<keel::f64>(out.doubleDataMut(), len * cols), scratch.allocator());
+        keel::MatRef<keel::f64>(xv.as_ref(), len, cols), Fc, Fs, km, optArg,
+        keel::MutMatRef<keel::f64>(
+            keel::MutArrayRef<keel::f64>(out.doubleDataMut(), len * cols), len, cols),
+        scratch.allocator());
     return detail::narrowDoubleToSingleIf(keel::move(out), xSingle, mr);
 }
 
@@ -367,8 +371,10 @@ Value vcoImpl(const Value &x, keel::f64 Fc, keel::f64 range1, keel::f64 fs, keel
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto xv = readReal(x, scratch.allocator());
-    (void)keel::signal::vco(xv.as_ref(), R, C, Fc, range1, fs,
-                            keel::MutArrayRef<keel::f64>(out.doubleDataMut(), R * C));
+    (void)keel::signal::vco(
+        keel::MatRef<keel::f64>(xv.as_ref(), R, C), Fc, range1, fs,
+        keel::MutMatRef<keel::f64>(
+            keel::MutArrayRef<keel::f64>(out.doubleDataMut(), R * C), R, C));
     return out;
 }
 

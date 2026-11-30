@@ -59,11 +59,14 @@ void sosfiltfilt_argcheck(const Value &sos, const Value &x)
     }
 }
 
-void checkZeroLead(keel::signal::SignalStatus st, keel::StringRef fn)
+void checkZeroLead(keel::MatRef<keel::f64> sos, keel::StringRef fn)
 {
-    if (st == keel::signal::SignalStatus::kZeroLeadingCoeff) {
-        throw Error(keel::format("{}: section a0 is zero", fn),
-                     0, 0, fn, "", keel::format("numkit:{}:zeroLead", fn));
+    const keel::usize L = sos.rows();
+    for (keel::usize s = 0; s < L; ++s) {
+        if (sos.at(s, 3) == 0.0) {
+            throw Error(keel::format("{}: section a0 is zero", fn),
+                         0, 0, fn, "", keel::format("numkit:{}:zeroLead", fn));
+        }
     }
 }
 
@@ -74,6 +77,9 @@ Value sosfilt(const Value &sos, const Value &x, keel::Allocator *mr)
     sosfilt_argcheck(sos, x);
     const bool anySingle = (sos.type() == ValueType::SINGLE) || (x.type() == ValueType::SINGLE);
     Value sosD = detail::widenSingleToDouble(sos, mr);
+    const keel::usize L = sosD.dims().rows();
+    const keel::MatRef<keel::f64> sosMat(keel::ArrayRef<keel::f64>(sosD.doubleData(), L * 6), L, 6);
+    checkZeroLead(sosMat, "sosfilt");
     if (x.type() == ValueType::COMPLEX) {
         if (x.isEmpty())
             return createLike(x, ValueType::COMPLEX, mr);
@@ -102,13 +108,9 @@ Value sosfilt(const Value &sos, const Value &x, keel::Allocator *mr)
 
     Value xD = detail::widenSingleToDouble(x, mr);
     auto out = createLike(x, ValueType::DOUBLE, mr);
-    const keel::usize L = sosD.dims().rows();
-    const keel::ArrayRef<keel::f64> sosRef(sosD.doubleData(), L * 6);
     if (xD.dims().isVector() || xD.isScalar()) {
         const keel::usize n = xD.numel();
-        checkZeroLead(keel::signal::sosfilt_col_major(sosRef, L, {xD.doubleData(), n},
-                                                      {out.doubleDataMut(), n}, {}, mr),
-                      "sosfilt");
+        (void)keel::signal::sosfilt(sosMat, {xD.doubleData(), n}, {out.doubleDataMut(), n}, mr);
         return detail::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
     }
     const keel::usize rows = xD.dims().rows();
@@ -116,9 +118,7 @@ Value sosfilt(const Value &sos, const Value &x, keel::Allocator *mr)
     const keel::f64 *src = xD.doubleData();
     keel::f64 *dst = out.doubleDataMut();
     for (keel::usize c = 0; c < cols; ++c) {
-        checkZeroLead(keel::signal::sosfilt_col_major(sosRef, L, {src + c * rows, rows},
-                                                      {dst + c * rows, rows}, {}, mr),
-                      "sosfilt");
+        (void)keel::signal::sosfilt(sosMat, {src + c * rows, rows}, {dst + c * rows, rows}, mr);
     }
     return detail::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
 }
@@ -127,19 +127,18 @@ Value sosfiltfilt(const Value &sos, const Value &x, keel::Allocator *mr)
 {
     sosfiltfilt_argcheck(sos, x);
     const bool anySingle = (sos.type() == ValueType::SINGLE) || (x.type() == ValueType::SINGLE);
+    Value sosD = detail::widenSingleToDouble(sos, mr);
+    const keel::usize L = sosD.dims().rows();
+    const keel::MatRef<keel::f64> sosMat(keel::ArrayRef<keel::f64>(sosD.doubleData(), L * 6), L, 6);
+    checkZeroLead(sosMat, "sosfiltfilt");
     if (x.isEmpty())
         return createLike(x, anySingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
 
-    Value sosD = detail::widenSingleToDouble(sos, mr);
     Value xD = detail::widenSingleToDouble(x, mr);
     auto out = createLike(x, ValueType::DOUBLE, mr);
-    const keel::usize L = sosD.dims().rows();
-    const keel::ArrayRef<keel::f64> sosRef(sosD.doubleData(), L * 6);
     if (xD.dims().isVector() || xD.isScalar()) {
         const keel::usize n = xD.numel();
-        checkZeroLead(keel::signal::sosfiltfilt_col_major(sosRef, L, {xD.doubleData(), n},
-                                                          {out.doubleDataMut(), n}, mr),
-                      "sosfiltfilt");
+        (void)keel::signal::sosfiltfilt(sosMat, {xD.doubleData(), n}, {out.doubleDataMut(), n}, mr);
         return detail::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
     }
     const keel::usize rows = xD.dims().rows();
@@ -147,9 +146,7 @@ Value sosfiltfilt(const Value &sos, const Value &x, keel::Allocator *mr)
     const keel::f64 *src = xD.doubleData();
     keel::f64 *dst = out.doubleDataMut();
     for (keel::usize c = 0; c < cols; ++c) {
-        checkZeroLead(keel::signal::sosfiltfilt_col_major(sosRef, L, {src + c * rows, rows},
-                                                          {dst + c * rows, rows}, mr),
-                      "sosfiltfilt");
+        (void)keel::signal::sosfiltfilt(sosMat, {src + c * rows, rows}, {dst + c * rows, rows}, mr);
     }
     return detail::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
 }

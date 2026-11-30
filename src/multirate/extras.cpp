@@ -126,7 +126,7 @@ Value interp(const Value &x, keel::usize r, keel::usize n, keel::f64 alpha, keel
     interp_argcheck(x, n);
     if (r == 1) {
         auto out = sameOrientReal(x, x.numel(), mr);
-        keel::copy_n(out.doubleDataMut(), x.doubleData(), x.numel());
+        keel::copy_n(x.doubleData(), x.numel(), out.doubleDataMut());
         return out;
     }
     auto h = intfilt(r, n, alpha, mr);
@@ -164,9 +164,9 @@ Value fftfilt(const Value &b, const Value &x, keel::usize nfft, keel::Allocator 
 
         const bool row = (x.dims().rows() == 1 && x.dims().cols() >= 1);
         auto out = Value::complexMatrix(row ? 1 : nx, row ? nx : 1, mr);
-        (void)keel::signal::fftfilt_c64(bv.as_ref(), xv.as_ref(), nfft,
-                                        keel::MutArrayRef<keel::c64>(out.complexDataMut(), nx),
-                                        scratch.allocator());
+        (void)keel::signal::fftfilt(bv.as_ref(), xv.as_ref(), nfft,
+                                    keel::MutArrayRef<keel::c64>(out.complexDataMut(), nx),
+                                    scratch.allocator());
         return out;
     }
 
