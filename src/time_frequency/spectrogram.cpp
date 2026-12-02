@@ -1,6 +1,6 @@
 // toolboxes/signal/src/time_frequency/spectrogram.cpp
 //
-// spectrogram, stft, istft, and iscola delegating numerical kernels to keel::signal.
+// spectrogram, stft, istft, and iscola delegating numerical kernels to stem::signal.
 
 #include <keel/arena.h>
 #include <keel/array.h>
@@ -9,7 +9,7 @@
 #include <keel/math.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <numkit/signal/time_frequency/spectrogram.hpp>
 
 #include <numkit/value/error.hpp>
@@ -40,10 +40,10 @@ void resolveStftWindow(const Value &win, keel::Array<keel::f64> &out) {
     fillHannPeriodic(out.data(), 128);
 }
 
-keel::signal::StftRange parseStftRange(keel::StringRef range, const char *fn) {
-    if (range == "twosided") return keel::signal::StftRange::TwoSided;
-    if (range == "onesided") return keel::signal::StftRange::OneSided;
-    if (range == "centered") return keel::signal::StftRange::Centered;
+stem::signal::StftRange parseStftRange(keel::StringRef range, const char *fn) {
+    if (range == "twosided") return stem::signal::StftRange::TwoSided;
+    if (range == "onesided") return stem::signal::StftRange::OneSided;
+    if (range == "centered") return stem::signal::StftRange::Centered;
     throw Error(keel::String::from(fn) == "stft"
                     ? "stft: FrequencyRange must be 'twosided', 'centered' or 'onesided'"
                     : "istft: FrequencyRange must be 'twosided', 'centered' or 'onesided'",
@@ -70,7 +70,7 @@ spectrogram(const Value &x, const Value &window, keel::usize noverlap, keel::usi
             1, keel::as<keel::usize>(keel::floor(keel::as<keel::f64>(nx) / 4.5)));
         if (winLen > nx) winLen = nx;
         win.resize(winLen);
-        keel::signal::hamming(win.as_mut_ref());
+        stem::signal::hamming(win.as_mut_ref());
     }
     if (noverlap == 0) noverlap = winLen / 2;
     if (nfft == 0)     nfft = keel::max<keel::usize>(256, nextPow2(winLen));
@@ -89,7 +89,7 @@ spectrogram(const Value &x, const Value &window, keel::usize noverlap, keel::usi
                   keel::MutArrayRef<keel::c64>(S.complexDataMut(), nFreqs * nSegments),
                   nFreqs, nSegments)
             : keel::MutMatRef<keel::c64>{};
-    (void)keel::signal::spectrogram(
+    (void)stem::signal::spectrogram(
         keel::ArrayRef<keel::f64>(xD.doubleData(), nx), win.as_ref(), noverlap, nfft,
         sMat,
         keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nFreqs),
@@ -127,10 +127,10 @@ Value stft(const Value &x, const Value &window, keel::usize overlap, keel::usize
     if (NFFT < M)
         throw Error("stft: FFTLength must be >= window length", 0, 0, "stft", "", "numkit:stft:badNfft");
 
-    const keel::signal::StftRange rng = parseStftRange(range, "stft");
+    const stem::signal::StftRange rng = parseStftRange(range, "stft");
     const keel::usize hop = M - OL;
     const keel::usize K   = (N - M) / hop + 1;
-    const keel::usize outRows = (rng == keel::signal::StftRange::OneSided) ? (NFFT / 2 + 1) : NFFT;
+    const keel::usize outRows = (rng == stem::signal::StftRange::OneSided) ? (NFFT / 2 + 1) : NFFT;
 
     const bool xCplx = x.isComplex();
     Value xD = xCplx ? Value() : detail::widenSingleToDouble(x, mr);
@@ -144,10 +144,10 @@ Value stft(const Value &x, const Value &window, keel::usize overlap, keel::usize
         keel::MutMatRef<keel::c64> sCh(
             keel::MutArrayRef<keel::c64>(Sd + ch * (outRows * K), outRows * K), outRows, K);
         if (xCplx) {
-            (void)keel::signal::stft(keel::ArrayRef<keel::c64>(x.complexData() + ch * N, N),
+            (void)stem::signal::stft(keel::ArrayRef<keel::c64>(x.complexData() + ch * N, N),
                                      win.as_ref(), OL, NFFT, rng, sCh, scratch.allocator());
         } else {
-            (void)keel::signal::stft(keel::ArrayRef<keel::f64>(xD.doubleData() + ch * N, N),
+            (void)stem::signal::stft(keel::ArrayRef<keel::f64>(xD.doubleData() + ch * N, N),
                                      win.as_ref(), OL, NFFT, rng, sCh, scratch.allocator());
         }
     }
@@ -173,8 +173,8 @@ Value istft(const Value &S, const Value &window, keel::usize overlap, keel::usiz
     if (OL >= M)
         throw Error("istft: OverlapLength must be < window length", 0, 0, "istft", "", "numkit:istft:badOverlap");
 
-    const keel::signal::StftRange rng = parseStftRange(range, "istft");
-    const bool isOneSided = (rng == keel::signal::StftRange::OneSided);
+    const stem::signal::StftRange rng = parseStftRange(range, "istft");
+    const bool isOneSided = (rng == stem::signal::StftRange::OneSided);
     const keel::usize NFFT = (fftLength == 0)
         ? (isOneSided ? 2 * (inRows - 1) : inRows)
         : fftLength;
@@ -188,7 +188,7 @@ Value istft(const Value &S, const Value &window, keel::usize overlap, keel::usiz
     const keel::usize hop = M - OL;
     const keel::usize Nout = (K - 1) * hop + M;
     Value out = Value::matrix(Nout, 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::istft(
+    (void)stem::signal::istft(
         keel::MatRef<keel::c64>(keel::ArrayRef<keel::c64>(S.complexData(), inRows * K), inRows, K),
         win.as_ref(), OL, NFFT, rng,
         keel::MutArrayRef<keel::f64>(out.doubleDataMut(), Nout),
@@ -210,8 +210,8 @@ iscola(const Value &window, keel::usize noverlap, keel::StringRef method, keel::
     keel::Array<keel::f64> w(M, 0.0, scratch.allocator());
     for (keel::usize i = 0; i < M; ++i) w[i] = window.elemAsDouble(i);
 
-    const auto res_opt = keel::signal::iscola(w.as_ref(), noverlap, method == "wola", scratch.allocator());
-    const keel::signal::ColaResult res = res_opt.value_or(keel::signal::ColaResult{});
+    const auto res_opt = stem::signal::iscola(w.as_ref(), noverlap, method == "wola", scratch.allocator());
+    const stem::signal::ColaResult res = res_opt.value_or(stem::signal::ColaResult{});
     return {Value::scalar(res.is_cola ? 1.0 : 0.0, mr),
             Value::scalar(res.median, mr),
             Value::scalar(res.max_dev, mr)};

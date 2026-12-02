@@ -1,7 +1,7 @@
 // toolboxes/signal/src/filter_implementation/conversions.cpp
 //
 // zp2sos / tf2sos — convert filter representations to SOS form
-// (delegates numeric kernels to keel::signal).
+// (delegates numeric kernels to stem::signal).
 
 #include <keel/algo.h>
 #include <keel/arena.h>
@@ -10,7 +10,7 @@
 #include <keel/core.h>
 #include <keel/format.h>
 #include <keel/memory.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <keel/tuple.h>
 #include <numkit/signal/filter_implementation/conversions.hpp>
 
@@ -72,7 +72,7 @@ void zp2sos_argcheck(const Value &zerosV, const Value &polesV)
                     0, 0, "zp2sos", "", "numkit:zp2sos:inputType");
 }
 
-Value sosFromResult(const keel::signal::SosResult &res, keel::Allocator *mr)
+Value sosFromResult(const stem::signal::SosResult &res, keel::Allocator *mr)
 {
     auto sos = Value::matrix(res.num_sections, 6, ValueType::DOUBLE, mr);
     if (!res.sos.empty())
@@ -95,7 +95,7 @@ zp2sosWithGain(const Value &zerosV, const Value &polesV, keel::f64 gain, bool su
         throw Error("zp2sos: more zeros than poles is not supported",
                      0, 0, "zp2sos", "", "numkit:zp2sos:moreZeros");
 
-    const auto res = keel::signal::zp2sos(
+    const auto res = stem::signal::zp2sos(
         zeros.as_ref(), poles.as_ref(), gain, surplusAtOrigin, scratch.allocator());
     if (!res.is_ok())
         throw Error("zp2sos: complex root has no conjugate in input",
@@ -139,7 +139,7 @@ tf2sosWithGain(const Value &b, const Value &a, keel::Allocator *mr)
         throw Error("tf2sos: b is empty",
                      0, 0, "tf2sos", "", "numkit:tf2sos:emptyB");
 
-    const auto res = keel::signal::tf2sos(bv.as_ref(), av.as_ref(), scratch.allocator());
+    const auto res = stem::signal::tf2sos(bv.as_ref(), av.as_ref(), scratch.allocator());
     if (!res.is_ok())
         throw Error("zp2sos: complex root has no conjugate in input",
                      0, 0, "zp2sos", "", "numkit:zp2sos:noConj");

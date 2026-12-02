@@ -1,11 +1,11 @@
 // toolboxes/signal/src/windows/windows.cpp
 //
-// Window generators & DPSS tapers, delegated to keel::signal.
+// Window generators & DPSS tapers, delegated to stem::signal.
 
 #include <keel/core.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <numkit/signal/windows/windows.hpp>
 
 #include <numkit/value/value.hpp>
@@ -28,63 +28,63 @@ void gausswin_argcheck(keel::f64 alpha)
 Value hamming(keel::usize N, keel::Allocator *mr)
 {
     auto r = Value::matrix(N, 1, ValueType::DOUBLE, mr);
-    keel::signal::hamming({r.doubleDataMut(), N});
+    stem::signal::hamming({r.doubleDataMut(), N});
     return r;
 }
 
 Value hann(keel::usize N, keel::Allocator *mr)
 {
     auto r = Value::matrix(N, 1, ValueType::DOUBLE, mr);
-    keel::signal::hann({r.doubleDataMut(), N});
+    stem::signal::hann({r.doubleDataMut(), N});
     return r;
 }
 
 Value blackman(keel::usize N, keel::Allocator *mr)
 {
     auto r = Value::matrix(N, 1, ValueType::DOUBLE, mr);
-    keel::signal::blackman({r.doubleDataMut(), N});
+    stem::signal::blackman({r.doubleDataMut(), N});
     return r;
 }
 
 Value kaiser(keel::usize N, keel::f64 beta, keel::Allocator *mr)
 {
     auto r = Value::matrix(N, 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::kaiser(beta, {r.doubleDataMut(), N});
+    (void)stem::signal::kaiser(beta, {r.doubleDataMut(), N});
     return r;
 }
 
 Value rectwin(keel::usize N, keel::Allocator *mr)
 {
     auto r = Value::matrix(N, 1, ValueType::DOUBLE, mr);
-    keel::signal::rectwin({r.doubleDataMut(), N});
+    stem::signal::rectwin({r.doubleDataMut(), N});
     return r;
 }
 
 Value bartlett(keel::usize N, keel::Allocator *mr)
 {
     auto r = Value::matrix(N, 1, ValueType::DOUBLE, mr);
-    keel::signal::bartlett({r.doubleDataMut(), N});
+    stem::signal::bartlett({r.doubleDataMut(), N});
     return r;
 }
 
 Value triang(keel::usize N, keel::Allocator *mr)
 {
     auto r = Value::matrix(N, 1, ValueType::DOUBLE, mr);
-    keel::signal::triang({r.doubleDataMut(), N});
+    stem::signal::triang({r.doubleDataMut(), N});
     return r;
 }
 
 Value tukeywin(keel::usize N, keel::f64 r, keel::Allocator *mr)
 {
     auto out = Value::matrix(N, 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::tukeywin(r, {out.doubleDataMut(), N});
+    (void)stem::signal::tukeywin(r, {out.doubleDataMut(), N});
     return out;
 }
 
 Value flattopwin(keel::usize N, keel::Allocator *mr)
 {
     auto out = Value::matrix(N, 1, ValueType::DOUBLE, mr);
-    keel::signal::flattopwin({out.doubleDataMut(), N});
+    stem::signal::flattopwin({out.doubleDataMut(), N});
     return out;
 }
 
@@ -92,7 +92,7 @@ Value gausswin(keel::usize N, keel::f64 alpha, keel::Allocator *mr)
 {
     gausswin_argcheck(alpha);
     auto out = Value::matrix(N, 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::gausswin(alpha, {out.doubleDataMut(), N});
+    (void)stem::signal::gausswin(alpha, {out.doubleDataMut(), N});
     return out;
 }
 
@@ -102,21 +102,21 @@ Value chebwin(keel::usize N, keel::f64 at, keel::Allocator *mr)
         throw Error("chebwin: at must be positive (sidelobe attenuation in dB)",
                      0, 0, "chebwin", "", "numkit:chebwin:badAt");
     auto out = Value::matrix(N, 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::chebwin(at, {out.doubleDataMut(), N}, mr);
+    (void)stem::signal::chebwin(at, {out.doubleDataMut(), N}, mr);
     return out;
 }
 
 Value parzenwin(keel::usize N, keel::Allocator *mr)
 {
     auto out = Value::matrix(N, 1, ValueType::DOUBLE, mr);
-    keel::signal::parzenwin({out.doubleDataMut(), N});
+    stem::signal::parzenwin({out.doubleDataMut(), N});
     return out;
 }
 
 Value nuttallwin(keel::usize N, keel::Allocator *mr)
 {
     auto out = Value::matrix(N, 1, ValueType::DOUBLE, mr);
-    keel::signal::nuttallwin({out.doubleDataMut(), N});
+    stem::signal::nuttallwin({out.doubleDataMut(), N});
     return out;
 }
 
@@ -130,28 +130,28 @@ Value taylorwin(keel::usize N, keel::i32 nbar, keel::f64 sll, keel::Allocator *m
                      0, 0, "taylorwin", "", "numkit:taylorwin:badNbar");
     auto out = Value::matrix(N, 1, ValueType::DOUBLE, mr);
     if (N == 0) return out;
-    (void)keel::signal::taylorwin(nbar, sll, {out.doubleDataMut(), N}, mr);
+    (void)stem::signal::taylorwin(nbar, sll, {out.doubleDataMut(), N}, mr);
     return out;
 }
 
 Value blackmanharris(keel::usize N, keel::Allocator *mr)
 {
     auto out = Value::matrix(N, 1, ValueType::DOUBLE, mr);
-    keel::signal::blackmanharris({out.doubleDataMut(), N});
+    stem::signal::blackmanharris({out.doubleDataMut(), N});
     return out;
 }
 
 Value bohmanwin(keel::usize N, keel::Allocator *mr)
 {
     auto out = Value::matrix(N, 1, ValueType::DOUBLE, mr);
-    keel::signal::bohmanwin({out.doubleDataMut(), N});
+    stem::signal::bohmanwin({out.doubleDataMut(), N});
     return out;
 }
 
 Value barthannwin(keel::usize N, keel::Allocator *mr)
 {
     auto out = Value::matrix(N, 1, ValueType::DOUBLE, mr);
-    keel::signal::barthannwin({out.doubleDataMut(), N});
+    stem::signal::barthannwin({out.doubleDataMut(), N});
     return out;
 }
 
@@ -165,7 +165,7 @@ keel::Pair<Value, Value> dpss(keel::usize N, keel::f64 nw, keel::usize k,
     if (k > N) k = N;
     Value E = Value::matrix(N, k, ValueType::DOUBLE, mr);
     Value V = Value::matrix(k, 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::dpss(
+    (void)stem::signal::dpss(
         N, nw,
         keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(E.doubleDataMut(), N * k), N, k),
         {V.doubleDataMut(), k}, mr);

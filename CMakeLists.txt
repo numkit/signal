@@ -115,24 +115,28 @@ if(NOT TARGET numkit_ops)
     endif()
 endif()
 
-# Dependency: keel::signal
-if(NOT TARGET keel::signal)
-    find_package(keel_signal QUIET CONFIG)
-    if(TARGET keel::keel_signal AND NOT TARGET keel::signal)
-        add_library(keel::signal ALIAS keel::keel_signal)
+# Dependency: stem::signal
+if(NOT TARGET stem::signal)
+    find_package(stem_signal QUIET CONFIG)
+    if(TARGET stem::stem_signal AND NOT TARGET stem::signal)
+        add_library(stem::signal ALIAS stem::stem_signal)
     endif()
 endif()
-if(NOT TARGET keel::signal)
-    set(KEEL_SIGNAL_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../keelcpp/signal/CMakeLists.txt" AND NOT DEFINED FETCHCONTENT_SOURCE_DIR_KEEL_SIGNAL)
-        set(FETCHCONTENT_SOURCE_DIR_KEEL_SIGNAL "${CMAKE_CURRENT_SOURCE_DIR}/../../../keelcpp/signal" CACHE PATH "Local keel_signal checkout")
+if(NOT TARGET stem::signal)
+    set(STEM_SIGNAL_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    if(NOT DEFINED FETCHCONTENT_SOURCE_DIR_STEM_SIGNAL)
+        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../stemcpp/signal/CMakeLists.txt")
+            set(FETCHCONTENT_SOURCE_DIR_STEM_SIGNAL "${CMAKE_CURRENT_SOURCE_DIR}/../../../stemcpp/signal" CACHE PATH "Local stem_signal checkout")
+        elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../stemcpp/signal/CMakeLists.txt")
+            set(FETCHCONTENT_SOURCE_DIR_STEM_SIGNAL "${CMAKE_CURRENT_SOURCE_DIR}/../../stemcpp/signal" CACHE PATH "Local stem_signal checkout")
+        endif()
     endif()
     FetchContent_Declare(
-        keel_signal
-        GIT_REPOSITORY https://github.com/keelcpp/signal.git
-        GIT_TAG        65fc7c3a0182043acbc746e65300887334f47016
+        stem_signal
+        GIT_REPOSITORY https://github.com/stemcpp/signal.git
+        GIT_TAG        145fb8b1eb85b9455d043199bd548bb744e112bc
     )
-    FetchContent_MakeAvailable(keel_signal)
+    FetchContent_MakeAvailable(stem_signal)
 endif()
 
 file(GLOB_RECURSE SIGNAL_COMPUTE_SOURCES
@@ -175,7 +179,7 @@ target_include_directories(numkit_signal_core
         ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
-target_link_libraries(numkit_signal_core PUBLIC numkit_value numkit_sys numkit_ops keel::signal)
+target_link_libraries(numkit_signal_core PUBLIC numkit_value numkit_sys numkit_ops stem::signal)
 
 if(NUMKIT_WITH_SIMD)
     target_compile_definitions(numkit_signal_core PUBLIC NUMKIT_WITH_SIMD=1)

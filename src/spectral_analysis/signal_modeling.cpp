@@ -2,7 +2,7 @@
 //
 // Parametric signal modelling: Levinson-Durbin, Yule-Walker / Burg /
 // covariance AR, Prony / Steiglitz-McBride, corrmtx, LSF, invfreqs/z
-// (delegates numeric kernels to keel::signal).
+// (delegates numeric kernels to stem::signal).
 
 #include <keel/algo.h>
 #include <keel/arena.h>
@@ -12,7 +12,7 @@
 #include <keel/format.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <keel/tuple.h>
 #include <numkit/signal/spectral_analysis/signal_modeling.hpp>
 
@@ -97,9 +97,9 @@ levinson(const Value &r, keel::i32 n, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto rv = readVec(r, scratch.allocator());
-    auto res_opt = keel::signal::levinson(rv.as_ref(), n, scratch.allocator());
-    const keel::signal::LevinsonResult res =
-        res_opt.is_ok() ? keel::move(*res_opt) : keel::signal::LevinsonResult(scratch.allocator());
+    auto res_opt = stem::signal::levinson(rv.as_ref(), n, scratch.allocator());
+    const stem::signal::LevinsonResult res =
+        res_opt.is_ok() ? keel::move(*res_opt) : stem::signal::LevinsonResult(scratch.allocator());
     return keel::make_tuple(rowVec(res.a.as_ref(), mr),
                             Value::scalar(res.e, mr),
                             colVec(res.k.as_ref(), mr));
@@ -110,9 +110,9 @@ rlevinson(const Value &a, keel::f64 efinal, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto av = readVec(a, scratch.allocator());
-    auto res_opt = keel::signal::rlevinson(av.as_ref(), efinal, scratch.allocator());
-    const keel::signal::RlevinsonResult res =
-        res_opt.is_ok() ? keel::move(*res_opt) : keel::signal::RlevinsonResult(scratch.allocator());
+    auto res_opt = stem::signal::rlevinson(av.as_ref(), efinal, scratch.allocator());
+    const stem::signal::RlevinsonResult res =
+        res_opt.is_ok() ? keel::move(*res_opt) : stem::signal::RlevinsonResult(scratch.allocator());
     return keel::make_tuple(rowVec(res.r.as_ref(), mr), colVec(res.k.as_ref(), mr));
 }
 
@@ -121,9 +121,9 @@ aryule(const Value &x, keel::i32 p, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto xv = readVec(x, scratch.allocator());
-    auto res_opt = keel::signal::aryule(xv.as_ref(), p, scratch.allocator());
-    const keel::signal::LevinsonResult res =
-        res_opt.is_ok() ? keel::move(*res_opt) : keel::signal::LevinsonResult(scratch.allocator());
+    auto res_opt = stem::signal::aryule(xv.as_ref(), p, scratch.allocator());
+    const stem::signal::LevinsonResult res =
+        res_opt.is_ok() ? keel::move(*res_opt) : stem::signal::LevinsonResult(scratch.allocator());
     return keel::make_tuple(rowVec(res.a.as_ref(), mr),
                             Value::scalar(res.e, mr),
                             colVec(res.k.as_ref(), mr));
@@ -134,9 +134,9 @@ arburg(const Value &x, keel::i32 p, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto xv = readVec(x, scratch.allocator());
-    auto res_opt = keel::signal::arburg(xv.as_ref(), p, scratch.allocator());
-    const keel::signal::LevinsonResult res =
-        res_opt.is_ok() ? keel::move(*res_opt) : keel::signal::LevinsonResult(scratch.allocator());
+    auto res_opt = stem::signal::arburg(xv.as_ref(), p, scratch.allocator());
+    const stem::signal::LevinsonResult res =
+        res_opt.is_ok() ? keel::move(*res_opt) : stem::signal::LevinsonResult(scratch.allocator());
     return keel::make_tuple(rowVec(res.a.as_ref(), mr),
                             Value::scalar(res.e, mr),
                             colVec(res.k.as_ref(), mr));
@@ -156,9 +156,9 @@ ac2poly(const Value &R, keel::Allocator *mr)
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto rv = readVec(R, scratch.allocator());
     const keel::i32 p = keel::max(keel::as<keel::i32>(rv.size()) - 1, keel::i32{0});
-    auto res_opt = keel::signal::levinson(rv.as_ref(), p, scratch.allocator());
-    const keel::signal::LevinsonResult res =
-        res_opt.is_ok() ? keel::move(*res_opt) : keel::signal::LevinsonResult(scratch.allocator());
+    auto res_opt = stem::signal::levinson(rv.as_ref(), p, scratch.allocator());
+    const stem::signal::LevinsonResult res =
+        res_opt.is_ok() ? keel::move(*res_opt) : stem::signal::LevinsonResult(scratch.allocator());
     return keel::make_tuple(rowVec(res.a.as_ref(), mr), Value::scalar(res.e, mr));
 }
 
@@ -175,9 +175,9 @@ ac2rc(const Value &R, keel::Allocator *mr)
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto rv = readVec(R, scratch.allocator());
     const keel::i32 p = keel::max(keel::as<keel::i32>(rv.size()) - 1, keel::i32{0});
-    auto res_opt = keel::signal::levinson(rv.as_ref(), p, scratch.allocator());
-    const keel::signal::LevinsonResult res =
-        res_opt.is_ok() ? keel::move(*res_opt) : keel::signal::LevinsonResult(scratch.allocator());
+    auto res_opt = stem::signal::levinson(rv.as_ref(), p, scratch.allocator());
+    const stem::signal::LevinsonResult res =
+        res_opt.is_ok() ? keel::move(*res_opt) : stem::signal::LevinsonResult(scratch.allocator());
     return keel::make_tuple(colVec(res.k.as_ref(), mr),
                             Value::scalar(rv.empty() ? 0.0 : rv[0], mr));
 }
@@ -189,7 +189,7 @@ Value schurrc(const Value &R, keel::Allocator *mr)
     const keel::usize kLen = (rv.size() > 1) ? (rv.size() - 1) : 0;
     auto out = Value::matrix(kLen, 1, ValueType::DOUBLE, mr);
     if (kLen > 0) {
-        (void)keel::signal::schurrc(
+        (void)stem::signal::schurrc(
             rv.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), kLen),
             scratch.allocator());
     }
@@ -202,7 +202,7 @@ Value rc2ac(const Value &k, keel::f64 r0, keel::Allocator *mr)
     auto kv = readVec(k, scratch.allocator());
     const keel::usize rLen = kv.size() + 1;
     auto out = Value::matrix(1, rLen, ValueType::DOUBLE, mr);
-    (void)keel::signal::rc2ac(
+    (void)stem::signal::rc2ac(
         kv.as_ref(), r0, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), rLen),
         scratch.allocator());
     return out;
@@ -215,7 +215,7 @@ poly2rc(const Value &a, keel::f64 efinal, keel::Allocator *mr)
     auto av = readVec(a, scratch.allocator());
     const keel::usize kLen = (av.size() > 1) ? (av.size() - 1) : 0;
     auto out = Value::matrix(kLen, 1, ValueType::DOUBLE, mr);
-    const auto r0_res = keel::signal::poly2rc(
+    const auto r0_res = stem::signal::poly2rc(
         av.as_ref(), efinal, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), kLen),
         scratch.allocator());
     return keel::make_tuple(keel::move(out), Value::scalar(r0_res.value_or(efinal), mr));
@@ -228,7 +228,7 @@ rc2poly(const Value &k, keel::f64 r0, keel::Allocator *mr)
     auto kv = readVec(k, scratch.allocator());
     const keel::usize aLen = kv.size() + 1;
     auto out = Value::matrix(1, aLen, ValueType::DOUBLE, mr);
-    const auto ef_res = keel::signal::rc2poly(
+    const auto ef_res = stem::signal::rc2poly(
         kv.as_ref(), r0, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), aLen),
         scratch.allocator());
     return keel::make_tuple(keel::move(out), Value::scalar(ef_res.value_or(0.0), mr));
@@ -239,7 +239,7 @@ Value is2rc(const Value &is, keel::Allocator *mr)
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto v = readVec(is, scratch.allocator());
     auto out = Value::matrix(v.size(), 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::is2rc(v.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), v.size()));
+    (void)stem::signal::is2rc(v.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), v.size()));
     return out;
 }
 
@@ -248,7 +248,7 @@ Value rc2is(const Value &k, keel::Allocator *mr)
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto v = readVec(k, scratch.allocator());
     auto out = Value::matrix(v.size(), 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::rc2is(v.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), v.size()));
+    (void)stem::signal::rc2is(v.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), v.size()));
     return out;
 }
 
@@ -257,7 +257,7 @@ Value lar2rc(const Value &g, keel::Allocator *mr)
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto v = readVec(g, scratch.allocator());
     auto out = Value::matrix(v.size(), 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::lar2rc(v.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), v.size()));
+    (void)stem::signal::lar2rc(v.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), v.size()));
     return out;
 }
 
@@ -266,7 +266,7 @@ Value rc2lar(const Value &k, keel::Allocator *mr)
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto v = readVec(k, scratch.allocator());
     auto out = Value::matrix(v.size(), 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::rc2lar(v.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), v.size()));
+    (void)stem::signal::rc2lar(v.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), v.size()));
     return out;
 }
 
@@ -275,9 +275,9 @@ arcov(const Value &x, keel::i32 p, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto xv = readVec(x, scratch.allocator());
-    auto res_opt = keel::signal::arcov(xv.as_ref(), p, scratch.allocator());
-    const keel::signal::ArResult res =
-        res_opt.is_ok() ? keel::move(*res_opt) : keel::signal::ArResult(scratch.allocator());
+    auto res_opt = stem::signal::arcov(xv.as_ref(), p, scratch.allocator());
+    const stem::signal::ArResult res =
+        res_opt.is_ok() ? keel::move(*res_opt) : stem::signal::ArResult(scratch.allocator());
     return keel::make_tuple(rowVec(res.a.as_ref(), mr), Value::scalar(res.e, mr));
 }
 
@@ -286,9 +286,9 @@ armcov(const Value &x, keel::i32 p, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto xv = readVec(x, scratch.allocator());
-    auto res_opt = keel::signal::armcov(xv.as_ref(), p, scratch.allocator());
-    const keel::signal::ArResult res =
-        res_opt.is_ok() ? keel::move(*res_opt) : keel::signal::ArResult(scratch.allocator());
+    auto res_opt = stem::signal::armcov(xv.as_ref(), p, scratch.allocator());
+    const stem::signal::ArResult res =
+        res_opt.is_ok() ? keel::move(*res_opt) : stem::signal::ArResult(scratch.allocator());
     return keel::make_tuple(rowVec(res.a.as_ref(), mr), Value::scalar(res.e, mr));
 }
 
@@ -297,9 +297,9 @@ prony(const Value &h, keel::i32 nb, keel::i32 na, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto hv = readVec(h, scratch.allocator());
-    auto tf_opt = keel::signal::prony(hv.as_ref(), nb, na, scratch.allocator());
-    const keel::signal::TfResult tf =
-        tf_opt.is_ok() ? keel::move(*tf_opt) : keel::signal::TfResult(scratch.allocator());
+    auto tf_opt = stem::signal::prony(hv.as_ref(), nb, na, scratch.allocator());
+    const stem::signal::TfResult tf =
+        tf_opt.is_ok() ? keel::move(*tf_opt) : stem::signal::TfResult(scratch.allocator());
     return keel::make_tuple(rowVec(tf.b.as_ref(), mr), rowVec(tf.a.as_ref(), mr));
 }
 
@@ -312,10 +312,10 @@ stmcb(const Value &y, const Value &x, keel::i32 nb, keel::i32 na, keel::i32 nite
     auto yv = readVec(y, scratch.allocator());
     auto xv = x.isEmpty() ? keel::Array<keel::f64>(scratch.allocator()) : readVec(x, scratch.allocator());
     auto aiv = ai.isEmpty() ? keel::Array<keel::f64>(scratch.allocator()) : readVec(ai, scratch.allocator());
-    auto tf_opt = keel::signal::stmcb(
+    auto tf_opt = stem::signal::stmcb(
         yv.as_ref(), xv.as_ref(), nb, na, niter, aiv.as_ref(), scratch.allocator());
-    const keel::signal::TfResult tf =
-        tf_opt.is_ok() ? keel::move(*tf_opt) : keel::signal::TfResult(scratch.allocator());
+    const stem::signal::TfResult tf =
+        tf_opt.is_ok() ? keel::move(*tf_opt) : stem::signal::TfResult(scratch.allocator());
     return keel::make_tuple(rowVec(tf.b.as_ref(), mr), rowVec(tf.a.as_ref(), mr));
 }
 
@@ -333,7 +333,7 @@ Value corrmtx(const Value &x, keel::i32 m, keel::Allocator *mr)
     const keel::usize cols = keel::as<keel::usize>(m + 1);
     auto X = Value::matrix(rows, cols, ValueType::DOUBLE, mr);
     if (rows > 0 && cols > 0) {
-        (void)keel::signal::corrmtx(
+        (void)stem::signal::corrmtx(
             xv.as_ref(), m,
             keel::MutMatRef<keel::f64>(
                 keel::MutArrayRef<keel::f64>(X.doubleDataMut(), rows * cols), rows, cols));
@@ -348,7 +348,7 @@ Value poly2lsf(const Value &a, keel::Allocator *mr)
     const keel::usize lsfLen = (av.size() > 1) ? (av.size() - 1) : 0;
     auto out = Value::matrix(lsfLen, 1, ValueType::DOUBLE, mr);
     if (lsfLen > 0) {
-        (void)keel::signal::poly2lsf(
+        (void)stem::signal::poly2lsf(
             av.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), lsfLen),
             scratch.allocator());
     }
@@ -361,7 +361,7 @@ Value lsf2poly(const Value &lsf, keel::Allocator *mr)
     auto lv = readVec(lsf, scratch.allocator());
     const keel::usize aLen = lv.size() + 1;
     auto out = Value::matrix(1, aLen, ValueType::DOUBLE, mr);
-    (void)keel::signal::lsf2poly(
+    (void)stem::signal::lsf2poly(
         lv.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), aLen),
         scratch.allocator());
     return out;
@@ -374,9 +374,9 @@ invfreqs(const Value &H, const Value &w, keel::i32 nb, keel::i32 na, keel::Alloc
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto Hv = readComplexVec(H, scratch.allocator());
     auto wv = readVec(w, scratch.allocator());
-    auto tf_opt = keel::signal::invfreqs(Hv.as_ref(), wv.as_ref(), nb, na, scratch.allocator());
-    const keel::signal::TfResult tf =
-        tf_opt.is_ok() ? keel::move(*tf_opt) : keel::signal::TfResult(scratch.allocator());
+    auto tf_opt = stem::signal::invfreqs(Hv.as_ref(), wv.as_ref(), nb, na, scratch.allocator());
+    const stem::signal::TfResult tf =
+        tf_opt.is_ok() ? keel::move(*tf_opt) : stem::signal::TfResult(scratch.allocator());
     return keel::make_tuple(rowVec(tf.b.as_ref(), mr), rowVec(tf.a.as_ref(), mr));
 }
 
@@ -387,9 +387,9 @@ invfreqz(const Value &H, const Value &w, keel::i32 nb, keel::i32 na, keel::Alloc
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto Hv = readComplexVec(H, scratch.allocator());
     auto wv = readVec(w, scratch.allocator());
-    auto tf_opt = keel::signal::invfreqz(Hv.as_ref(), wv.as_ref(), nb, na, scratch.allocator());
-    const keel::signal::TfResult tf =
-        tf_opt.is_ok() ? keel::move(*tf_opt) : keel::signal::TfResult(scratch.allocator());
+    auto tf_opt = stem::signal::invfreqz(Hv.as_ref(), wv.as_ref(), nb, na, scratch.allocator());
+    const stem::signal::TfResult tf =
+        tf_opt.is_ok() ? keel::move(*tf_opt) : stem::signal::TfResult(scratch.allocator());
     return keel::make_tuple(rowVec(tf.b.as_ref(), mr), rowVec(tf.a.as_ref(), mr));
 }
 

@@ -1,12 +1,12 @@
 // toolboxes/signal/src/measurements/findpeaks.cpp
 //
-// findpeaks delegating peak detection, prominence, width, and filtering to keel::signal::findpeaks.
+// findpeaks delegating peak detection, prominence, width, and filtering to stem::signal::findpeaks.
 
 #include <keel/arena.h>
 #include <keel/algo.h>
 #include <keel/core.h>
 #include <keel/memory.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <numkit/signal/measurements/findpeaks.hpp>
 #include "findpeaks_detail.hpp"
 
@@ -19,7 +19,7 @@ namespace numkit::signal {
 keel::Tuple<Value, Value, Value, Value>
 findpeaksImpl(const Value &x, const keel::f64 *locArr, const PeakOpts &opt,
               keel::Allocator *mr) {
-    keel::signal::PeakOptions kopt;
+    stem::signal::PeakOptions kopt;
     kopt.min_height       = opt.minHeight;
     kopt.threshold        = opt.threshold;
     kopt.use_min_prom     = opt.useMinProm;
@@ -30,20 +30,20 @@ findpeaksImpl(const Value &x, const keel::f64 *locArr, const PeakOpts &opt,
     kopt.use_min_dist     = opt.useMinDist;
     kopt.min_dist         = opt.minDist;
     kopt.max_peaks        = keel::as<keel::i32>(opt.nPeaks);
-    kopt.sort_mode        = (opt.sortMode == 1) ? keel::signal::PeakSort::Ascend
-                          : (opt.sortMode == 2) ? keel::signal::PeakSort::Descend
-                                                : keel::signal::PeakSort::None;
-    kopt.width_ref        = (opt.widthRef == 1) ? keel::signal::PeakWidthRef::HalfHeight
-                                                : keel::signal::PeakWidthRef::HalfProm;
+    kopt.sort_mode        = (opt.sortMode == 1) ? stem::signal::PeakSort::Ascend
+                          : (opt.sortMode == 2) ? stem::signal::PeakSort::Descend
+                                                : stem::signal::PeakSort::None;
+    kopt.width_ref        = (opt.widthRef == 1) ? stem::signal::PeakWidthRef::HalfHeight
+                                                : stem::signal::PeakWidthRef::HalfProm;
 
     const keel::usize n = x.numel();
     keel::ArrayRef<keel::f64> xRef(n > 0 ? x.doubleData() : nullptr, n);
     keel::ArrayRef<keel::f64> locRef(locArr ? locArr : nullptr, locArr ? n : 0);
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto res_opt = keel::signal::findpeaks(xRef, locRef, kopt, scratch.allocator());
-    const keel::signal::PeakResult res =
-        res_opt.is_ok() ? keel::move(*res_opt) : keel::signal::PeakResult(scratch.allocator());
+    auto res_opt = stem::signal::findpeaks(xRef, locRef, kopt, scratch.allocator());
+    const stem::signal::PeakResult res =
+        res_opt.is_ok() ? keel::move(*res_opt) : stem::signal::PeakResult(scratch.allocator());
 
     const keel::usize keepN = res.values.size();
     const bool col = (x.dims().ndim() == 2 && x.dims().dim(0) > 1 && x.dims().dim(1) == 1);

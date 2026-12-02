@@ -1,7 +1,7 @@
 // toolboxes/signal/src/multirate/extras.cpp
 //
 // upfirdn / interp / intfilt / fftfilt.
-// upfirdn and fftfilt delegate pure numerical kernels to keel::signal.
+// upfirdn and fftfilt delegate pure numerical kernels to stem::signal.
 
 #include <keel/arena.h>
 #include <keel/algo.h>
@@ -11,7 +11,7 @@
 #include <keel/format.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <numkit/signal/multirate/extras.hpp>
 
 #include <numkit/signal/filter_design/filter_design.hpp>   // firls
@@ -106,7 +106,7 @@ Value upfirdn(const Value &x, const Value &h, keel::usize p, keel::usize q, keel
     const keel::usize Lh = h.numel();
     if (Lx == 0 || Lh == 0) return sameOrientReal(x, 0, mr);
 
-    const keel::usize outLen = keel::signal::upfirdn_length(Lx, Lh, p, q);
+    const keel::usize outLen = stem::signal::upfirdn_length(Lx, Lh, p, q);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     keel::Array<keel::f64> xv(Lx, scratch.allocator());
     keel::Array<keel::f64> hv(Lh, scratch.allocator());
@@ -114,7 +114,7 @@ Value upfirdn(const Value &x, const Value &h, keel::usize p, keel::usize q, keel
     for (keel::usize i = 0; i < Lh; ++i) hv[i] = readReal(h, i);
 
     auto out = sameOrientReal(x, outLen, mr);
-    (void)keel::signal::upfirdn(xv.as_ref(), hv.as_ref(), p, q,
+    (void)stem::signal::upfirdn(xv.as_ref(), hv.as_ref(), p, q,
                                 keel::MutArrayRef<keel::f64>(out.doubleDataMut(), outLen),
                                 scratch.allocator());
     return out;
@@ -164,7 +164,7 @@ Value fftfilt(const Value &b, const Value &x, keel::usize nfft, keel::Allocator 
 
         const bool row = (x.dims().rows() == 1 && x.dims().cols() >= 1);
         auto out = Value::complexMatrix(row ? 1 : nx, row ? nx : 1, mr);
-        (void)keel::signal::fftfilt(bv.as_ref(), xv.as_ref(), nfft,
+        (void)stem::signal::fftfilt(bv.as_ref(), xv.as_ref(), nfft,
                                     keel::MutArrayRef<keel::c64>(out.complexDataMut(), nx),
                                     scratch.allocator());
         return out;
@@ -176,7 +176,7 @@ Value fftfilt(const Value &b, const Value &x, keel::usize nfft, keel::Allocator 
     for (keel::usize i = 0; i < nx; ++i) xv[i] = readReal(x, i);
 
     auto out = sameOrientReal(x, nx, mr);
-    (void)keel::signal::fftfilt(bv.as_ref(), xv.as_ref(), nfft,
+    (void)stem::signal::fftfilt(bv.as_ref(), xv.as_ref(), nfft,
                                 keel::MutArrayRef<keel::f64>(out.doubleDataMut(), nx),
                                 scratch.allocator());
     return out;

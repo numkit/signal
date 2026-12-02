@@ -1,7 +1,7 @@
 // toolboxes/signal/src/filter_design/filter_design.cpp
 //
 // Butterworth IIR (butter) and FIR filter design (fir1 / fir2 / firls / firpm),
-// delegating numerical kernels to keel::signal, plus cell2sos marshaling.
+// delegating numerical kernels to stem::signal, plus cell2sos marshaling.
 
 #include <keel/arena.h>
 #include <keel/tuple.h>
@@ -12,7 +12,7 @@
 #include <keel/format.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <keel/string.h>
 #include <keel/utf8.h>
 
@@ -62,12 +62,12 @@ butter(keel::i32 N, keel::f64 Wn, keel::StringRef type, keel::Allocator *mr)
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const keel::f64 wn_arr[1] = {Wn};
-    const auto ftype = (type == "low") ? keel::signal::FilterType::Lowpass
-                                       : keel::signal::FilterType::Highpass;
-    auto tf_res = keel::signal::butter(
+    const auto ftype = (type == "low") ? stem::signal::FilterType::Lowpass
+                                       : stem::signal::FilterType::Highpass;
+    auto tf_res = stem::signal::butter(
         N, keel::ArrayRef<keel::f64>(wn_arr, 1), ftype, false, scratch.allocator());
-    const keel::signal::TfResult tf =
-        tf_res.is_ok() ? keel::move(*tf_res) : keel::signal::TfResult(scratch.allocator());
+    const stem::signal::TfResult tf =
+        tf_res.is_ok() ? keel::move(*tf_res) : stem::signal::TfResult(scratch.allocator());
 
     Value bv = Value::matrix(1, tf.b.size(), ValueType::DOUBLE, mr);
     Value av = Value::matrix(1, tf.a.size(), ValueType::DOUBLE, mr);
@@ -84,13 +84,13 @@ Value firls(keel::i32 N, const Value &Farg, const Value &Aarg,
         throw Error("firls: filter order must be a positive integer",
                     0, 0, "firls", "", "numkit:firls:badOrder");
 
-    keel::signal::FirFtype kftype = keel::signal::FirFtype::Standard;
+    stem::signal::FirFtype kftype = stem::signal::FirFtype::Standard;
     if (!ftype.empty()) {
         keel::String fl;
         fl.reserve(ftype.size());
         for (char c : ftype) fl.push_back(keel::to_ascii_lower(c));
-        if (fl == "hilbert" || fl == "h")             kftype = keel::signal::FirFtype::Hilbert;
-        else if (fl == "differentiator" || fl == "d") kftype = keel::signal::FirFtype::Differentiator;
+        if (fl == "hilbert" || fl == "h")             kftype = stem::signal::FirFtype::Hilbert;
+        else if (fl == "differentiator" || fl == "d") kftype = stem::signal::FirFtype::Differentiator;
         else
             throw Error("firls: ftype must be 'hilbert' or 'differentiator'",
                         0, 0, "firls", "", "numkit:firls:badFtype");
@@ -135,7 +135,7 @@ Value firls(keel::i32 N, const Value &Farg, const Value &Aarg,
 
     const keel::usize len = keel::as<keel::usize>(N + 1);
     Value bv = Value::matrix(1, len, ValueType::DOUBLE, mr);
-    const auto st = keel::signal::firls(
+    const auto st = stem::signal::firls(
         N, Fv.as_ref(), Av.as_ref(), Wv.as_ref(), kftype,
         keel::MutArrayRef<keel::f64>(bv.doubleDataMut(), len),
         scratch.allocator());
@@ -155,7 +155,7 @@ Value fir1(keel::i32 N, keel::f64 Wn, keel::StringRef type, keel::Allocator *mr)
     fir1_argcheck(N, Wn, type);
     const keel::usize filtLen = keel::as<keel::usize>(N + 1);
     Value bv = Value::matrix(1, filtLen, ValueType::DOUBLE, mr);
-    (void)keel::signal::fir1_single(N, Wn, type == "high",
+    (void)stem::signal::fir1_single(N, Wn, type == "high",
                                     keel::MutArrayRef<keel::f64>(bv.doubleDataMut(), filtLen));
     return bv;
 }
@@ -212,7 +212,7 @@ Value fir1(keel::i32 N, const Value &Wn, keel::StringRef typeIn,
     }
 
     Value bv = Value::matrix(1, filtLen, ValueType::DOUBLE, mr);
-    (void)keel::signal::fir1_multiband(
+    (void)stem::signal::fir1_multiband(
         N, w.as_ref(), firstBandPass, winVec.as_ref(), scale,
         keel::MutArrayRef<keel::f64>(bv.doubleDataMut(), filtLen),
         scratch.allocator());
@@ -317,7 +317,7 @@ Value fir2(keel::i32 n, const Value &f, const Value &m,
 
     const keel::usize filtLen = keel::as<keel::usize>(nn);
     Value b = Value::matrix(1, filtLen, ValueType::DOUBLE, mr);
-    const auto st = keel::signal::fir2(
+    const auto st = stem::signal::fir2(
         n, fv.as_ref(), mv.as_ref(), opts.npt, opts.lap,
         winVec.as_ref(), keel::MutArrayRef<keel::f64>(b.doubleDataMut(), filtLen),
         arena.allocator());
@@ -359,12 +359,12 @@ firpm(keel::i32 N, const Value &Farg, const Value &Aarg, const Value &Warg,
             throw Error("firpm: F must be non-decreasing",
                         0, 0, "firpm", "", "numkit:firpm:badF");
 
-    keel::signal::FirFtype kftype = keel::signal::FirFtype::Standard;
+    stem::signal::FirFtype kftype = stem::signal::FirFtype::Standard;
     if (!ftype.empty()) {
         if (ftype.equals_ignore_ascii_case("hilbert"))
-            kftype = keel::signal::FirFtype::Hilbert;
+            kftype = stem::signal::FirFtype::Hilbert;
         else if (ftype.equals_ignore_ascii_case("differentiator"))
-            kftype = keel::signal::FirFtype::Differentiator;
+            kftype = stem::signal::FirFtype::Differentiator;
         else
             throw Error("firpm: ftype must be 'hilbert' or 'differentiator'",
                         0, 0, "firpm", "", "numkit:firpm:badFtype");
@@ -382,7 +382,7 @@ firpm(keel::i32 N, const Value &Farg, const Value &Aarg, const Value &Warg,
 
     const keel::usize len = keel::as<keel::usize>(N + 1);
     Value bOut = Value::matrix(1, len, ValueType::DOUBLE, mr);
-    const auto res = keel::signal::firpm(
+    const auto res = stem::signal::firpm(
         N, Fv.as_ref(), Av.as_ref(), Wv.as_ref(), kftype,
         keel::MutArrayRef<keel::f64>(bOut.doubleDataMut(), len),
         arena.allocator());

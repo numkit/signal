@@ -1,5 +1,5 @@
 // toolboxes/signal/src/multirate/multirate.cpp
-// downsample / upsample / decimate / resample (decimate & resample delegate to keel::signal).
+// downsample / upsample / decimate / resample (decimate & resample delegate to stem::signal).
 
 #include <keel/algo.h>
 #include <keel/arena.h>
@@ -8,7 +8,7 @@
 #include <keel/core.h>
 #include <keel/format.h>
 #include <keel/memory.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <numkit/signal/multirate/multirate.hpp>
 
 #include <numkit/ops/helpers.hpp>
@@ -160,7 +160,7 @@ Value decimate(const Value &x, keel::usize factor, keel::Allocator *mr)
     Value xD = detail::widenSingleToDouble(x, mr);
     const bool isRow = (xD.dims().rows() == 1);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto out_res = keel::signal::decimate(
+    auto out_res = stem::signal::decimate(
         keel::ArrayRef<keel::f64>(xD.doubleData(), xD.numel()),
         factor, scratch.allocator());
     const keel::usize outLen = out_res.is_ok() ? out_res->size() : 0;
@@ -209,11 +209,11 @@ keel::Pair<Value, Value> resampleWithFilter(const Value &x, keel::usize p, keel:
     Value xD = detail::widenSingleToDouble(x, mr);
     const bool isRow = (xD.dims().rows() == 1);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto res_opt = keel::signal::resample_with_filter(
+    auto res_opt = stem::signal::resample_with_filter(
         keel::ArrayRef<keel::f64>(xD.doubleData(), xD.numel()),
         p, q, n_order, beta_in, scratch.allocator());
-    const keel::signal::ResampleResult res =
-        res_opt.is_ok() ? keel::move(*res_opt) : keel::signal::ResampleResult(scratch.allocator());
+    const stem::signal::ResampleResult res =
+        res_opt.is_ok() ? keel::move(*res_opt) : stem::signal::ResampleResult(scratch.allocator());
 
     Value r = isRow ? Value::matrix(1, res.y.size(), ValueType::DOUBLE, mr)
                     : Value::matrix(res.y.size(), 1, ValueType::DOUBLE, mr);

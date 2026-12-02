@@ -1,6 +1,6 @@
 // toolboxes/signal/src/digital_filtering/poly_utils.cpp
 // Signal Processing toolbox polynomial utilities — polyscale + polystab
-// (delegates numeric kernels to keel::signal).
+// (delegates numeric kernels to stem::signal).
 
 #include <keel/algo.h>
 #include <keel/arena.h>
@@ -8,7 +8,7 @@
 #include <keel/complex.h>
 #include <keel/core.h>
 #include <keel/memory.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <numkit/signal/digital_filtering/poly_utils.hpp>
 
 #include <numkit/value/error.hpp>
@@ -83,7 +83,7 @@ Value polyscale(const Value &p, const Value &scale, keel::Allocator *mr)
         keel::Array<keel::c64> sBuf(scale.numel(), scratch.allocator());
         for (keel::usize i = 0; i < scale.numel(); ++i) sBuf[i] = elemAsComplex(scale, i);
         Value out = Value::matrix(m, n, ValueType::COMPLEX, mr);
-        (void)keel::signal::polyscale(
+        (void)stem::signal::polyscale(
             keel::MatRef<keel::c64>(pBuf.as_ref(), m, n),
             sBuf.as_ref(),
             keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(out.complexDataMut(), total), m, n),
@@ -96,7 +96,7 @@ Value polyscale(const Value &p, const Value &scale, keel::Allocator *mr)
     keel::Array<keel::f64> sBuf(scale.numel(), scratch.allocator());
     for (keel::usize i = 0; i < scale.numel(); ++i) sBuf[i] = scale.elemAsDouble(i);
     Value out = Value::matrix(m, n, ValueType::DOUBLE, mr);
-    (void)keel::signal::polyscale(
+    (void)stem::signal::polyscale(
         keel::MatRef<keel::f64>(pBuf.as_ref(), m, n),
         sBuf.as_ref(),
         keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(out.doubleDataMut(), total), m, n),
@@ -124,7 +124,7 @@ Value polystab(const Value &a, keel::Allocator *mr)
         keel::Array<keel::c64> av(m, scratch.allocator());
         for (keel::usize k = 0; k < m; ++k) av[k] = elemAsComplex(a, lead + k);
         Value out = Value::matrix(1, m, ValueType::COMPLEX, mr);
-        (void)keel::signal::polystab(
+        (void)stem::signal::polystab(
             av.as_ref(),
             keel::MutArrayRef<keel::c64>(out.complexDataMut(), m),
             scratch.allocator());
@@ -141,7 +141,7 @@ Value polystab(const Value &a, keel::Allocator *mr)
     keel::Array<keel::f64> av(m, scratch.allocator());
     for (keel::usize k = 0; k < m; ++k) av[k] = a.elemAsDouble(lead + k);
     Value out = Value::matrix(1, m, ValueType::DOUBLE, mr);
-    (void)keel::signal::polystab(
+    (void)stem::signal::polystab(
         av.as_ref(),
         keel::MutArrayRef<keel::f64>(out.doubleDataMut(), m),
         scratch.allocator());

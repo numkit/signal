@@ -1,6 +1,6 @@
 // toolboxes/signal/src/transforms/goertzel.cpp
 //
-// Goertzel single-bin DFT, delegated to keel::signal.
+// Goertzel single-bin DFT, delegated to stem::signal.
 
 #include <keel/core.h>
 #include <keel/memory.h>
@@ -8,7 +8,7 @@
 #include <keel/array.h>
 #include <keel/complex.h>
 #include <keel/ref.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <numkit/signal/transforms/goertzel.hpp>
 
 #include <numkit/value/value.hpp>
@@ -47,18 +47,18 @@ Value goertzel(const Value &x, const Value &ind, keel::Allocator *mr)
     if (xComplex) {
         const keel::ArrayRef<keel::c64> xRef(x.complexData(), N);
         for (keel::usize m = 0; m < M; ++m) {
-            od[m] = keel::signal::goertzel_bin(xRef, id[m] - 1.0);
+            od[m] = stem::signal::goertzel_bin(xRef, id[m] - 1.0);
         }
     } else if (x.type() == ValueType::DOUBLE) {
         const keel::ArrayRef<keel::f64> xRef(x.doubleData(), N);
         for (keel::usize m = 0; m < M; ++m) {
-            od[m] = keel::signal::goertzel_bin(xRef, id[m] - 1.0);
+            od[m] = stem::signal::goertzel_bin(xRef, id[m] - 1.0);
         }
     } else {
         keel::Array<keel::f64> xr(N, scratch.allocator());
         for (keel::usize i = 0; i < N; ++i) xr[i] = x.elemAsDouble(i);
         for (keel::usize m = 0; m < M; ++m) {
-            od[m] = keel::signal::goertzel_bin(xr, id[m] - 1.0);
+            od[m] = stem::signal::goertzel_bin(xr, id[m] - 1.0);
         }
     }
     return r;

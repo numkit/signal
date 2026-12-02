@@ -2,7 +2,7 @@
 //
 // rectpuls, tripuls, gauspuls, pulstran (+ pulstranHandle), square,
 // sawtooth, sinc, gmonopuls, diric, chirp, modulate, demod, vco
-// (delegates numeric kernels to keel::signal).
+// (delegates numeric kernels to stem::signal).
 
 #include <keel/arena.h>
 #include <keel/array.h>
@@ -11,7 +11,7 @@
 #include <keel/math.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <keel/string.h>
 #include <keel/utf8.h>
 #include <numkit/signal/waveform_generation/waveform_generation.hpp>
@@ -63,7 +63,7 @@ Value rectpuls(const Value &t, keel::f64 w, keel::Allocator *mr)
     auto out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto tv = readReal(t, scratch.allocator());
-    (void)keel::signal::rectpuls(tv.as_ref(), w,
+    (void)stem::signal::rectpuls(tv.as_ref(), w,
                                  keel::MutArrayRef<keel::f64>(out.doubleDataMut(), tv.size()));
     return out;
 }
@@ -74,7 +74,7 @@ Value tripuls(const Value &t, keel::f64 w, keel::Allocator *mr)
     auto out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto tv = readReal(t, scratch.allocator());
-    (void)keel::signal::tripuls(tv.as_ref(), w,
+    (void)stem::signal::tripuls(tv.as_ref(), w,
                                 keel::MutArrayRef<keel::f64>(out.doubleDataMut(), tv.size()));
     return out;
 }
@@ -85,7 +85,7 @@ Value gauspuls(const Value &t, keel::f64 fc, keel::f64 bw, keel::Allocator *mr)
     auto out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto tv = readReal(t, scratch.allocator());
-    (void)keel::signal::gauspuls(tv.as_ref(), fc, bw,
+    (void)stem::signal::gauspuls(tv.as_ref(), fc, bw,
                                  keel::MutArrayRef<keel::f64>(out.doubleDataMut(), tv.size()));
     return out;
 }
@@ -125,13 +125,13 @@ Value pulstran(const Value &t, const Value &d, keel::StringRef fnName,
     lower.reserve(fnName.size());
     for (char c : fnName) lower.push_back(keel::to_ascii_lower(c));
 
-    keel::signal::PulstranKind kind;
+    stem::signal::PulstranKind kind;
     if (lower == "rectpuls") {
-        kind = keel::signal::PulstranKind::Rectpuls;
+        kind = stem::signal::PulstranKind::Rectpuls;
     } else if (lower == "tripuls") {
-        kind = keel::signal::PulstranKind::Tripuls;
+        kind = stem::signal::PulstranKind::Tripuls;
     } else if (lower == "gauspuls") {
-        kind = keel::signal::PulstranKind::Gauspuls;
+        kind = stem::signal::PulstranKind::Gauspuls;
     } else {
         throw Error(keel::format("pulstran: unsupported pulse function '{}' (built-ins: 'rectpuls'/'tripuls'/'gauspuls'). Custom handles need the engine callback API (planned).", fnName),
                      0, 0, "pulstran", "", "numkit:pulstran:fnUnsupported");
@@ -141,7 +141,7 @@ Value pulstran(const Value &t, const Value &d, keel::StringRef fnName,
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto tv = readReal(t, scratch.allocator());
     auto dv = readReal(d, scratch.allocator());
-    (void)keel::signal::pulstran_builtin(
+    (void)stem::signal::pulstran_builtin(
         tv.as_ref(), dv.as_ref(), kind, fcOrW, bw,
         keel::MutArrayRef<keel::f64>(out.doubleDataMut(), tv.size()));
     return out;
@@ -155,7 +155,7 @@ Value square(const Value &t, keel::f64 duty, keel::Allocator *mr)
     auto out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto tv = readReal(t, scratch.allocator());
-    (void)keel::signal::square(tv.as_ref(), duty,
+    (void)stem::signal::square(tv.as_ref(), duty,
                                keel::MutArrayRef<keel::f64>(out.doubleDataMut(), tv.size()));
     return out;
 }
@@ -168,7 +168,7 @@ Value sawtooth(const Value &t, keel::f64 width, keel::Allocator *mr)
     auto out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto tv = readReal(t, scratch.allocator());
-    (void)keel::signal::sawtooth(tv.as_ref(), width,
+    (void)stem::signal::sawtooth(tv.as_ref(), width,
                                  keel::MutArrayRef<keel::f64>(out.doubleDataMut(), tv.size()));
     return out;
 }
@@ -178,7 +178,7 @@ Value sinc(const Value &t, keel::Allocator *mr)
     auto out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto tv = readReal(t, scratch.allocator());
-    (void)keel::signal::sinc(tv.as_ref(),
+    (void)stem::signal::sinc(tv.as_ref(),
                              keel::MutArrayRef<keel::f64>(out.doubleDataMut(), tv.size()));
     return out;
 }
@@ -191,7 +191,7 @@ Value gmonopuls(const Value &t, keel::f64 fc, keel::Allocator *mr)
     auto out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto tv = readReal(t, scratch.allocator());
-    (void)keel::signal::gmonopuls(tv.as_ref(), fc,
+    (void)stem::signal::gmonopuls(tv.as_ref(), fc,
                                   keel::MutArrayRef<keel::f64>(out.doubleDataMut(), tv.size()));
     return out;
 }
@@ -204,7 +204,7 @@ Value diric(const Value &x, keel::i32 n, keel::Allocator *mr)
     auto out = createLike(x, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto xv = readReal(x, scratch.allocator());
-    (void)keel::signal::diric(xv.as_ref(), n,
+    (void)stem::signal::diric(xv.as_ref(), n,
                               keel::MutArrayRef<keel::f64>(out.doubleDataMut(), xv.size()));
     return out;
 }
@@ -219,15 +219,15 @@ Value chirp(const Value &t, keel::f64 f0, keel::f64 t1, keel::f64 f1,
 
     keel::String m = keel::String::from(method);
     m.to_ascii_lower_in_place();
-    keel::signal::ChirpMethod mode;
-    if      (m.empty() || keel::StringRef("linear").starts_with(m) || m == "li")        mode = keel::signal::ChirpMethod::Linear;
-    else if (keel::StringRef("quadratic").starts_with(m) || m == "q")                   mode = keel::signal::ChirpMethod::Quadratic;
-    else if (keel::StringRef("logarithmic").starts_with(m) || m == "lo")                mode = keel::signal::ChirpMethod::Logarithmic;
+    stem::signal::ChirpMethod mode;
+    if      (m.empty() || keel::StringRef("linear").starts_with(m) || m == "li")        mode = stem::signal::ChirpMethod::Linear;
+    else if (keel::StringRef("quadratic").starts_with(m) || m == "q")                   mode = stem::signal::ChirpMethod::Quadratic;
+    else if (keel::StringRef("logarithmic").starts_with(m) || m == "lo")                mode = stem::signal::ChirpMethod::Logarithmic;
     else
         throw Error("chirp: method must be 'linear', 'quadratic', or 'logarithmic'",
                      0, 0, "chirp", "", "numkit:chirp:badMethod");
 
-    if (mode == keel::signal::ChirpMethod::Logarithmic) {
+    if (mode == stem::signal::ChirpMethod::Logarithmic) {
         if (f0 <= 0 || f1 <= 0)
             throw Error("chirp: 'logarithmic' requires f0 > 0 and f1 > 0",
                          0, 0, "chirp", "", "numkit:chirp:badFreq");
@@ -236,13 +236,13 @@ Value chirp(const Value &t, keel::f64 f0, keel::f64 t1, keel::f64 f1,
                          0, 0, "chirp", "", "numkit:chirp:badFreq");
     }
 
-    keel::signal::ChirpQuadShape qshape = keel::signal::ChirpQuadShape::Default;
-    if (mode == keel::signal::ChirpMethod::Quadratic) {
+    stem::signal::ChirpQuadShape qshape = stem::signal::ChirpQuadShape::Default;
+    if (mode == stem::signal::ChirpMethod::Quadratic) {
         keel::String sh = keel::String::from(quad_shape);
         sh.to_ascii_lower_in_place();
         if (!sh.empty()) {
-            if (keel::StringRef("convex").starts_with(sh))       qshape = keel::signal::ChirpQuadShape::Convex;
-            else if (keel::StringRef("concave").starts_with(sh)) qshape = keel::signal::ChirpQuadShape::Concave;
+            if (keel::StringRef("convex").starts_with(sh))       qshape = stem::signal::ChirpQuadShape::Convex;
+            else if (keel::StringRef("concave").starts_with(sh)) qshape = stem::signal::ChirpQuadShape::Concave;
             else
                 throw Error("chirp: shape must be 'convex' or 'concave'",
                             0, 0, "chirp", "", "numkit:chirp:badShape");
@@ -252,7 +252,7 @@ Value chirp(const Value &t, keel::f64 f0, keel::f64 t1, keel::f64 f1,
     auto out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto tv = readReal(t, scratch.allocator());
-    (void)keel::signal::chirp(tv.as_ref(), f0, t1, f1, mode, phi_deg, qshape,
+    (void)stem::signal::chirp(tv.as_ref(), f0, t1, f1, mode, phi_deg, qshape,
                               keel::MutArrayRef<keel::f64>(out.doubleDataMut(), tv.size()));
     return out;
 }
@@ -273,11 +273,11 @@ Value demod(const Value &y, keel::f64 Fc, keel::f64 Fs,
 
     keel::String m = keel::String::from(method);
     m.to_ascii_lower_in_place();
-    keel::signal::ModulationMethod km;
-    if (m == "am" || m == "amdsb-sc")      km = keel::signal::ModulationMethod::Am;
-    else if (m == "amdsb-tc")              km = keel::signal::ModulationMethod::AmdsbTc;
-    else if (m == "fm")                    km = keel::signal::ModulationMethod::Fm;
-    else if (m == "pm")                    km = keel::signal::ModulationMethod::Pm;
+    stem::signal::ModulationMethod km;
+    if (m == "am" || m == "amdsb-sc")      km = stem::signal::ModulationMethod::Am;
+    else if (m == "amdsb-tc")              km = stem::signal::ModulationMethod::AmdsbTc;
+    else if (m == "fm")                    km = stem::signal::ModulationMethod::Fm;
+    else if (m == "pm")                    km = stem::signal::ModulationMethod::Pm;
     else
         throw Error("demod: only am/amdsb-sc/amdsb-tc/fm/pm supported "
                     "(amssb/pwm/ptm/ppm/qam deferred)",
@@ -293,7 +293,7 @@ Value demod(const Value &y, keel::f64 Fc, keel::f64 Fs,
                          : Value::matrix(len, cols, ValueType::DOUBLE, mr);
     const keel::Optional<keel::f64> optArg =
         opt.isEmpty() ? keel::kNullOpt : keel::Optional<keel::f64>(opt.toScalar());
-    (void)keel::signal::demod(
+    (void)stem::signal::demod(
         keel::MatRef<keel::f64>(yv.as_ref(), len, cols), Fc, Fs, km, optArg,
         keel::MutMatRef<keel::f64>(
             keel::MutArrayRef<keel::f64>(out.doubleDataMut(), len * cols), len, cols),
@@ -317,12 +317,12 @@ Value modulate(const Value &x, keel::f64 Fc, keel::f64 Fs,
 
     keel::String m = keel::String::from(method);
     m.to_ascii_lower_in_place();
-    keel::signal::ModulationMethod km;
-    if (m == "am" || m == "amdsb-sc")      km = keel::signal::ModulationMethod::Am;
-    else if (m == "amssb")                 km = keel::signal::ModulationMethod::Amssb;
-    else if (m == "amdsb-tc")              km = keel::signal::ModulationMethod::AmdsbTc;
-    else if (m == "fm")                    km = keel::signal::ModulationMethod::Fm;
-    else if (m == "pm")                    km = keel::signal::ModulationMethod::Pm;
+    stem::signal::ModulationMethod km;
+    if (m == "am" || m == "amdsb-sc")      km = stem::signal::ModulationMethod::Am;
+    else if (m == "amssb")                 km = stem::signal::ModulationMethod::Amssb;
+    else if (m == "amdsb-tc")              km = stem::signal::ModulationMethod::AmdsbTc;
+    else if (m == "fm")                    km = stem::signal::ModulationMethod::Fm;
+    else if (m == "pm")                    km = stem::signal::ModulationMethod::Pm;
     else
         throw Error("modulate: method must be 'am'/'amdsb-sc'/'amdsb-tc'/'amssb'/'fm'/'pm'",
                     0, 0, "modulate", "", "numkit:modulate:UnsupportedMethod");
@@ -337,7 +337,7 @@ Value modulate(const Value &x, keel::f64 Fc, keel::f64 Fs,
                          : Value::matrix(len, cols, ValueType::DOUBLE, mr);
     const keel::Optional<keel::f64> optArg =
         opt.isEmpty() ? keel::kNullOpt : keel::Optional<keel::f64>(opt.toScalar());
-    (void)keel::signal::modulate(
+    (void)stem::signal::modulate(
         keel::MatRef<keel::f64>(xv.as_ref(), len, cols), Fc, Fs, km, optArg,
         keel::MutMatRef<keel::f64>(
             keel::MutArrayRef<keel::f64>(out.doubleDataMut(), len * cols), len, cols),
@@ -371,7 +371,7 @@ Value vcoImpl(const Value &x, keel::f64 Fc, keel::f64 range1, keel::f64 fs, keel
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto xv = readReal(x, scratch.allocator());
-    (void)keel::signal::vco(
+    (void)stem::signal::vco(
         keel::MatRef<keel::f64>(xv.as_ref(), R, C), Fc, range1, fs,
         keel::MutMatRef<keel::f64>(
             keel::MutArrayRef<keel::f64>(out.doubleDataMut(), R * C), R, C));

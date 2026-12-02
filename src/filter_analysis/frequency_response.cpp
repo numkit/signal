@@ -1,7 +1,7 @@
 // toolboxes/signal/src/filter_analysis/frequency_response.cpp
 //
 // Frequency-domain analysis of an existing filter — freqz / phasez /
-// grpdelay (delegates numeric kernels to keel::signal).
+// grpdelay (delegates numeric kernels to stem::signal).
 
 #include <keel/algo.h>
 #include <keel/arena.h>
@@ -9,7 +9,7 @@
 #include <keel/complex.h>
 #include <keel/core.h>
 #include <keel/memory.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <keel/tuple.h>
 #include <numkit/signal/filter_analysis/frequency_response.hpp>
 
@@ -51,12 +51,12 @@ freqz(const Value &b, const Value &a, keel::usize npts, bool whole, keel::f64 fs
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         auto bc = asComplexBuf(b, scratch.allocator());
         auto ac = asComplexBuf(a, scratch.allocator());
-        (void)keel::signal::freqz_grid(
+        (void)stem::signal::freqz_grid(
             bc.as_ref(), ac.as_ref(), npts, whole, fs,
             keel::MutArrayRef<keel::c64>(H.complexDataMut(), npts),
             keel::MutArrayRef<keel::f64>(W.doubleDataMut(), npts));
     } else {
-        (void)keel::signal::freqz_grid(
+        (void)stem::signal::freqz_grid(
             keel::ArrayRef<keel::f64>(b.doubleData(), b.numel()),
             keel::ArrayRef<keel::f64>(a.doubleData(), a.numel()),
             npts, whole, fs,
@@ -80,12 +80,12 @@ freqz(const Value &b, const Value &a, const Value &wvec, keel::Allocator *mr)
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         auto bc = asComplexBuf(b, scratch.allocator());
         auto ac = asComplexBuf(a, scratch.allocator());
-        (void)keel::signal::freqz(
+        (void)stem::signal::freqz(
             bc.as_ref(), ac.as_ref(),
             keel::ArrayRef<keel::f64>(wvec.doubleData(), n),
             keel::MutArrayRef<keel::c64>(H.complexDataMut(), n));
     } else {
-        (void)keel::signal::freqz(
+        (void)stem::signal::freqz(
             keel::ArrayRef<keel::f64>(b.doubleData(), b.numel()),
             keel::ArrayRef<keel::f64>(a.doubleData(), a.numel()),
             keel::ArrayRef<keel::f64>(wvec.doubleData(), n),
@@ -103,12 +103,12 @@ phasez(const Value &b, const Value &a, keel::usize npts, keel::f64 fs, keel::All
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         auto bc = asComplexBuf(b, scratch.allocator());
         auto ac = asComplexBuf(a, scratch.allocator());
-        (void)keel::signal::phasez(
+        (void)stem::signal::phasez(
             bc.as_ref(), ac.as_ref(), npts, fs,
             keel::MutArrayRef<keel::f64>(phi.doubleDataMut(), npts),
             keel::MutArrayRef<keel::f64>(W.doubleDataMut(), npts));
     } else {
-        (void)keel::signal::phasez(
+        (void)stem::signal::phasez(
             keel::ArrayRef<keel::f64>(b.doubleData(), b.numel()),
             keel::ArrayRef<keel::f64>(a.doubleData(), a.numel()),
             npts, fs,
@@ -123,7 +123,7 @@ grpdelay(const Value &b, const Value &a, keel::usize npts, keel::f64 fs, keel::A
 {
     auto W  = Value::matrix(npts, 1, ValueType::DOUBLE, mr);
     auto gd = Value::matrix(npts, 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::grpdelay(
+    (void)stem::signal::grpdelay(
         keel::ArrayRef<keel::f64>(b.doubleData(), b.numel()),
         keel::ArrayRef<keel::f64>(a.doubleData(), a.numel()),
         npts, fs,

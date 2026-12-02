@@ -1,12 +1,12 @@
 // toolboxes/signal/src/filter_analysis/responses.cpp
 //
-// impz / impzlength / stepz / phasedelay / zerophase (delegates to keel::signal).
+// impz / impzlength / stepz / phasedelay / zerophase (delegates to stem::signal).
 
 #include <keel/arena.h>
 #include <keel/array.h>
 #include <keel/core.h>
 #include <keel/memory.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <keel/tuple.h>
 #include <numkit/signal/filter_analysis/responses.hpp>
 
@@ -39,7 +39,7 @@ keel::usize impzlength(const Value &b, const Value &a, keel::Allocator *mr)
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto bv = readReal(b, scratch.allocator());
     auto av = readReal(a, scratch.allocator());
-    const auto res = keel::signal::impzlength(bv.as_ref(), av.as_ref(), scratch.allocator());
+    const auto res = stem::signal::impzlength(bv.as_ref(), av.as_ref(), scratch.allocator());
     return res.value_or(1);
 }
 
@@ -52,7 +52,7 @@ impz(const Value &b, const Value &a, keel::usize n, keel::Allocator *mr)
     auto av = readReal(a, scratch.allocator());
     auto h = Value::matrix(n, 1, ValueType::DOUBLE, mr);
     auto t = Value::matrix(n, 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::impz(bv.as_ref(), av.as_ref(), n,
+    (void)stem::signal::impz(bv.as_ref(), av.as_ref(), n,
                              keel::MutArrayRef<keel::f64>(h.doubleDataMut(), n),
                              keel::MutArrayRef<keel::f64>(t.doubleDataMut(), n),
                              scratch.allocator());
@@ -68,7 +68,7 @@ stepz(const Value &b, const Value &a, keel::usize n, keel::Allocator *mr)
     auto av = readReal(a, scratch.allocator());
     auto s = Value::matrix(n, 1, ValueType::DOUBLE, mr);
     auto t = Value::matrix(n, 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::stepz(bv.as_ref(), av.as_ref(), n,
+    (void)stem::signal::stepz(bv.as_ref(), av.as_ref(), n,
                               keel::MutArrayRef<keel::f64>(s.doubleDataMut(), n),
                               keel::MutArrayRef<keel::f64>(t.doubleDataMut(), n),
                               scratch.allocator());
@@ -83,7 +83,7 @@ phasedelay(const Value &b, const Value &a, keel::usize n, keel::Allocator *mr)
     auto av = readReal(a, scratch.allocator());
     auto pd = Value::matrix(n, 1, ValueType::DOUBLE, mr);
     auto w  = Value::matrix(n, 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::phasedelay(bv.as_ref(), av.as_ref(), n,
+    (void)stem::signal::phasedelay(bv.as_ref(), av.as_ref(), n,
                                    keel::MutArrayRef<keel::f64>(pd.doubleDataMut(), n),
                                    keel::MutArrayRef<keel::f64>(w.doubleDataMut(), n));
     return keel::make_tuple(keel::move(pd), keel::move(w));
@@ -97,7 +97,7 @@ zerophase(const Value &b, const Value &a, keel::usize n, keel::Allocator *mr)
     auto av = readReal(a, scratch.allocator());
     auto hr = Value::matrix(n, 1, ValueType::DOUBLE, mr);
     auto w  = Value::matrix(n, 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::zerophase(bv.as_ref(), av.as_ref(), n,
+    (void)stem::signal::zerophase(bv.as_ref(), av.as_ref(), n,
                                   keel::MutArrayRef<keel::f64>(hr.doubleDataMut(), n),
                                   keel::MutArrayRef<keel::f64>(w.doubleDataMut(), n));
     return keel::make_tuple(keel::move(hr), keel::move(w));

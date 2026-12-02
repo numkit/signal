@@ -2,7 +2,7 @@
 //
 // Top-level IIR filter designs (butter / cheby1 / cheby2 / ellip / besself)
 // and IIR/FIR order estimators (buttord / cheb1ord / cheb2ord / ellipord /
-// firpmord / kaiserord), delegating pure kernels to keel::signal.
+// firpmord / kaiserord), delegating pure kernels to stem::signal.
 
 #include <keel/arena.h>
 #include <keel/tuple.h>
@@ -12,7 +12,7 @@
 #include <keel/format.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <keel/string.h>
 #include <numkit/signal/filter_design/iir_designs.hpp>
 
@@ -49,13 +49,13 @@ void validateWn(FilterType ftype, keel::ArrayRef<keel::f64> Wn)
         throw numkit::Error("lowpass/highpass requires scalar Wn");
 }
 
-keel::signal::FilterType toKeelFilterType(FilterType ftype)
+stem::signal::FilterType toKeelFilterType(FilterType ftype)
 {
     switch (ftype) {
-        case FilterType::Lowpass:  return keel::signal::FilterType::Lowpass;
-        case FilterType::Highpass: return keel::signal::FilterType::Highpass;
-        case FilterType::Bandpass: return keel::signal::FilterType::Bandpass;
-        case FilterType::Bandstop: return keel::signal::FilterType::Bandstop;
+        case FilterType::Lowpass:  return stem::signal::FilterType::Lowpass;
+        case FilterType::Highpass: return stem::signal::FilterType::Highpass;
+        case FilterType::Bandpass: return stem::signal::FilterType::Bandpass;
+        case FilterType::Bandstop: return stem::signal::FilterType::Bandstop;
     }
     throw numkit::Error("iir_designs: bad ftype");
 }
@@ -67,7 +67,7 @@ Value packDoubleRow(keel::ArrayRef<keel::f64> v, keel::Allocator *mr)
     return out;
 }
 
-keel::Tuple<Value, Value> packTf(const keel::Result<keel::signal::TfResult> &tf, keel::Allocator *mr)
+keel::Tuple<Value, Value> packTf(const keel::Result<stem::signal::TfResult> &tf, keel::Allocator *mr)
 {
     if (!tf.is_ok()) {
         return keel::make_tuple(packDoubleRow({}, mr), packDoubleRow({}, mr));
@@ -75,7 +75,7 @@ keel::Tuple<Value, Value> packTf(const keel::Result<keel::signal::TfResult> &tf,
     return keel::make_tuple(packDoubleRow(tf->b.as_ref(), mr), packDoubleRow(tf->a.as_ref(), mr));
 }
 
-Value packOrderWn(const keel::signal::OrderResult &ord, keel::Allocator *mr)
+Value packOrderWn(const stem::signal::OrderResult &ord, keel::Allocator *mr)
 {
     if (ord.wn_count == 1)
         return Value::scalar(ord.wn[0], mr);
@@ -105,7 +105,7 @@ cheby1(keel::i32 N, keel::f64 Rp, const Value &Wn, FilterType ftype, bool analog
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto wn = readVec(Wn, scratch.allocator());
     validateWn(ftype, wn.as_ref());
-    return packTf(keel::signal::cheby1(N, Rp, wn.as_ref(), toKeelFilterType(ftype), analog, scratch.allocator()), mr);
+    return packTf(stem::signal::cheby1(N, Rp, wn.as_ref(), toKeelFilterType(ftype), analog, scratch.allocator()), mr);
 }
 
 keel::Tuple<Value, Value>
@@ -115,7 +115,7 @@ cheby2(keel::i32 N, keel::f64 Rs, const Value &Wn, FilterType ftype, bool analog
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto wn = readVec(Wn, scratch.allocator());
     validateWn(ftype, wn.as_ref());
-    return packTf(keel::signal::cheby2(N, Rs, wn.as_ref(), toKeelFilterType(ftype), analog, scratch.allocator()), mr);
+    return packTf(stem::signal::cheby2(N, Rs, wn.as_ref(), toKeelFilterType(ftype), analog, scratch.allocator()), mr);
 }
 
 keel::Tuple<Value, Value>
@@ -125,7 +125,7 @@ besself(keel::i32 N, const Value &Wn, FilterType ftype, bool analog, keel::Alloc
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto wn = readVec(Wn, scratch.allocator());
     validateWn(ftype, wn.as_ref());
-    return packTf(keel::signal::besself(N, wn.as_ref(), toKeelFilterType(ftype), analog, scratch.allocator()), mr);
+    return packTf(stem::signal::besself(N, wn.as_ref(), toKeelFilterType(ftype), analog, scratch.allocator()), mr);
 }
 
 keel::Tuple<Value, Value>
@@ -135,7 +135,7 @@ butter(keel::i32 N, const Value &Wn, FilterType ftype, bool analog, keel::Alloca
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto wn = readVec(Wn, scratch.allocator());
     validateWn(ftype, wn.as_ref());
-    return packTf(keel::signal::butter(N, wn.as_ref(), toKeelFilterType(ftype), analog, scratch.allocator()), mr);
+    return packTf(stem::signal::butter(N, wn.as_ref(), toKeelFilterType(ftype), analog, scratch.allocator()), mr);
 }
 
 keel::Tuple<Value, Value>
@@ -145,7 +145,7 @@ ellip(keel::i32 N, keel::f64 Rp, keel::f64 Rs, const Value &Wn, FilterType ftype
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto wn = readVec(Wn, scratch.allocator());
     validateWn(ftype, wn.as_ref());
-    return packTf(keel::signal::ellip(N, Rp, Rs, wn.as_ref(), toKeelFilterType(ftype), analog, scratch.allocator()), mr);
+    return packTf(stem::signal::ellip(N, Rp, Rs, wn.as_ref(), toKeelFilterType(ftype), analog, scratch.allocator()), mr);
 }
 
 keel::Tuple<keel::i32, Value>
@@ -155,7 +155,7 @@ buttord(const Value &Wp_v, const Value &Ws_v, keel::f64 Rp, keel::f64 Rs, bool a
     const auto Wp = readVec(Wp_v, scratch.allocator());
     const auto Ws = readVec(Ws_v, scratch.allocator());
     validateOrdSpecs(Wp.as_ref(), Ws.as_ref(), Rp, Rs, "buttord");
-    const auto res = keel::signal::buttord(Wp.as_ref(), Ws.as_ref(), Rp, Rs, analog);
+    const auto res = stem::signal::buttord(Wp.as_ref(), Ws.as_ref(), Rp, Rs, analog);
     if (!res.is_ok())
         throw numkit::Error("buttord: invalid filter specification");
     return keel::make_tuple(res->order, packOrderWn(*res, mr));
@@ -168,7 +168,7 @@ cheb1ord(const Value &Wp_v, const Value &Ws_v, keel::f64 Rp, keel::f64 Rs, bool 
     const auto Wp = readVec(Wp_v, scratch.allocator());
     const auto Ws = readVec(Ws_v, scratch.allocator());
     validateOrdSpecs(Wp.as_ref(), Ws.as_ref(), Rp, Rs, "cheb1ord");
-    const auto res = keel::signal::cheb1ord(Wp.as_ref(), Ws.as_ref(), Rp, Rs, analog);
+    const auto res = stem::signal::cheb1ord(Wp.as_ref(), Ws.as_ref(), Rp, Rs, analog);
     if (!res.is_ok())
         throw numkit::Error("cheb1ord: invalid filter specification");
     return keel::make_tuple(res->order, packOrderWn(*res, mr));
@@ -181,7 +181,7 @@ cheb2ord(const Value &Wp_v, const Value &Ws_v, keel::f64 Rp, keel::f64 Rs, bool 
     const auto Wp = readVec(Wp_v, scratch.allocator());
     const auto Ws = readVec(Ws_v, scratch.allocator());
     validateOrdSpecs(Wp.as_ref(), Ws.as_ref(), Rp, Rs, "cheb2ord");
-    const auto res = keel::signal::cheb2ord(Wp.as_ref(), Ws.as_ref(), Rp, Rs, analog);
+    const auto res = stem::signal::cheb2ord(Wp.as_ref(), Ws.as_ref(), Rp, Rs, analog);
     if (!res.is_ok())
         throw numkit::Error("cheb2ord: invalid filter specification");
     return keel::make_tuple(res->order, packOrderWn(*res, mr));
@@ -204,7 +204,7 @@ ellipord(const Value &Wp_v, const Value &Ws_v, keel::f64 Rp, keel::f64 Rs, bool 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto wp = readVec(Wp_v, scratch.allocator());
     const auto ws = readVec(Ws_v, scratch.allocator());
-    const auto res = keel::signal::ellipord(wp.as_ref(), ws.as_ref(), Rp, Rs, analog);
+    const auto res = stem::signal::ellipord(wp.as_ref(), ws.as_ref(), Rp, Rs, analog);
     if (!res.is_ok())
         throw Error("ellipord: invalid filter spec",
                     0, 0, "ellipord", "", "numkit:ellipord:BadSpec");
@@ -242,9 +242,9 @@ firpmord(const Value &F, const Value &A, const Value &dev, keel::f64 fs, keel::A
                         0, 0, "firpmord", "", "numkit:firpmord:InvalidRange");
     }
 
-    auto res_opt = keel::signal::firpmord(fv.as_ref(), av.as_ref(), dv.as_ref(), fs, scratch.allocator());
-    const keel::signal::FirpmOrdResult res =
-        res_opt.is_ok() ? keel::move(*res_opt) : keel::signal::FirpmOrdResult(scratch.allocator());
+    auto res_opt = stem::signal::firpmord(fv.as_ref(), av.as_ref(), dv.as_ref(), fs, scratch.allocator());
+    const stem::signal::FirpmOrdResult res =
+        res_opt.is_ok() ? keel::move(*res_opt) : stem::signal::FirpmOrdResult(scratch.allocator());
     return {res.order,
             packDoubleRow(res.f.as_ref(), mr),
             packDoubleRow(res.a.as_ref(), mr),
@@ -278,17 +278,17 @@ kaiserord(const Value &F, const Value &A, const Value &dev, keel::f64 fs, keel::
                         0, 0, "kaiserord", "", "numkit:kaiserord:InvalidRange");
     }
 
-    auto res_opt = keel::signal::kaiserord(fv.as_ref(), av.as_ref(), dv.as_ref(), fs, scratch.allocator());
-    const keel::signal::KaiserOrdResult res =
-        res_opt.is_ok() ? keel::move(*res_opt) : keel::signal::KaiserOrdResult(scratch.allocator());
+    auto res_opt = stem::signal::kaiserord(fv.as_ref(), av.as_ref(), dv.as_ref(), fs, scratch.allocator());
+    const stem::signal::KaiserOrdResult res =
+        res_opt.is_ok() ? keel::move(*res_opt) : stem::signal::KaiserOrdResult(scratch.allocator());
 
     const char *ftype_str = "low";
     switch (res.ftype) {
-        case keel::signal::KaiserBandType::Low:  ftype_str = "low"; break;
-        case keel::signal::KaiserBandType::High: ftype_str = "high"; break;
-        case keel::signal::KaiserBandType::Stop: ftype_str = "stop"; break;
-        case keel::signal::KaiserBandType::Dc0:  ftype_str = "DC-0"; break;
-        case keel::signal::KaiserBandType::Dc1:  ftype_str = "DC-1"; break;
+        case stem::signal::KaiserBandType::Low:  ftype_str = "low"; break;
+        case stem::signal::KaiserBandType::High: ftype_str = "high"; break;
+        case stem::signal::KaiserBandType::Stop: ftype_str = "stop"; break;
+        case stem::signal::KaiserBandType::Dc0:  ftype_str = "DC-0"; break;
+        case stem::signal::KaiserBandType::Dc1:  ftype_str = "DC-1"; break;
     }
     return {res.order, packDoubleRow(res.wn.as_ref(), mr), res.beta, keel::String::from(ftype_str, mr)};
 }

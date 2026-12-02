@@ -1,13 +1,13 @@
 // toolboxes/signal/src/spectral_analysis/ar.cpp
 //
-// Parametric AR PSD estimators (pyulear, pburg) delegating to keel::signal.
+// Parametric AR PSD estimators (pyulear, pburg) delegating to stem::signal.
 
 #include <keel/arena.h>
 #include <keel/array.h>
 #include <keel/core.h>
 #include <keel/format.h>
 #include <keel/memory.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <numkit/signal/spectral_analysis/periodogram_pwelch.hpp>
 
 #include <numkit/value/error.hpp>
@@ -43,7 +43,7 @@ pyulear(const Value &x, keel::i32 p, keel::usize nfft, keel::Allocator *mr) {
 
     Value Pxx = Value::matrix(nOut, 1, ValueType::DOUBLE, mr);
     Value F   = Value::matrix(nOut, 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::pyulear(xv.as_ref(), keel::as<keel::usize>(p), nfft,
+    (void)stem::signal::pyulear(xv.as_ref(), keel::as<keel::usize>(p), nfft,
                                 keel::MutArrayRef<keel::f64>(Pxx.doubleDataMut(), nOut),
                                 keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nOut),
                                 scratch.allocator());
@@ -63,7 +63,7 @@ pburg(const Value &x, keel::i32 p, keel::usize nfft, keel::Allocator *mr) {
 
     Value Pxx = Value::matrix(nOut, 1, ValueType::DOUBLE, mr);
     Value F   = Value::matrix(nOut, 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::pburg(xv.as_ref(), keel::as<keel::usize>(p), nfft,
+    (void)stem::signal::pburg(xv.as_ref(), keel::as<keel::usize>(p), nfft,
                               keel::MutArrayRef<keel::f64>(Pxx.doubleDataMut(), nOut),
                               keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nOut),
                               scratch.allocator());

@@ -1,13 +1,13 @@
 // toolboxes/signal/src/transforms/extras.cpp
 // dftmtx / bitrevorder / dst / idst / rceps / cceps / icceps
-// (delegates numeric kernels to keel::signal).
+// (delegates numeric kernels to stem::signal).
 
 #include <keel/arena.h>
 #include <keel/array.h>
 #include <keel/complex.h>
 #include <keel/core.h>
 #include <keel/memory.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <numkit/signal/transforms/extras.hpp>
 
 #include <numkit/value/error.hpp>
@@ -60,7 +60,7 @@ Value dftmtx(keel::usize N, keel::Allocator *mr)
         throw Error("dftmtx: N must be positive",
                      0, 0, "dftmtx", "", "numkit:dftmtx:badN");
     auto out = Value::complexMatrix(N, N, mr);
-    (void)keel::signal::dftmtx(
+    (void)stem::signal::dftmtx(
         keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(out.complexDataMut(), N * N), N, N));
     return out;
 }
@@ -93,7 +93,7 @@ Value dst(const Value &x, keel::Allocator *mr)
     if (N == 0) return out;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto xv = readReal(x, scratch.allocator());
-    (void)keel::signal::dst(xv.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), N));
+    (void)stem::signal::dst(xv.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), N));
     return out;
 }
 
@@ -104,7 +104,7 @@ Value idst(const Value &y, keel::Allocator *mr)
     if (N == 0) return out;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto yv = readReal(y, scratch.allocator());
-    (void)keel::signal::idst(yv.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), N));
+    (void)stem::signal::idst(yv.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), N));
     return out;
 }
 
@@ -115,7 +115,7 @@ Value rceps(const Value &x, keel::Allocator *mr)
     if (n == 0) return out;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto xv = readReal(x, scratch.allocator());
-    (void)keel::signal::rceps(xv.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), n),
+    (void)stem::signal::rceps(xv.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), n),
                               scratch.allocator());
     return out;
 }
@@ -128,7 +128,7 @@ keel::Pair<Value, Value> rcepsMinPhase(const Value &x, keel::Allocator *mr)
     if (n == 0) return {keel::move(y), keel::move(ym)};
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto xv = readReal(x, scratch.allocator());
-    (void)keel::signal::rceps_minphase(
+    (void)stem::signal::rceps_minphase(
         xv.as_ref(),
         keel::MutArrayRef<keel::f64>(y.doubleDataMut(), n),
         keel::MutArrayRef<keel::f64>(ym.doubleDataMut(), n),
@@ -144,7 +144,7 @@ Value cceps(const Value &x, keel::f64 *ndOut, keel::Allocator *mr)
     if (n == 0) return out;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto xv = readReal(x, scratch.allocator());
-    const auto nd_res = keel::signal::cceps(
+    const auto nd_res = stem::signal::cceps(
         xv.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), n), scratch.allocator());
     if (ndOut && nd_res.is_ok()) *ndOut = *nd_res;
     return out;
@@ -157,7 +157,7 @@ Value icceps(const Value &c, keel::Allocator *mr)
     if (n == 0) return out;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto cv = readReal(c, scratch.allocator());
-    (void)keel::signal::icceps(cv.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), n),
+    (void)stem::signal::icceps(cv.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), n),
                                scratch.allocator());
     return out;
 }

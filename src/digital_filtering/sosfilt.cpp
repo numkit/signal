@@ -1,7 +1,7 @@
 // toolboxes/signal/src/digital_filtering/sosfilt.cpp
 //
 // Apply an SOS biquad cascade (and zero-phase sosfiltfilt) to a signal,
-// delegated to keel::signal. Conversions zp2sos / tf2sos live in
+// delegated to stem::signal. Conversions zp2sos / tf2sos live in
 // filter_implementation/conversions.cpp.
 
 #include <keel/core.h>
@@ -9,7 +9,7 @@
 #include <keel/memory.h>
 #include <keel/ref.h>
 #include <keel/complex.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <numkit/signal/digital_filtering/sosfilt.hpp>
 
 #include <numkit/value/value.hpp>
@@ -110,7 +110,7 @@ Value sosfilt(const Value &sos, const Value &x, keel::Allocator *mr)
     auto out = createLike(x, ValueType::DOUBLE, mr);
     if (xD.dims().isVector() || xD.isScalar()) {
         const keel::usize n = xD.numel();
-        (void)keel::signal::sosfilt(sosMat, {xD.doubleData(), n}, {out.doubleDataMut(), n}, mr);
+        (void)stem::signal::sosfilt(sosMat, {xD.doubleData(), n}, {out.doubleDataMut(), n}, mr);
         return detail::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
     }
     const keel::usize rows = xD.dims().rows();
@@ -118,7 +118,7 @@ Value sosfilt(const Value &sos, const Value &x, keel::Allocator *mr)
     const keel::f64 *src = xD.doubleData();
     keel::f64 *dst = out.doubleDataMut();
     for (keel::usize c = 0; c < cols; ++c) {
-        (void)keel::signal::sosfilt(sosMat, {src + c * rows, rows}, {dst + c * rows, rows}, mr);
+        (void)stem::signal::sosfilt(sosMat, {src + c * rows, rows}, {dst + c * rows, rows}, mr);
     }
     return detail::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
 }
@@ -138,7 +138,7 @@ Value sosfiltfilt(const Value &sos, const Value &x, keel::Allocator *mr)
     auto out = createLike(x, ValueType::DOUBLE, mr);
     if (xD.dims().isVector() || xD.isScalar()) {
         const keel::usize n = xD.numel();
-        (void)keel::signal::sosfiltfilt(sosMat, {xD.doubleData(), n}, {out.doubleDataMut(), n}, mr);
+        (void)stem::signal::sosfiltfilt(sosMat, {xD.doubleData(), n}, {out.doubleDataMut(), n}, mr);
         return detail::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
     }
     const keel::usize rows = xD.dims().rows();
@@ -146,7 +146,7 @@ Value sosfiltfilt(const Value &sos, const Value &x, keel::Allocator *mr)
     const keel::f64 *src = xD.doubleData();
     keel::f64 *dst = out.doubleDataMut();
     for (keel::usize c = 0; c < cols; ++c) {
-        (void)keel::signal::sosfiltfilt(sosMat, {src + c * rows, rows}, {dst + c * rows, rows}, mr);
+        (void)stem::signal::sosfiltfilt(sosMat, {src + c * rows, rows}, {dst + c * rows, rows}, mr);
     }
     return detail::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
 }

@@ -1,6 +1,6 @@
 // toolboxes/signal/src/transforms/hilbert.cpp
 //
-// Analytic signal (hilbert) and envelopes delegating FFT/FIR/RMS kernels to keel::signal.
+// Analytic signal (hilbert) and envelopes delegating FFT/FIR/RMS kernels to stem::signal.
 
 #include <keel/arena.h>
 #include <keel/algo.h>
@@ -8,7 +8,7 @@
 #include <keel/complex.h>
 #include <keel/core.h>
 #include <keel/memory.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <numkit/signal/internal/shims/polyfun.hpp>
 #include <numkit/signal/transforms/hilbert.hpp>
 
@@ -165,7 +165,7 @@ Value hilbert_impl(const Value &x, bool hasN, keel::usize nArg, keel::Allocator 
         for (keel::usize i = copyLen; i < N; ++i) {
             sliceIn[i] = 0.0;
         }
-        (void)keel::signal::hilbert(
+        (void)stem::signal::hilbert(
             sliceIn.as_ref(),
             keel::MutArrayRef<keel::c64>(outPtr + s * N, N),
             scratch.allocator());
@@ -189,7 +189,7 @@ Value envelope(const Value &x, keel::Allocator *mr) {
     const auto v = read_real(x, scratch.allocator());
     auto r = createLike(x, ValueType::DOUBLE, mr);
     if (N == 0) return r;
-    (void)keel::signal::envelope_analytic(v.as_ref(),
+    (void)stem::signal::envelope_analytic(v.as_ref(),
                                           keel::MutArrayRef<keel::f64>(r.doubleDataMut(), N),
                                           {}, scratch.allocator());
     return r;
@@ -215,11 +215,11 @@ envelope_full(const Value &x, keel::i32 mode, keel::usize n, keel::Allocator *mr
     keel::MutArrayRef<keel::f64> uRef(yupper.doubleDataMut(), N);
     keel::MutArrayRef<keel::f64> lRef(ylower.doubleDataMut(), N);
     if (mode == 0) {
-        (void)keel::signal::envelope_analytic(v.as_ref(), uRef, lRef, scratch.allocator());
+        (void)stem::signal::envelope_analytic(v.as_ref(), uRef, lRef, scratch.allocator());
     } else if (mode == 1) {
-        (void)keel::signal::envelope_fir(v.as_ref(), n, uRef, lRef, scratch.allocator());
+        (void)stem::signal::envelope_fir(v.as_ref(), n, uRef, lRef, scratch.allocator());
     } else {
-        (void)keel::signal::envelope_rms(v.as_ref(), n, uRef, lRef);
+        (void)stem::signal::envelope_rms(v.as_ref(), n, uRef, lRef);
     }
     return {keel::move(yupper), keel::move(ylower)};
 }

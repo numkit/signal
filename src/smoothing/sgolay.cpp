@@ -1,12 +1,12 @@
 // toolboxes/signal/src/smoothing/sgolay.cpp
 //
-// Savitzky-Golay projection/differentiation matrices and filtering delegating to keel::signal.
+// Savitzky-Golay projection/differentiation matrices and filtering delegating to stem::signal.
 
 #include <keel/arena.h>
 #include <keel/array.h>
 #include <keel/core.h>
 #include <keel/memory.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <numkit/signal/smoothing/sgolay.hpp>
 
 #include <numkit/ops/helpers.hpp>
@@ -68,8 +68,8 @@ Value sgolayfiltImpl(const Value &x, keel::i32 order, keel::i32 framelen,
             const keel::ArrayRef<keel::f64> xSlice(src.data() + c * R, R);
             const keel::MutArrayRef<keel::f64> ySlice(dst + c * R, R);
             const keel::Error st = weights.empty()
-                ? keel::signal::sgolayfilt(xSlice, order, framelen, ySlice, scratch.allocator())
-                : keel::signal::sgolayfilt(xSlice, order, framelen, weights, ySlice, scratch.allocator());
+                ? stem::signal::sgolayfilt(xSlice, order, framelen, ySlice, scratch.allocator())
+                : stem::signal::sgolayfilt(xSlice, order, framelen, weights, ySlice, scratch.allocator());
             if (st.code == keel::ErrorCode::Singular)
                 throw Error("sgolay: singular normal equations (framelen too small for order)",
                             0, 0, "sgolay", "", "numkit:sgolay:singular");
@@ -80,8 +80,8 @@ Value sgolayfiltImpl(const Value &x, keel::i32 order, keel::i32 framelen,
         for (keel::usize r = 0; r < R; ++r) {
             for (keel::usize c = 0; c < C; ++c) rbuf[c] = src[r + c * R];
             const keel::Error st = weights.empty()
-                ? keel::signal::sgolayfilt(rbuf.as_ref(), order, framelen, obuf.as_mut_ref(), scratch.allocator())
-                : keel::signal::sgolayfilt(rbuf.as_ref(), order, framelen, weights, obuf.as_mut_ref(), scratch.allocator());
+                ? stem::signal::sgolayfilt(rbuf.as_ref(), order, framelen, obuf.as_mut_ref(), scratch.allocator())
+                : stem::signal::sgolayfilt(rbuf.as_ref(), order, framelen, weights, obuf.as_mut_ref(), scratch.allocator());
             if (st.code == keel::ErrorCode::Singular)
                 throw Error("sgolay: singular normal equations (framelen too small for order)",
                             0, 0, "sgolay", "", "numkit:sgolay:singular");
@@ -98,7 +98,7 @@ Value sgolay(keel::i32 order, keel::i32 framelen, keel::Allocator *mr) {
     const keel::usize n = keel::as<keel::usize>(framelen);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto out = Value::matrix(n, n, ValueType::DOUBLE, mr);
-    const keel::Error st = keel::signal::sgolay(
+    const keel::Error st = stem::signal::sgolay(
         order, framelen,
         keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(out.doubleDataMut(), n * n), n, n),
         {}, scratch.allocator());
@@ -116,7 +116,7 @@ Value sgolayDiff(keel::i32 order, keel::i32 framelen, keel::Allocator *mr) {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     keel::Array<keel::f64> B(n * n, 0.0, scratch.allocator());
     auto out = Value::matrix(n, p, ValueType::DOUBLE, mr);
-    const keel::Error st = keel::signal::sgolay(
+    const keel::Error st = stem::signal::sgolay(
         order, framelen,
         keel::MutMatRef<keel::f64>(B.as_mut_ref(), n, n),
         keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(out.doubleDataMut(), n * p), n, p),

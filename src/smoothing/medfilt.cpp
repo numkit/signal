@@ -1,12 +1,12 @@
 // toolboxes/signal/src/smoothing/medfilt.cpp
 //
-// medfilt1 and fillgaps delegating 1-D kernels to keel::signal.
+// medfilt1 and fillgaps delegating 1-D kernels to stem::signal.
 
 #include <keel/complex.h>
 #include <keel/core.h>
 #include <keel/format.h>
 #include <keel/memory.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <numkit/signal/smoothing/medfilt.hpp>
 
 #include <numkit/ops/helpers.hpp>
@@ -49,12 +49,12 @@ Value medfilt1(const Value &x, keel::usize k, bool zeropad, keel::Allocator *mr)
 
     const keel::usize R = keel::as<keel::usize>(xD.dims().dim(0));
     if (R <= 1 || xD.dims().isVector()) {
-        (void)keel::signal::medfilt1(keel::ArrayRef<keel::f64>(src, total), k, zeropad,
+        (void)stem::signal::medfilt1(keel::ArrayRef<keel::f64>(src, total), k, zeropad,
                                      keel::MutArrayRef<keel::f64>(dst, total), mr);
     } else {
         const keel::usize ncols = total / R;
         for (keel::usize c = 0; c < ncols; ++c) {
-            (void)keel::signal::medfilt1(keel::ArrayRef<keel::f64>(src + c * R, R), k, zeropad,
+            (void)stem::signal::medfilt1(keel::ArrayRef<keel::f64>(src + c * R, R), k, zeropad,
                                          keel::MutArrayRef<keel::f64>(dst + c * R, R), mr);
         }
     }
@@ -72,12 +72,12 @@ Value fillgaps(const Value &x, keel::usize maxlen, keel::usize order, keel::Allo
         keel::c64 *dst = r.complexDataMut();
         const keel::usize R = x.dims().rows();
         if (R <= 1 || x.dims().isVector()) {
-            (void)keel::signal::fillgaps(keel::ArrayRef<keel::c64>(src, total), maxlen, order,
+            (void)stem::signal::fillgaps(keel::ArrayRef<keel::c64>(src, total), maxlen, order,
                                          keel::MutArrayRef<keel::c64>(dst, total), mr);
         } else {
             const keel::usize ncols = total / R;
             for (keel::usize c = 0; c < ncols; ++c) {
-                (void)keel::signal::fillgaps(keel::ArrayRef<keel::c64>(src + c * R, R),
+                (void)stem::signal::fillgaps(keel::ArrayRef<keel::c64>(src + c * R, R),
                                              maxlen, order,
                                              keel::MutArrayRef<keel::c64>(dst + c * R, R), mr);
             }
@@ -91,12 +91,12 @@ Value fillgaps(const Value &x, keel::usize maxlen, keel::usize order, keel::Allo
     keel::f64 *dst = r.doubleDataMut();
     const keel::usize R = xD.dims().rows();
     if (R <= 1 || xD.dims().isVector()) {
-        (void)keel::signal::fillgaps(keel::ArrayRef<keel::f64>(src, total), maxlen, order,
+        (void)stem::signal::fillgaps(keel::ArrayRef<keel::f64>(src, total), maxlen, order,
                                      keel::MutArrayRef<keel::f64>(dst, total), mr);
     } else {
         const keel::usize ncols = total / R;
         for (keel::usize c = 0; c < ncols; ++c) {
-            (void)keel::signal::fillgaps(keel::ArrayRef<keel::f64>(src + c * R, R), maxlen, order,
+            (void)stem::signal::fillgaps(keel::ArrayRef<keel::f64>(src + c * R, R), maxlen, order,
                                          keel::MutArrayRef<keel::f64>(dst + c * R, R), mr);
         }
     }

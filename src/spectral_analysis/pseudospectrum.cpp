@@ -1,12 +1,12 @@
 // toolboxes/signal/src/spectral_analysis/pseudospectrum.cpp
 //
-// Subspace pseudospectrum estimators: pmusic and peig (delegates to keel::signal).
+// Subspace pseudospectrum estimators: pmusic and peig (delegates to stem::signal).
 
 #include <keel/arena.h>
 #include <keel/array.h>
 #include <keel/core.h>
 #include <keel/memory.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <keel/tuple.h>
 #include <numkit/signal/spectral_analysis/signal_modeling.hpp>
 
@@ -31,12 +31,12 @@ pseudospectrum(const Value &x, keel::i32 p, keel::i32 nfft, keel::f64 fs, bool e
     Value P = Value::matrix(nf, 1, ValueType::DOUBLE, mr);
     Value F = Value::matrix(nf, 1, ValueType::DOUBLE, mr);
     if (eigWeight) {
-        (void)keel::signal::peig(xv.as_ref(), p, nfft, fs,
+        (void)stem::signal::peig(xv.as_ref(), p, nfft, fs,
                                  keel::MutArrayRef<keel::f64>(P.doubleDataMut(), nf),
                                  keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nf),
                                  scratch.allocator());
     } else {
-        (void)keel::signal::pmusic(xv.as_ref(), p, nfft, fs,
+        (void)stem::signal::pmusic(xv.as_ref(), p, nfft, fs,
                                    keel::MutArrayRef<keel::f64>(P.doubleDataMut(), nf),
                                    keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nf),
                                    scratch.allocator());

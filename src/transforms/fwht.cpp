@@ -1,13 +1,13 @@
 // toolboxes/signal/src/transforms/fwht.cpp
 //
-// Fast Walsh-Hadamard transform + inverse delegating to keel::signal::fwht / ifwht.
+// Fast Walsh-Hadamard transform + inverse delegating to stem::signal::fwht / ifwht.
 
 #include <keel/arena.h>
 #include <keel/array.h>
 #include <keel/core.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <numkit/signal/transforms/fwht.hpp>
 
 #include <numkit/value/error.hpp>
@@ -34,10 +34,10 @@ keel::usize resolveLen(keel::usize L, keel::usize n) {
     return n;
 }
 
-keel::signal::FwhtOrdering parseOrdering(keel::StringRef ordering) {
-    if (ordering == "sequency") return keel::signal::FwhtOrdering::Sequency;
-    if (ordering == "hadamard") return keel::signal::FwhtOrdering::Hadamard;
-    if (ordering == "dyadic")   return keel::signal::FwhtOrdering::Dyadic;
+stem::signal::FwhtOrdering parseOrdering(keel::StringRef ordering) {
+    if (ordering == "sequency") return stem::signal::FwhtOrdering::Sequency;
+    if (ordering == "hadamard") return stem::signal::FwhtOrdering::Hadamard;
+    if (ordering == "dyadic")   return stem::signal::FwhtOrdering::Dyadic;
     throw Error("fwht: ordering must be 'sequency', 'hadamard', or 'dyadic'",
                 0, 0, "fwht", "", "numkit:fwht:badOrdering");
 }
@@ -45,7 +45,7 @@ keel::signal::FwhtOrdering parseOrdering(keel::StringRef ordering) {
 Value runWalshHadamard(const Value &x, keel::usize n,
                        keel::StringRef ordering, bool forward,
                        keel::Allocator *mr) {
-    const keel::signal::FwhtOrdering ord = parseOrdering(ordering);
+    const stem::signal::FwhtOrdering ord = parseOrdering(ordering);
     const auto &d = x.dims();
     if (d.ndim() > 2)
         throw Error("fwht: input must be a vector or matrix",
@@ -76,10 +76,10 @@ Value runWalshHadamard(const Value &x, keel::usize n,
         }
         keel::f64 *dstCol = isRowVec ? od : od + c * N;
         if (forward) {
-            (void)keel::signal::fwht(srcCol.as_ref(), ord, keel::MutArrayRef<keel::f64>(dstCol, N),
+            (void)stem::signal::fwht(srcCol.as_ref(), ord, keel::MutArrayRef<keel::f64>(dstCol, N),
                                      scratch.allocator());
         } else {
-            (void)keel::signal::ifwht(srcCol.as_ref(), ord, keel::MutArrayRef<keel::f64>(dstCol, N),
+            (void)stem::signal::ifwht(srcCol.as_ref(), ord, keel::MutArrayRef<keel::f64>(dstCol, N),
                                       scratch.allocator());
         }
     }

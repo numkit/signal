@@ -1,6 +1,6 @@
 // toolboxes/signal/src/convolution/extras.cpp
 //
-// cconv / convmtx / xcorr2 / finddelay / alignsignals (delegates numeric kernels to keel::signal).
+// cconv / convmtx / xcorr2 / finddelay / alignsignals (delegates numeric kernels to stem::signal).
 
 #include <keel/algo.h>
 #include <keel/arena.h>
@@ -8,7 +8,7 @@
 #include <keel/complex.h>
 #include <keel/core.h>
 #include <keel/memory.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <keel/tuple.h>
 #include <numkit/signal/convolution/extras.hpp>
 
@@ -65,7 +65,7 @@ Value cconv(const Value &x, const Value &y, keel::usize n, keel::Allocator *mr)
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto xv = readRealVec(x, scratch.allocator());
     auto yv = readRealVec(y, scratch.allocator());
-    (void)keel::signal::cconv(xv.as_ref(), yv.as_ref(), n,
+    (void)stem::signal::cconv(xv.as_ref(), yv.as_ref(), n,
                               keel::MutArrayRef<keel::f64>(out.doubleDataMut(), n),
                               scratch.allocator());
     return out;
@@ -119,7 +119,7 @@ Value xcorr2(const Value &A, const Value &B, keel::Allocator *mr)
         auto ac = toC(A);
         auto bc = toC(B);
         auto outC = Value::matrix(rOut, cOut, ValueType::COMPLEX, mr);
-        (void)keel::signal::xcorr2(
+        (void)stem::signal::xcorr2(
             keel::MatRef<keel::c64>(ac.as_ref(), rA, cA),
             keel::MatRef<keel::c64>(bc.as_ref(), rB, cB),
             keel::MutMatRef<keel::c64>(
@@ -130,7 +130,7 @@ Value xcorr2(const Value &A, const Value &B, keel::Allocator *mr)
     auto ar = readRealVec(A, scratch.allocator());
     auto br = readRealVec(B, scratch.allocator());
     auto out = Value::matrix(rOut, cOut, ValueType::DOUBLE, mr);
-    (void)keel::signal::xcorr2(
+    (void)stem::signal::xcorr2(
         keel::MatRef<keel::f64>(ar.as_ref(), rA, cA),
         keel::MatRef<keel::f64>(br.as_ref(), rB, cB),
         keel::MutMatRef<keel::f64>(
@@ -144,7 +144,7 @@ keel::i64 finddelay(const Value &x, const Value &y, keel::i64 max_lag, keel::All
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto xv = readRealVec(x, scratch.allocator());
     auto yv = readRealVec(y, scratch.allocator());
-    const auto res = keel::signal::finddelay(xv.as_ref(), yv.as_ref(), max_lag, scratch.allocator());
+    const auto res = stem::signal::finddelay(xv.as_ref(), yv.as_ref(), max_lag, scratch.allocator());
     return res.value_or(0);
 }
 

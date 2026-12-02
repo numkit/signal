@@ -1,6 +1,6 @@
 // toolboxes/signal/src/spectral_analysis/periodogram_pwelch.cpp
 //
-// periodogram, pwelch, cpsd, mscohere, tfestimate delegating numerical kernels to keel::signal.
+// periodogram, pwelch, cpsd, mscohere, tfestimate delegating numerical kernels to stem::signal.
 
 #include <keel/arena.h>
 #include <keel/array.h>
@@ -8,7 +8,7 @@
 #include <keel/core.h>
 #include <keel/math.h>
 #include <keel/memory.h>
-#include <keel/signal.h>
+#include <stem/signal.h>
 #include <numkit/signal/internal/shims/specfun.hpp>
 #include <numkit/signal/spectral_analysis/periodogram_pwelch.hpp>
 
@@ -35,7 +35,7 @@ keel::Array<keel::f64> resolveWelchWindow(const Value &window, keel::usize nx,
         1, keel::as<keel::usize>(keel::floor(keel::as<keel::f64>(nx) / 4.5)));
     if (winLen > nx) winLen = nx;
     keel::Array<keel::f64> win(winLen, 0.0, alloc);
-    keel::signal::hamming(win.as_mut_ref());
+    stem::signal::hamming(win.as_mut_ref());
     return win;
 }
 
@@ -56,7 +56,7 @@ periodogram(const Value &x, const Value &window, keel::usize nfft, keel::f64 fs,
     if (isCplx) {
         auto Pxx = Value::matrix(nfft, 1, ValueType::DOUBLE, mr);
         auto F   = Value::matrix(nfft, 1, ValueType::DOUBLE, mr);
-        (void)keel::signal::periodogram(
+        (void)stem::signal::periodogram(
             keel::ArrayRef<keel::c64>(x.complexData(), N), winRef, nfft, fs,
             keel::MutArrayRef<keel::f64>(Pxx.doubleDataMut(), nfft),
             keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nfft),
@@ -67,7 +67,7 @@ periodogram(const Value &x, const Value &window, keel::usize nfft, keel::f64 fs,
     const keel::usize nOut = nfft / 2 + 1;
     auto Pxx = Value::matrix(nOut, 1, ValueType::DOUBLE, mr);
     auto F   = Value::matrix(nOut, 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::periodogram(
+    (void)stem::signal::periodogram(
         keel::ArrayRef<keel::f64>(x.doubleData(), N), winRef, nfft, fs,
         keel::MutArrayRef<keel::f64>(Pxx.doubleDataMut(), nOut),
         keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nOut),
@@ -120,7 +120,7 @@ pwelch(const Value &x, const Value &window, keel::usize noverlap, keel::usize nf
     if (isCplx) {
         auto Pxx = Value::matrix(nfft, 1, ValueType::DOUBLE, mr);
         auto F   = Value::matrix(nfft, 1, ValueType::DOUBLE, mr);
-        (void)keel::signal::pwelch(
+        (void)stem::signal::pwelch(
             keel::ArrayRef<keel::c64>(x.complexData(), nx), win.as_ref(), noverlap, nfft, fs,
             keel::MutArrayRef<keel::f64>(Pxx.doubleDataMut(), nfft),
             keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nfft),
@@ -131,7 +131,7 @@ pwelch(const Value &x, const Value &window, keel::usize noverlap, keel::usize nf
     const keel::usize nOut = nfft / 2 + 1;
     auto Pxx = Value::matrix(nOut, 1, ValueType::DOUBLE, mr);
     auto F   = Value::matrix(nOut, 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::pwelch(
+    (void)stem::signal::pwelch(
         keel::ArrayRef<keel::f64>(x.doubleData(), nx), win.as_ref(), noverlap, nfft, fs,
         keel::MutArrayRef<keel::f64>(Pxx.doubleDataMut(), nOut),
         keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nOut),
@@ -154,7 +154,7 @@ cpsd(const Value &x, const Value &y, const Value &window, keel::usize noverlap, 
     const keel::usize nOut = nfft / 2 + 1;
     Value Pxy = Value::matrix(nOut, 1, ValueType::COMPLEX, mr);
     Value F   = Value::matrix(nOut, 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::cpsd(
+    (void)stem::signal::cpsd(
         keel::ArrayRef<keel::f64>(x.doubleData(), nx),
         keel::ArrayRef<keel::f64>(y.doubleData(), nx),
         win.as_ref(), noverlap, nfft, fs,
@@ -179,7 +179,7 @@ mscohere(const Value &x, const Value &y, const Value &window, keel::usize noverl
     const keel::usize nOut = nfft / 2 + 1;
     Value Cxy = Value::matrix(nOut, 1, ValueType::DOUBLE, mr);
     Value F   = Value::matrix(nOut, 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::mscohere(
+    (void)stem::signal::mscohere(
         keel::ArrayRef<keel::f64>(x.doubleData(), nx),
         keel::ArrayRef<keel::f64>(y.doubleData(), nx),
         win.as_ref(), noverlap, nfft, fs,
@@ -204,7 +204,7 @@ tfestimate(const Value &x, const Value &y, const Value &window, keel::usize nove
     const keel::usize nOut = nfft / 2 + 1;
     Value Txy = Value::matrix(nOut, 1, ValueType::COMPLEX, mr);
     Value F   = Value::matrix(nOut, 1, ValueType::DOUBLE, mr);
-    (void)keel::signal::tfestimate(
+    (void)stem::signal::tfestimate(
         keel::ArrayRef<keel::f64>(x.doubleData(), nx),
         keel::ArrayRef<keel::f64>(y.doubleData(), nx),
         win.as_ref(), noverlap, nfft, fs,
