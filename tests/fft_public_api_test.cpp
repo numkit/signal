@@ -13,7 +13,6 @@
 #include <numkit/core/types.hpp>  // Error
 #include <numkit/value/value.hpp>
 #include <numkit/dsp/fft.hpp>
-#include "src/dsp_helpers.hpp"
 
 #include <numkit/core/standard_engine.hpp>
 #include <gtest/gtest.h>

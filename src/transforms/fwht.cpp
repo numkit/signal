@@ -4,6 +4,7 @@
 
 #include <keel/arena.h>
 #include <keel/array.h>
+#include <keel/bits.h>
 #include <keel/core.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
@@ -17,18 +18,9 @@ namespace numkit::signal {
 
 namespace {
 
-inline bool isPowerOfTwo(keel::usize n) { return n != 0 && (n & (n - 1)) == 0; }
-
-inline keel::usize nextPow2(keel::usize n) {
-    if (n <= 1) return 1;
-    keel::usize p = 1;
-    while (p < n) p <<= 1;
-    return p;
-}
-
 keel::usize resolveLen(keel::usize L, keel::usize n) {
-    if (n == 0) return nextPow2(L);
-    if (!isPowerOfTwo(n))
+    if (n == 0) return keel::as<keel::usize>(keel::bit_ceil(L));
+    if (!keel::is_power_of_two(n))
         throw Error("fwht: transform length must be a power of 2",
                      0, 0, "fwht", "", "numkit:fwht:badLength");
     return n;

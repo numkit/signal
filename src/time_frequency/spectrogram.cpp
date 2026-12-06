@@ -12,16 +12,20 @@
 #include <stem/signal.h>
 #include <numkit/signal/time_frequency/spectrogram.hpp>
 
+#include <keel/bits.h>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
-#include "../dsp_helpers.hpp"
-#include "../signal_detail.hpp"
+#include <numkit/dsp/detail/signal_detail.hpp>
 
 #include <keel/tuple.h>
 
 namespace numkit::signal {
 
 namespace {
+
+inline keel::usize nextPow2(keel::usize n) noexcept {
+    return keel::bit_ceil(n == 0u ? 1u : n);
+}
 
 void fillHannPeriodic(keel::f64 *w, keel::usize N) {
     if (N == 1) { w[0] = 1.0; return; }
@@ -31,9 +35,8 @@ void fillHannPeriodic(keel::f64 *w, keel::usize N) {
 
 void resolveStftWindow(const Value &win, keel::Array<keel::f64> &out) {
     if (win.numel() > 0) {
-        const keel::usize n = win.numel();
-        out.resize(n);
-        for (keel::usize i = 0; i < n; ++i) out[i] = win.elemAsDouble(i);
+        out.resize(win.numel());
+        win.copyAsDouble(out.data());
         return;
     }
     out.resize(128);

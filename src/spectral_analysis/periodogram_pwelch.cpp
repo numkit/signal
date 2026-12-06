@@ -12,9 +12,9 @@
 #include <numkit/signal/internal/shims/specfun.hpp>
 #include <numkit/signal/spectral_analysis/periodogram_pwelch.hpp>
 
+#include <keel/bits.h>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
-#include "../dsp_helpers.hpp"
 
 #include <keel/tuple.h>
 
@@ -22,13 +22,16 @@ namespace numkit::signal {
 
 namespace {
 
+inline keel::usize nextPow2(keel::usize n) noexcept {
+    return keel::bit_ceil(n == 0u ? 1u : n);
+}
+
 keel::Array<keel::f64> resolveWelchWindow(const Value &window, keel::usize nx,
                                           keel::Allocator *alloc) {
     if (window.numel() > 0) {
         const keel::usize winLen = window.numel();
-        keel::Array<keel::f64> win(winLen, 0.0, alloc);
-        const keel::f64 *w = window.doubleData();
-        for (keel::usize i = 0; i < winLen; ++i) win[i] = w[i];
+        keel::Array<keel::f64> win(winLen, alloc);
+        window.copyAsDouble(win.data());
         return win;
     }
     keel::usize winLen = keel::max<keel::usize>(

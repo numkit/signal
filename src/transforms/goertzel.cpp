@@ -14,7 +14,7 @@
 #include <numkit/value/value.hpp>
 #include <numkit/value/error.hpp>
 
-#include "../signal_detail.hpp"
+#include <numkit/dsp/detail/signal_detail.hpp>
 
 namespace numkit::signal {
 

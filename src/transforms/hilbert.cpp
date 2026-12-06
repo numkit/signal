@@ -14,7 +14,6 @@
 
 #include <numkit/ops/helpers.hpp>
 #include <numkit/value/value.hpp>
-#include "../dsp_helpers.hpp"
 
 
 namespace numkit::signal {
@@ -23,8 +22,8 @@ namespace {
 
 keel::Array<keel::f64> read_real(const Value &x, keel::Allocator *mr) {
     const keel::usize N = x.numel();
-    keel::Array<keel::f64> v(N, 0.0, mr);
-    for (keel::usize i = 0; i < N; ++i) v[i] = x.elemAsDouble(i);
+    keel::Array<keel::f64> v(N, mr);
+    x.copyAsDouble(v.data());
     return v;
 }
 
