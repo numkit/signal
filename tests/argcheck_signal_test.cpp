@@ -15,7 +15,7 @@
 #include <keel/math.h>
 #include <gtest/gtest.h>
 #include <numkit/core/standard_engine.hpp>
-#include <numkit/signal/digital_filtering/filter.hpp>
+#include <numkit/dsp/filter.hpp>
 #include <numkit/signal/filter_design/filter_design.hpp>
 #include <numkit/signal/filter_design/iir_designs.hpp>
 #include <numkit/signal/multirate/multirate.hpp>

@@ -12,7 +12,7 @@
 #include <keel/string.h>
 #include <keel/complex.h>
 #include <keel/math.h>
-#include <numkit/signal/convolution/convolution.hpp>
+#include <numkit/dsp/convolution.hpp>
 
 #include <numkit/sys/plugin.hpp>   // CallContext, Span, ctx.engine->resource()
 #include <numkit/value/value.hpp>

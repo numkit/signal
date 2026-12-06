@@ -17,7 +17,7 @@
 #include <numkit/value/value.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
-#include <numkit/signal/digital_filtering/filter.hpp>
+#include <numkit/dsp/filter.hpp>
 #include <numkit/signal/digital_filtering/sosfilt.hpp>
 #include <numkit/signal/filter_design/filter_design.hpp>
 #include <numkit/signal/filter_design/iir_designs.hpp>

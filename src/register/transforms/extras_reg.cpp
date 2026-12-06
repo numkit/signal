@@ -8,7 +8,7 @@
 #include <numkit/sys/plugin.hpp>
 #include <numkit/signal/filter_analysis/unwrap.hpp>      // (used externally; not needed here)
 #include <numkit/signal/transforms/extras.hpp>
-#include <numkit/signal/transforms/fft.hpp>
+#include <numkit/dsp/fft.hpp>
 #include "transforms/extras_detail.hpp"
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>

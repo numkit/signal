@@ -16,7 +16,7 @@
 
 #include <numkit/sys/plugin.hpp>
 #include <numkit/signal/time_frequency/spectrogram.hpp>
-#include <numkit/signal/transforms/fft.hpp>
+#include <numkit/dsp/fft.hpp>
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>

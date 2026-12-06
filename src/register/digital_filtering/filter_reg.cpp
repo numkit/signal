@@ -11,7 +11,7 @@
 
 #include <keel/core.h>
 #include <keel/ref.h>
-#include <numkit/signal/digital_filtering/filter.hpp>
+#include <numkit/dsp/filter.hpp>
 
 #include <numkit/sys/plugin.hpp>   // CallContext, Span, ctx.engine->resource()
 #include <numkit/value/argcheck.hpp>

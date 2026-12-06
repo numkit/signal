@@ -8,7 +8,7 @@
 #include <keel/ref.h>
 #include <numkit/sys/plugin.hpp>
 #include <numkit/signal/transforms/dct.hpp>
-#include <numkit/signal/transforms/fft.hpp>
+#include <numkit/dsp/fft.hpp>
 #include "transforms/dct_detail.hpp"
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>

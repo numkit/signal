@@ -14,7 +14,7 @@
 #include <keel/math.h>
 
 #include <numkit/sys/plugin.hpp>
-#include <numkit/signal/transforms/fft.hpp>
+#include <numkit/dsp/fft.hpp>
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>

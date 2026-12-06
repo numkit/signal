@@ -179,7 +179,7 @@ target_include_directories(numkit_signal_core
         ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
-target_link_libraries(numkit_signal_core PUBLIC numkit_value numkit_sys numkit_ops stem::signal)
+target_link_libraries(numkit_signal_core PUBLIC numkit_value numkit_sys numkit_ops numkit_dsp stem::signal)
 
 if(NUMKIT_WITH_SIMD)
     target_compile_definitions(numkit_signal_core PUBLIC NUMKIT_WITH_SIMD=1)

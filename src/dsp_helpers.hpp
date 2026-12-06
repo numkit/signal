@@ -6,7 +6,7 @@
 #include <keel/complex.h>
 #include <keel/math.h>
 #include <numkit/value/value.hpp>
-#include <numkit/ops/fft/fft_radix2.hpp>   // numkit::fftRadix2(buf,N,W) base butterfly (ops-layer)
+#include <numkit/dsp/fft_radix2.hpp>   // numkit::fftRadix2(buf,N,W) base butterfly (ops-layer)
 
 
 

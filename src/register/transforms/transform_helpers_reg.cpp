@@ -6,7 +6,7 @@
 #include <keel/core.h>
 #include <keel/ref.h>
 #include <numkit/sys/plugin.hpp>
-#include <numkit/signal/transforms/transform_helpers.hpp>
+#include <numkit/dsp/transform_helpers.hpp>
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
