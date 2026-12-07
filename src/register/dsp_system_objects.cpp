@@ -164,9 +164,7 @@ void iirStepImpl(Value &self, keel::ArrayRef<Value> args,
         auto &z = p.states[ch];
         for (keel::usize r = 0; r < nRows; ++r) {
             const keel::usize idx = r + ch * nRows;
-            const keel::c64 xin = x.isComplex()
-                ? x.complexData()[idx]
-                : keel::c64{x.elemAsDouble(idx), 0.0};
+            const keel::c64 xin = x.elemAsComplex(idx);
             const keel::f64 b0 = p.num[0] / a0;
             const keel::c64 z0 = (nState > 0) ? z[0] : keel::c64{0.0, 0.0};
             const keel::c64 yout{b0 * xin.re + z0.re, b0 * xin.im + z0.im};
@@ -365,9 +363,7 @@ void firInterpStepImpl(Value &self, keel::ArrayRef<Value> args,
         const keel::usize histLen = buf.size();
         for (keel::usize r = 0; r < nRows; ++r) {
             const keel::usize idx = r + ch * nRows;
-            const keel::c64 xin = x.isComplex()
-                ? x.complexData()[idx]
-                : keel::c64{x.elemAsDouble(idx), 0.0};
+            const keel::c64 xin = x.elemAsComplex(idx);
             for (keel::usize sub = 0; sub < L; ++sub) {
                 const keel::c64 s = (sub == 0) ? xin : keel::c64{0.0, 0.0};
                 keel::c64 acc{p.num[0] * s.re, p.num[0] * s.im};
@@ -582,9 +578,7 @@ void vfdStepImpl(Value &self, keel::ArrayRef<Value> args,
         const keel::usize curPos = p.head;
         for (keel::usize ch = 0; ch < nCols; ++ch) {
             const keel::usize idx = r + ch * nRows;
-            const keel::c64 xin = x.isComplex()
-                ? x.complexData()[idx]
-                : keel::c64{x.elemAsDouble(idx), 0.0};
+            const keel::c64 xin = x.elemAsComplex(idx);
             p.rings[ch][curPos] = xin;
 
             const keel::f64 dRaw = (dNum == 1)
