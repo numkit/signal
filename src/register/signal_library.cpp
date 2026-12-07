@@ -311,8 +311,8 @@ void SignalLibrary::install(PluginContext &engine)
 {
     // Local helper â€” signal is MATLAB-mirror, every fn registered in
     // signal.<sub>.<name> AND aliased into compat.<name>.
-    auto reg = [&](const char *sub, const char *name, ExternalFunc fn) {
-        engine.registerFunction(keel::format("signal.{}", sub), name, keel::move(fn));
+    auto reg = [&](const char *sub, const char *name, BuiltinFn fn) {
+        engine.registerFunction(keel::format("signal.{}", sub), name, fn);
         // compat.* registration removed â€” bare-name resolver replaces it
     };
 
