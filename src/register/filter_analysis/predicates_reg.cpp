@@ -42,8 +42,10 @@ void isfir_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutArr
 void isstable_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx)
 {
     argcheck::checkNargin(args.size(), 1, 3, "isstable");
-    if (args[0].isStruct()) {
-        if (const auto *fn = ctx.engine->findExternal("control.props.isstable")) {
+    if (args[0].isStruct() || args[0].isObject()) {
+        const auto *fn = ctx.engine->findExternal("control.isstable");
+        if (!fn) fn = ctx.engine->findExternal("control.props.isstable");
+        if (fn) {
             (*fn)(args, nargout, outs, ctx);
             return;
         }
