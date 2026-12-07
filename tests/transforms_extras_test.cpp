@@ -167,3 +167,37 @@ TEST_F(TransformsExtrasTest, IccepsLengthMatches)
     for (int i = 1; i <= 8; ++i)
         EXPECT_FALSE(keel::is_nan(evalScalar("xr(" + std::to_string(i) + ")")));
 }
+
+TEST_F(TransformsExtrasTest, InterpftVectorPreservesOriginalsAtIntegerSteps)
+{
+    eval("y = interpft((1:8)', 16);");
+    EXPECT_NEAR(evalScalar("y(1)"), 1.0, 1e-12);
+    EXPECT_NEAR(evalScalar("y(3)"), 2.0, 1e-12);
+    EXPECT_NEAR(evalScalar("y(5)"), 3.0, 1e-12);
+    EXPECT_NEAR(evalScalar("y(7)"), 4.0, 1e-12);
+    EXPECT_NEAR(evalScalar("y(9)"), 5.0, 1e-12);
+    EXPECT_NEAR(evalScalar("y(2)"), 0.4726605078741524, 1e-12);
+}
+
+TEST_F(TransformsExtrasTest, InterpftMatrixDefaultDimIsColumns)
+{
+    eval("M = [1 5; 2 6; 3 7; 4 8];");
+    eval("y = interpft(M, 8);");
+    EXPECT_EQ(eval("y").dims().rows(), 8u);
+    EXPECT_EQ(eval("y").dims().cols(), 2u);
+    EXPECT_NEAR(evalScalar("y(1,1)"), 1.0, 1e-12);
+    EXPECT_NEAR(evalScalar("y(3,1)"), 2.0, 1e-12);
+    EXPECT_NEAR(evalScalar("y(1,2)"), 5.0, 1e-12);
+    EXPECT_NEAR(evalScalar("y(3,2)"), 6.0, 1e-12);
+}
+
+TEST_F(TransformsExtrasTest, InterpftMatrixDimArgRows)
+{
+    eval("M = [1 5; 2 6; 3 7; 4 8];");
+    eval("y2 = interpft(M, 4, 2);");
+    EXPECT_EQ(eval("y2").dims().rows(), 4u);
+    EXPECT_EQ(eval("y2").dims().cols(), 4u);
+    EXPECT_NEAR(evalScalar("y2(1,1)"), 1.0, 1e-12);
+    EXPECT_NEAR(evalScalar("y2(1,3)"), 5.0, 1e-12);
+    EXPECT_NEAR(evalScalar("y2(2,3)"), 6.0, 1e-12);
+}

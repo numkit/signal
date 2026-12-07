@@ -15,7 +15,7 @@
 #include <keel/math.h>
 #include <gtest/gtest.h>
 #include <numkit/core/standard_engine.hpp>
-#include <numkit/dsp/filter.hpp>
+#include <numkit/dsp.hpp>
 #include <numkit/signal/filter_design/filter_design.hpp>
 #include <numkit/signal/filter_design/iir_designs.hpp>
 #include <numkit/signal/multirate/multirate.hpp>
@@ -107,21 +107,21 @@ TEST_F(ArgcheckSignalTest, FilterDirectCApiContract)
 
     // Reference-validated values: filter([1 2], [1 0.5], 1:4, 0) gives
     // zf = 4.3125 and y = [1 3.5 5.25 7.375].
-    signal::FilterState st = signal::filter(b, a, x, zi, mr);
-    ASSERT_EQ(st.zf.numel(), 1u);
-    EXPECT_NEAR(st.zf.doubleData()[0], 4.3125, 1e-12);
-    ASSERT_EQ(st.y.numel(), 4u);
-    EXPECT_NEAR(st.y.doubleData()[0], 1.0, 1e-12);
-    EXPECT_NEAR(st.y.doubleData()[1], 3.5, 1e-12);
-    EXPECT_NEAR(st.y.doubleData()[2], 5.25, 1e-12);
-    EXPECT_NEAR(st.y.doubleData()[3], 7.375, 1e-12);
+    auto [y, zf] = dsp::filter<2>(b, a, x, zi, Value(), mr);
+    ASSERT_EQ(zf.numel(), 1u);
+    EXPECT_NEAR(zf.doubleData()[0], 4.3125, 1e-12);
+    ASSERT_EQ(y.numel(), 4u);
+    EXPECT_NEAR(y.doubleData()[0], 1.0, 1e-12);
+    EXPECT_NEAR(y.doubleData()[1], 3.5, 1e-12);
+    EXPECT_NEAR(y.doubleData()[2], 5.25, 1e-12);
+    EXPECT_NEAR(y.doubleData()[3], 7.375, 1e-12);
 
     // a(1) == 0 throws with the nk identifier on the direct path.
     Value a0z = Value::matrix(1, 2, ValueType::DOUBLE, mr);
     a0z.doubleDataMut()[0] = 0.0;
     a0z.doubleDataMut()[1] = 1.0;
     try {
-        (void)signal::filter(b, a0z, x, mr);
+        (void)dsp::filter(b, a0z, x, Value(), Value(), mr);
         FAIL() << "expected zeroLead";
     } catch (const Error &e) {
         EXPECT_EQ(e.identifier(), "numkit:filter:zeroLead");

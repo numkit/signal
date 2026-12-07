@@ -16,7 +16,7 @@
 
 #include <numkit/value/argcheck.hpp>
 
-#include <numkit/dsp/detail/signal_detail.hpp>
+#include "signal_detail.hpp"
 
 namespace numkit::signal {
 

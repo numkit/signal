@@ -11,7 +11,6 @@
 #include <keel/array.h>
 #include <keel/string.h>
 #include <numkit/sys/plugin.hpp>
-#include <numkit/dsp/filter.hpp>        // filtfilt
 #include <numkit/signal/filter_design/filter_design.hpp>     // butter
 #include <numkit/signal/transforms/hilbert.hpp>              // hilbert
 #include <numkit/signal/waveform_generation/waveform_generation.hpp>

@@ -13,39 +13,22 @@
 #include <keel/core.h>
 #include <keel/format.h>
 #include <keel/ref.h>
+#include <numkit/dsp.hpp>
 #include <numkit/signal/library.hpp>
-
+#include <numkit/sys/bind.hpp>
 #include <numkit/sys/plugin.hpp>
-#include <numkit/sys/plugin.hpp>  // ExternalFunc, CallContext, Span, Value
 
 namespace numkit::signal::detail {
 void installDspSystemObjects(PluginContext &engine);
 // Forward declarations for adapters implemented in dedicated files
 // (public C++ API functions live in numkit::signal; these are their
 // Engine-registration bridges).
-void fft_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
-void ifft_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
-void fft2_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
-void ifft2_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
-void fftn_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
-void ifftn_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
-void czt_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
-void interpft_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
-void conv_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
-void deconv_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
-void xcorr_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
-void conv2_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
-void filter2_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
-void convn_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
-void xcov_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
 // convolution/extras.cpp (E1)
 void cconv_reg        (keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value>, CallContext &);
 void convmtx_reg      (keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value>, CallContext &);
 void xcorr2_reg       (keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value>, CallContext &);
 void finddelay_reg    (keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value>, CallContext &);
 void alignsignals_reg (keel::ArrayRef<Value>, keel::usize, keel::MutArrayRef<Value>, CallContext &);
-void filter_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
-void filtfilt_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
 void buffer_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
 void uencode_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
 void udecode_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
@@ -128,9 +111,6 @@ void dpss_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef
 void unwrap_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
 void hilbert_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
 void envelope_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
-void nextpow2_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
-void fftshift_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
-void ifftshift_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
 void chirp_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
 void vco_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
 void modulate_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs, CallContext &ctx);
@@ -316,17 +296,24 @@ void SignalLibrary::install(PluginContext &engine)
         // compat.* registration removed â€” bare-name resolver replaces it
     };
 
-    // â”€â”€ Transforms (FFT family, DCT, Hilbert, Goertzel, envelope, ...) â”€â”€
-    reg("transforms", "fft",       &signal::detail::fft_reg);
-    reg("transforms", "ifft",      &signal::detail::ifft_reg);
-    reg("transforms", "fft2",      &signal::detail::fft2_reg);
-    reg("transforms", "ifft2",     &signal::detail::ifft2_reg);
-    reg("transforms", "fftn",      &signal::detail::fftn_reg);
-    reg("transforms", "ifftn",     &signal::detail::ifftn_reg);
-    reg("transforms", "czt",       &signal::detail::czt_reg);
-    reg("transforms", "fftshift",  &signal::detail::fftshift_reg);
-    reg("transforms", "ifftshift", &signal::detail::ifftshift_reg);
-    reg("transforms", "interpft",  &signal::detail::interpft_reg);
+    auto regEntry = [&](const char *sub, BuiltinEntry e) {
+        engine.registerFunction(keel::format("signal.{}", sub), e.name, e.fn);
+    };
+
+    using sys::entry;
+    using sys::entryMulti;
+
+    // ── Transforms (FFT family, DCT, Hilbert, Goertzel, envelope, ...) ──
+    regEntry("transforms", entry<"fft",       &dsp::fft,       1u>());
+    regEntry("transforms", entry<"ifft",      &dsp::ifft,      1u>());
+    regEntry("transforms", entry<"fft2",      &dsp::fft2,      1u>());
+    regEntry("transforms", entry<"ifft2",     &dsp::ifft2,     1u>());
+    regEntry("transforms", entry<"fftn",      &dsp::fftn,      1u>());
+    regEntry("transforms", entry<"ifftn",     &dsp::ifftn,     1u>());
+    regEntry("transforms", entry<"czt",       &dsp::czt,       1u>());
+    regEntry("transforms", entry<"fftshift",  &dsp::fftshift,  1u>());
+    regEntry("transforms", entry<"ifftshift", &dsp::ifftshift, 1u>());
+    regEntry("transforms", entry<"interpft",  &dsp::interpft,  2u>());
     reg("transforms", "dct",       &signal::detail::dct_reg);
     reg("transforms", "idct",      &signal::detail::idct_reg);
     reg("transforms", "fwht",      &signal::detail::fwht_reg);
@@ -334,7 +321,7 @@ void SignalLibrary::install(PluginContext &engine)
     reg("transforms", "hilbert",   &signal::detail::hilbert_reg);
     reg("transforms", "envelope",  &signal::detail::envelope_reg);
     reg("transforms", "goertzel",  &signal::detail::goertzel_reg);
-    reg("transforms", "nextpow2",  &signal::detail::nextpow2_reg);
+    regEntry("transforms", entry<"nextpow2",  &dsp::nextpow2>());
     reg("transforms", "unwrap",    &signal::detail::unwrap_reg);
     reg("transforms", "dftmtx",      &signal::detail::dftmtx_reg);
     reg("transforms", "bitrevorder", &signal::detail::bitrevorder_reg);
@@ -344,23 +331,23 @@ void SignalLibrary::install(PluginContext &engine)
     reg("transforms", "cceps",       &signal::detail::cceps_reg);
     reg("transforms", "icceps",      &signal::detail::icceps_reg);
 
-    // â”€â”€ Convolution / correlation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-    reg("convolution", "conv",         &signal::detail::conv_reg);
-    reg("convolution", "deconv",       &signal::detail::deconv_reg);
-    reg("convolution", "xcorr",        &signal::detail::xcorr_reg);
-    reg("convolution", "conv2",        &signal::detail::conv2_reg);
-    reg("convolution", "filter2",      &signal::detail::filter2_reg);
-    reg("convolution", "convn",        &signal::detail::convn_reg);
-    reg("convolution", "xcov",         &signal::detail::xcov_reg);
+    // ── Convolution / correlation ──────────────────────────────────────
+    regEntry("convolution", entry<"conv",        &dsp::conv,    2u>());
+    regEntry("convolution", entryMulti<"deconv", 2u, 3u, 2u, &dsp::deconv>());
+    regEntry("convolution", entryMulti<"xcorr",  1u, 4u, 2u, &dsp::xcorr>());
+    regEntry("convolution", entry<"conv2",       &dsp::conv2,   2u>());
+    regEntry("convolution", entry<"filter2",     &dsp::filter2, 2u>());
+    regEntry("convolution", entry<"convn",       &dsp::convn,   2u>());
+    regEntry("convolution", entryMulti<"xcov",   1u, 4u, 2u, &dsp::xcov>());
     reg("convolution", "cconv",        &signal::detail::cconv_reg);
     reg("convolution", "convmtx",      &signal::detail::convmtx_reg);
     reg("convolution", "xcorr2",       &signal::detail::xcorr2_reg);
     reg("convolution", "finddelay",    &signal::detail::finddelay_reg);
     reg("convolution", "alignsignals", &signal::detail::alignsignals_reg);
 
-    // â”€â”€ Digital filtering (filter / filtfilt / SOS family / median + D2) â”€
-    reg("digital_filtering", "filter",   &signal::detail::filter_reg);
-    reg("digital_filtering", "filtfilt", &signal::detail::filtfilt_reg);
+    // ── Digital filtering (filter / filtfilt / SOS family / median + D2) ─
+    regEntry("digital_filtering", entryMulti<"filter", 3u, 5u, 2u, &dsp::filter>());
+    regEntry("digital_filtering", entry<"filtfilt",    &dsp::filtfilt>());
     reg("digital_filtering", "buffer",   &signal::detail::buffer_reg);
     reg("digital_filtering", "uencode",  &signal::detail::uencode_reg);
     reg("digital_filtering", "udecode",  &signal::detail::udecode_reg);

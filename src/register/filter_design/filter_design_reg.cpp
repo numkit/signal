@@ -15,7 +15,6 @@
 #include <numkit/signal/internal/shims/specfun.hpp>
 #include <numkit/signal/filter_design/filter_design.hpp>
 #include <numkit/signal/filter_implementation/conversions_extras.hpp>
-#include <numkit/dsp/fft.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/value.hpp>

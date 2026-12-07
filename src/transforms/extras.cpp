@@ -13,7 +13,7 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 
-#include <numkit/dsp/detail/signal_detail.hpp>
+#include "signal_detail.hpp"
 #include "extras_detail.hpp"
 
 namespace numkit::signal {

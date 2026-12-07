@@ -134,7 +134,7 @@ if(NOT TARGET stem::signal)
     FetchContent_Declare(
         stem_signal
         GIT_REPOSITORY https://github.com/stemcpp/signal.git
-        GIT_TAG        52daa20b265d4c6ca63211f9b67f8e1085fc03b2
+        GIT_TAG        cbf59fc247721672f0fd5a0723c7599245e59c82
     )
     FetchContent_MakeAvailable(stem_signal)
 endif()

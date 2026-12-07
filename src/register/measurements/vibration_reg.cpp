@@ -10,7 +10,6 @@
 #include <keel/ref.h>
 #include <numkit/sys/plugin.hpp>
 #include <numkit/signal/measurements/vibration.hpp>
-#include <numkit/dsp/fft.hpp>
 #include <numkit/signal/transforms/hilbert.hpp>
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>

@@ -1,4 +1,4 @@
-﻿// toolboxes/signal/src/transforms/extras_reg.cpp
+// toolboxes/signal/src/transforms/extras_reg.cpp
 //
 // CallContext register half of transforms/extras.cpp (Phase 2b compute/register split).
 // Engine-coupled glue: marshals CallContext args/outs into the engine-free
@@ -8,7 +8,6 @@
 #include <numkit/sys/plugin.hpp>
 #include <numkit/signal/filter_analysis/unwrap.hpp>      // (used externally; not needed here)
 #include <numkit/signal/transforms/extras.hpp>
-#include <numkit/dsp/fft.hpp>
 #include "transforms/extras_detail.hpp"
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>

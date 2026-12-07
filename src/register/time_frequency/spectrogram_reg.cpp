@@ -16,13 +16,13 @@
 
 #include <numkit/sys/plugin.hpp>
 #include <numkit/signal/time_frequency/spectrogram.hpp>
-#include <numkit/dsp/fft.hpp>
+#include <numkit/dsp.hpp>
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 
 
-#include <numkit/dsp/detail/signal_detail.hpp>
+#include "signal_detail.hpp"
 
 namespace numkit::signal {
 
@@ -215,8 +215,10 @@ void spectrogram_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutA
                     fTd[i] = 0.0;
                     fDd[i] = 0.0;
                 }
-                Value St = fft(frameT, keel::as<keel::i32>(nfftEff), 1, mr);
-                Value Sd = fft(frameD, keel::as<keel::i32>(nfftEff), 1, mr);
+                const Value nfftVal = Value::scalar(keel::as<keel::f64>(nfftEff), mr);
+                const Value dim1Val = Value::scalar(1.0, mr);
+                Value St = numkit::dsp::fft(frameT, nfftVal, dim1Val, mr);
+                Value Sd = numkit::dsp::fft(frameD, nfftVal, dim1Val, mr);
                 const keel::c64 *std_ptr = St.complexData();
                 const keel::c64 *sdd_ptr = Sd.complexData();
                 for (keel::usize k = 0; k < R; ++k) {
