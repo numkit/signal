@@ -62,7 +62,7 @@ TEST_F(ArgcheckSignalTest, FilterArgcheckDiagnostics)
                 "filter: not enough input arguments — at least 3 required "
                 "(got 0).");
     expectError("filter('x', 1, 1:3);", "numkit:filter:inputType",
-                "filter: b must be numeric or logical (type is char).");
+                "filter: input 1 (b) must be numeric or logical (got a 1x1 char array).");
     expectError("filter(eye(2), 1, 1:3);", "numkit:filter:notVector",
                 "filter: b and a must be non-empty vectors (b is 2x2).");
     expectError("filter(1, [], 1:3);", "numkit:filter:notVector",
