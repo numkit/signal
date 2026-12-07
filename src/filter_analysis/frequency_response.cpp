@@ -28,14 +28,8 @@ void freqz_argcheck(const Value &b, const Value &a)
 
 keel::Array<keel::c64> asComplexBuf(const Value &v, keel::Allocator *mr)
 {
-    const keel::usize n = v.numel();
-    keel::Array<keel::c64> out(n, mr);
-    if (v.isComplex()) {
-        const keel::c64 *p = v.complexData();
-        for (keel::usize i = 0; i < n; ++i) out[i] = p[i];
-    } else {
-        for (keel::usize i = 0; i < n; ++i) out[i] = keel::c64(v.elemAsDouble(i), 0.0);
-    }
+    keel::Array<keel::c64> out(v.numel(), mr);
+    v.copyAsComplex(out.as_mut_ref());
     return out;
 }
 

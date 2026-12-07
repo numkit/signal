@@ -57,9 +57,8 @@ void requireSosShape(const Value &sos, const char *fn)
 
 keel::Array<keel::f64> readColMajorReal(const Value &m, keel::Allocator *mr)
 {
-    const keel::usize n = m.numel();
-    keel::Array<keel::f64> out(n, mr);
-    for (keel::usize i = 0; i < n; ++i) out[i] = m.elemAsDouble(i);
+    keel::Array<keel::f64> out(m.numel(), mr);
+    m.copyAsDouble(out.as_mut_ref());
     return out;
 }
 
@@ -68,8 +67,7 @@ void sos2zp_argcheck(const Value &sos) { requireSosShape(sos, "sos2zp"); }
 
 inline keel::c64 sfs_elemAsComplex(const Value &v, keel::usize i)
 {
-    if (v.type() == ValueType::COMPLEX) return v.complexData()[i];
-    return keel::c64(v.elemAsDouble(i), 0.0);
+    return v.elemAsComplex(i);
 }
 
 inline keel::c64 sfs_sign(keel::c64 x)
@@ -269,18 +267,11 @@ ctf2zp(const Value &NUM, const Value &DEN, const Value &SV, keel::Allocator *mr)
         Value arow = extractRow(DEN, keel::min(i, Kden - 1), Kden);
         auto [zsec, psec, gsec] = tf2zpk(brow, arow, mr);
         const keel::usize nz = zsec.numel(), np = psec.numel();
-        if (zsec.type() == ValueType::COMPLEX) {
-            const keel::c64 *zd = zsec.complexData();
-            for (keel::usize k = 0; k < nz; ++k) zeros.push_back(zd[k]);
-        } else {
-            for (keel::usize k = 0; k < nz; ++k) zeros.push_back(keel::c64(zsec.elemAsDouble(k), 0.0));
-        }
-        if (psec.type() == ValueType::COMPLEX) {
-            const keel::c64 *pd = psec.complexData();
-            for (keel::usize k = 0; k < np; ++k) poles.push_back(pd[k]);
-        } else {
-            for (keel::usize k = 0; k < np; ++k) poles.push_back(keel::c64(psec.elemAsDouble(k), 0.0));
-        }
+        const keel::usize zOff = zeros.size(), pOff = poles.size();
+        zeros.resize(zOff + nz);
+        poles.resize(pOff + np);
+        zsec.copyAsComplex({zeros.data() + zOff, nz});
+        psec.copyAsComplex({poles.data() + pOff, np});
         gainAccum *= gsec;
     }
     for (keel::f64 v : sv) gainAccum *= v;

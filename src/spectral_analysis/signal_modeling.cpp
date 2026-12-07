@@ -25,22 +25,15 @@ namespace {
 
 keel::Array<keel::f64> readVec(const Value &x, keel::Allocator *mr)
 {
-    const keel::usize n = x.numel();
-    keel::Array<keel::f64> v(n, mr);
-    for (keel::usize i = 0; i < n; ++i) v[i] = x.elemAsDouble(i);
+    keel::Array<keel::f64> v(x.numel(), mr);
+    x.copyAsDouble(v.as_mut_ref());
     return v;
 }
 
 keel::Array<keel::c64> readComplexVec(const Value &v, keel::Allocator *mr)
 {
-    const keel::usize n = v.numel();
-    keel::Array<keel::c64> out(n, mr);
-    if (v.type() == ValueType::COMPLEX) {
-        const keel::c64 *cd = v.complexData();
-        for (keel::usize i = 0; i < n; ++i) out[i] = cd[i];
-    } else {
-        for (keel::usize i = 0; i < n; ++i) out[i] = keel::c64(v.elemAsDouble(i), 0.0);
-    }
+    keel::Array<keel::c64> out(v.numel(), mr);
+    v.copyAsComplex(out.as_mut_ref());
     return out;
 }
 

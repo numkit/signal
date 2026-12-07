@@ -242,16 +242,15 @@ void conv2_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutArr
         const keel::usize m = args[0].numel();
         const keel::usize n = args[1].numel();
         if (args[0].isComplex() || args[1].isComplex()) {
+            keel::ArenaTemp scratch = keel::get_scratch(mr);
+            auto uv = args[0].viewComplex(scratch);
+            auto vv = args[1].viewComplex(scratch);
             Value k = Value::matrix(m, n, ValueType::COMPLEX, mr);
             keel::c64 *kd = k.complexDataMut();
             for (keel::usize c = 0; c < n; ++c) {
-                const keel::c64 vc = args[1].isComplex() ? args[1].complexData()[c]
-                                                         : keel::c64(args[1].elemAsDouble(c), 0.0);
-                for (keel::usize r = 0; r < m; ++r) {
-                    const keel::c64 ur = args[0].isComplex() ? args[0].complexData()[r]
-                                                             : keel::c64(args[0].elemAsDouble(r), 0.0);
-                    kd[r + c * m] = ur * vc;
-                }
+                const keel::c64 vc = vv[c];
+                for (keel::usize r = 0; r < m; ++r)
+                    kd[r + c * m] = uv[r] * vc;
             }
             outs[0] = conv2(args[2], k, shape, mr);
             return;

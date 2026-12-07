@@ -29,14 +29,8 @@ keel::Array<keel::c64> readComplexVec(const Value &v, const char *fn, keel::Allo
     if (v.type() != ValueType::COMPLEX && v.type() != ValueType::DOUBLE && v.type() != ValueType::SINGLE)
         throw Error(keel::format("{}: zeros/poles must be double, single, or complex vectors", fn),
                     0, 0, fn, "", keel::format("numkit:{}:inputType", fn));
-    keel::Array<keel::c64> out(mr);
-    out.reserve(v.numel());
-    if (v.type() == ValueType::COMPLEX) {
-        const keel::c64 *p = v.complexData();
-        for (keel::usize i = 0; i < v.numel(); ++i) out.push_back(p[i]);
-    } else {
-        for (keel::usize i = 0; i < v.numel(); ++i) out.push_back(keel::c64(v.elemAsDouble(i), 0.0));
-    }
+    keel::Array<keel::c64> out(v.numel(), mr);
+    v.copyAsComplex(out.as_mut_ref());
     return out;
 }
 
@@ -46,14 +40,8 @@ keel::Array<keel::c64> coeffsAsVector(const Value &v, keel::Allocator *mr)
         || !v.dims().isVector())
         throw Error("tf2sos: b/a must be DOUBLE, SINGLE, or COMPLEX row/column vectors",
                     0, 0, "tf2sos", "", "numkit:tf2sos:type");
-    const keel::usize n = v.numel();
-    keel::Array<keel::c64> out(n, mr);
-    if (v.type() == ValueType::COMPLEX) {
-        const keel::c64 *p = v.complexData();
-        for (keel::usize i = 0; i < n; ++i) out[i] = p[i];
-    } else {
-        for (keel::usize i = 0; i < n; ++i) out[i] = keel::c64(v.elemAsDouble(i), 0.0);
-    }
+    keel::Array<keel::c64> out(v.numel(), mr);
+    v.copyAsComplex(out.as_mut_ref());
     return out;
 }
 

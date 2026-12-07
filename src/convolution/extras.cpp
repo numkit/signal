@@ -110,18 +110,12 @@ Value xcorr2(const Value &A, const Value &B, keel::Allocator *mr)
     keel::ArenaTemp scratch = keel::get_scratch(mr);
 
     if (anyCplx) {
-        auto toC = [&](const Value &v) {
-            keel::Array<keel::c64> buf(v.numel(), scratch.allocator());
-            if (v.isComplex()) keel::copy_n(v.complexData(), v.numel(), buf.data());
-            else for (keel::usize i = 0; i < v.numel(); ++i) buf[i] = keel::c64(v.elemAsDouble(i), 0.0);
-            return buf;
-        };
-        auto ac = toC(A);
-        auto bc = toC(B);
+        auto ac = A.viewComplex(scratch);
+        auto bc = B.viewComplex(scratch);
         auto outC = Value::matrix(rOut, cOut, ValueType::COMPLEX, mr);
         (void)stem::signal::xcorr2(
-            keel::MatRef<keel::c64>(ac.as_ref(), rA, cA),
-            keel::MatRef<keel::c64>(bc.as_ref(), rB, cB),
+            keel::MatRef<keel::c64>(ac, rA, cA),
+            keel::MatRef<keel::c64>(bc, rB, cB),
             keel::MutMatRef<keel::c64>(
                 keel::MutArrayRef<keel::c64>(outC.complexDataMut(), rOut * cOut), rOut, cOut));
         return outC;

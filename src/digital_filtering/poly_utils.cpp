@@ -22,8 +22,7 @@ namespace {
 
 inline keel::c64 elemAsComplex(const Value &v, keel::usize k)
 {
-    if (v.type() == ValueType::COMPLEX) return v.complexData()[k];
-    return keel::c64(v.elemAsDouble(k), 0.0);
+    return v.elemAsComplex(k);
 }
 
 inline bool isComplex(const Value &v)
