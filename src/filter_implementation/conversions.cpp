@@ -29,9 +29,7 @@ keel::Array<keel::c64> readComplexVec(const Value &v, const char *fn, keel::Allo
     if (v.type() != ValueType::COMPLEX && v.type() != ValueType::DOUBLE && v.type() != ValueType::SINGLE)
         throw Error(keel::format("{}: zeros/poles must be double, single, or complex vectors", fn),
                     0, 0, fn, "", keel::format("numkit:{}:inputType", fn));
-    keel::Array<keel::c64> out(v.numel(), mr);
-    v.copyAsComplex(out.as_mut_ref());
-    return out;
+    return v.toComplexArray(mr);
 }
 
 keel::Array<keel::c64> coeffsAsVector(const Value &v, keel::Allocator *mr)
@@ -40,9 +38,7 @@ keel::Array<keel::c64> coeffsAsVector(const Value &v, keel::Allocator *mr)
         || !v.dims().isVector())
         throw Error("tf2sos: b/a must be DOUBLE, SINGLE, or COMPLEX row/column vectors",
                     0, 0, "tf2sos", "", "numkit:tf2sos:type");
-    keel::Array<keel::c64> out(v.numel(), mr);
-    v.copyAsComplex(out.as_mut_ref());
-    return out;
+    return v.toComplexArray(mr);
 }
 
 void zp2sos_argcheck(const Value &zerosV, const Value &polesV)

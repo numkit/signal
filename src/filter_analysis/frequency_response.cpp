@@ -26,13 +26,6 @@ void freqz_argcheck(const Value &b, const Value &a)
     (void)a;
 }
 
-keel::Array<keel::c64> asComplexBuf(const Value &v, keel::Allocator *mr)
-{
-    keel::Array<keel::c64> out(v.numel(), mr);
-    v.copyAsComplex(out.as_mut_ref());
-    return out;
-}
-
 } // namespace
 
 keel::Tuple<Value, Value>
@@ -43,10 +36,8 @@ freqz(const Value &b, const Value &a, keel::usize npts, bool whole, keel::f64 fs
     auto H = Value::complexMatrix(npts, 1, mr);
     if (b.isComplex() || a.isComplex()) {
         keel::ArenaTemp scratch = keel::get_scratch(mr);
-        auto bc = asComplexBuf(b, scratch.allocator());
-        auto ac = asComplexBuf(a, scratch.allocator());
         (void)stem::signal::freqz_grid(
-            bc.as_ref(), ac.as_ref(), npts, whole, fs,
+            b.viewComplex(scratch), a.viewComplex(scratch), npts, whole, fs,
             keel::MutArrayRef<keel::c64>(H.complexDataMut(), npts),
             keel::MutArrayRef<keel::f64>(W.doubleDataMut(), npts));
     } else {
@@ -72,10 +63,8 @@ freqz(const Value &b, const Value &a, const Value &wvec, keel::Allocator *mr)
     }
     if (b.isComplex() || a.isComplex()) {
         keel::ArenaTemp scratch = keel::get_scratch(mr);
-        auto bc = asComplexBuf(b, scratch.allocator());
-        auto ac = asComplexBuf(a, scratch.allocator());
         (void)stem::signal::freqz(
-            bc.as_ref(), ac.as_ref(),
+            b.viewComplex(scratch), a.viewComplex(scratch),
             keel::ArrayRef<keel::f64>(wvec.doubleData(), n),
             keel::MutArrayRef<keel::c64>(H.complexDataMut(), n));
     } else {
@@ -95,10 +84,8 @@ phasez(const Value &b, const Value &a, keel::usize npts, keel::f64 fs, keel::All
     auto W   = Value::matrix(npts, 1, ValueType::DOUBLE, mr);
     if (b.isComplex() || a.isComplex()) {
         keel::ArenaTemp scratch = keel::get_scratch(mr);
-        auto bc = asComplexBuf(b, scratch.allocator());
-        auto ac = asComplexBuf(a, scratch.allocator());
         (void)stem::signal::phasez(
-            bc.as_ref(), ac.as_ref(), npts, fs,
+            b.viewComplex(scratch), a.viewComplex(scratch), npts, fs,
             keel::MutArrayRef<keel::f64>(phi.doubleDataMut(), npts),
             keel::MutArrayRef<keel::f64>(W.doubleDataMut(), npts));
     } else {

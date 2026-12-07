@@ -22,20 +22,6 @@ namespace numkit::signal {
 
 namespace {
 
-keel::Array<keel::c64> readComplexVec(const Value &v, keel::Allocator *alloc)
-{
-    keel::Array<keel::c64> out(v.numel(), alloc);
-    v.copyAsComplex(out.as_mut_ref());
-    return out;
-}
-
-keel::Array<keel::f64> readVec(const Value &v, keel::Allocator *alloc)
-{
-    keel::Array<keel::f64> out(v.numel(), alloc);
-    v.copyAsDouble(out.as_mut_ref());
-    return out;
-}
-
 Value packComplexCol(keel::ArrayRef<keel::c64> v, keel::Allocator *mr)
 {
     if (v.empty())
@@ -113,45 +99,35 @@ keel::Tuple<Value, Value, Value>
 lp2lp(const Value &z, const Value &p, keel::f64 k, keel::f64 Wo, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto zv = readComplexVec(z, scratch.allocator());
-    const auto pv = readComplexVec(p, scratch.allocator());
-    return packZpk(stem::signal::lp2lp(zv.as_ref(), pv.as_ref(), k, Wo, scratch.allocator()), mr);
+    return packZpk(stem::signal::lp2lp(z.viewComplex(scratch), p.viewComplex(scratch), k, Wo, scratch.allocator()), mr);
 }
 
 keel::Tuple<Value, Value, Value>
 lp2hp(const Value &z, const Value &p, keel::f64 k, keel::f64 Wo, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto zv = readComplexVec(z, scratch.allocator());
-    const auto pv = readComplexVec(p, scratch.allocator());
-    return packZpk(stem::signal::lp2hp(zv.as_ref(), pv.as_ref(), k, Wo, scratch.allocator()), mr);
+    return packZpk(stem::signal::lp2hp(z.viewComplex(scratch), p.viewComplex(scratch), k, Wo, scratch.allocator()), mr);
 }
 
 keel::Tuple<Value, Value, Value>
 lp2bp(const Value &z, const Value &p, keel::f64 k, keel::f64 Wo, keel::f64 Bw, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto zv = readComplexVec(z, scratch.allocator());
-    const auto pv = readComplexVec(p, scratch.allocator());
-    return packZpk(stem::signal::lp2bp(zv.as_ref(), pv.as_ref(), k, Wo, Bw, scratch.allocator()), mr);
+    return packZpk(stem::signal::lp2bp(z.viewComplex(scratch), p.viewComplex(scratch), k, Wo, Bw, scratch.allocator()), mr);
 }
 
 keel::Tuple<Value, Value, Value>
 lp2bs(const Value &z, const Value &p, keel::f64 k, keel::f64 Wo, keel::f64 Bw, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto zv = readComplexVec(z, scratch.allocator());
-    const auto pv = readComplexVec(p, scratch.allocator());
-    return packZpk(stem::signal::lp2bs(zv.as_ref(), pv.as_ref(), k, Wo, Bw, scratch.allocator()), mr);
+    return packZpk(stem::signal::lp2bs(z.viewComplex(scratch), p.viewComplex(scratch), k, Wo, Bw, scratch.allocator()), mr);
 }
 
 keel::Tuple<Value, Value>
 bilinear(const Value &b, const Value &a, keel::f64 fs, keel::f64 fp, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto bv = readVec(b, scratch.allocator());
-    const auto av = readVec(a, scratch.allocator());
-    const auto res = stem::signal::bilinear(bv.as_ref(), av.as_ref(), fs, fp, scratch.allocator());
+    const auto res = stem::signal::bilinear(b.viewDouble(scratch), a.viewDouble(scratch), fs, fp, scratch.allocator());
     if (!res.is_ok()) {
         return keel::make_tuple(packDoubleRow({}, mr), packDoubleRow({}, mr));
     }
@@ -163,9 +139,7 @@ impinvar(const Value &b, const Value &a, keel::f64 fs, keel::f64 /*tol*/, keel::
 {
     impinvar_argcheck(b, a);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto bv = readVec(b, scratch.allocator());
-    const auto av = readVec(a, scratch.allocator());
-    const auto res = stem::signal::impinvar(bv.as_ref(), av.as_ref(), fs, scratch.allocator());
+    const auto res = stem::signal::impinvar(b.viewDouble(scratch), a.viewDouble(scratch), fs, scratch.allocator());
     if (!res.is_ok())
         throw numkit::Error("impinvar: roots() returned unexpected count");
     return keel::make_tuple(packDoubleRow(res->b.as_ref(), mr), packDoubleRow(res->a.as_ref(), mr));
@@ -174,13 +148,11 @@ impinvar(const Value &b, const Value &a, keel::f64 fs, keel::f64 /*tol*/, keel::
 Value freqs(const Value &b, const Value &a, const Value &w, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto bv = readVec(b, scratch.allocator());
-    const auto av = readVec(a, scratch.allocator());
-    const auto wv = readVec(w, scratch.allocator());
+    const auto wv = w.viewDouble(scratch);
     const keel::usize outRows = (w.dims().rows() == 1 && w.dims().cols() == wv.size()) ? 1 : wv.size();
     const keel::usize outCols = (outRows == 1) ? wv.size() : 1;
     auto out = Value::complexMatrix(outRows, outCols, mr);
-    (void)stem::signal::freqs(bv.as_ref(), av.as_ref(), wv.as_ref(),
+    (void)stem::signal::freqs(b.viewDouble(scratch), a.viewDouble(scratch), wv,
                               keel::MutArrayRef<keel::c64>(out.complexDataMut(), wv.size()));
     return out;
 }

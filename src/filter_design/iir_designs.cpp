@@ -34,10 +34,7 @@ void iirOrder_argcheck(keel::i32 N, const char *fn)
 
 keel::Array<keel::f64> readVec(const Value &v, keel::Allocator *alloc)
 {
-    const keel::usize n = v.numel();
-    keel::Array<keel::f64> out(n, alloc);
-    for (keel::usize i = 0; i < n; ++i) out[i] = v.elemAsDouble(i);
-    return out;
+    return v.toDoubleArray(alloc);
 }
 
 void validateWn(FilterType ftype, keel::ArrayRef<keel::f64> Wn)

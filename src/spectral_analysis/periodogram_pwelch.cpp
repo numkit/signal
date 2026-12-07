@@ -28,12 +28,8 @@ inline keel::usize nextPow2(keel::usize n) noexcept {
 
 keel::Array<keel::f64> resolveWelchWindow(const Value &window, keel::usize nx,
                                           keel::Allocator *alloc) {
-    if (window.numel() > 0) {
-        const keel::usize winLen = window.numel();
-        keel::Array<keel::f64> win(winLen, alloc);
-        window.copyAsDouble(win.data());
-        return win;
-    }
+    if (window.numel() > 0)
+        return window.toDoubleArray(alloc);
     keel::usize winLen = keel::max<keel::usize>(
         1, keel::as<keel::usize>(keel::floor(keel::as<keel::f64>(nx) / 4.5)));
     if (winLen > nx) winLen = nx;

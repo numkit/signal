@@ -20,10 +20,7 @@ namespace {
 
 keel::Array<keel::f64> readVec(const Value &x, keel::Allocator *mr)
 {
-    const keel::usize n = x.numel();
-    keel::Array<keel::f64> v(n, mr);
-    for (keel::usize i = 0; i < n; ++i) v[i] = x.elemAsDouble(i);
-    return v;
+    return x.toDoubleArray(mr);
 }
 
 Value vecCol(keel::Allocator *mr, keel::ArrayRef<keel::f64> v)

@@ -29,11 +29,7 @@ keel::Allocator *allocOf(const CallContext &ctx) noexcept
 
 keel::Array<keel::f64> toRealVec(const Value &v, keel::Allocator *mr)
 {
-    keel::Array<keel::f64> out(mr);
-    out.reserve(v.numel());
-    for (keel::usize i = 0; i < v.numel(); ++i)
-        out.push_back(v.elemAsDouble(i));
-    return out;
+    return v.toDoubleArray(mr);
 }
 
 Value fromRealVecRow(const keel::Array<keel::f64> &vec, keel::Allocator *mr)

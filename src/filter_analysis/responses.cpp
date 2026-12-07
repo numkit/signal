@@ -17,14 +17,6 @@ namespace numkit::signal {
 
 namespace {
 
-keel::Array<keel::f64> readReal(const Value &v, keel::Allocator *mr)
-{
-    const keel::usize n = v.numel();
-    keel::Array<keel::f64> out(n, mr);
-    for (keel::usize i = 0; i < n; ++i) out[i] = v.elemAsDouble(i);
-    return out;
-}
-
 void responses_argcheck(const Value &b, const Value &a)
 {
     (void)b;
@@ -37,9 +29,7 @@ keel::usize impzlength(const Value &b, const Value &a, keel::Allocator *mr)
 {
     responses_argcheck(b, a);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto bv = readReal(b, scratch.allocator());
-    auto av = readReal(a, scratch.allocator());
-    const auto res = stem::signal::impzlength(bv.as_ref(), av.as_ref(), scratch.allocator());
+    const auto res = stem::signal::impzlength(b.viewDouble(scratch), a.viewDouble(scratch), scratch.allocator());
     return res.value_or(1);
 }
 
@@ -48,11 +38,9 @@ impz(const Value &b, const Value &a, keel::usize n, keel::Allocator *mr)
 {
     if (n == 0) n = impzlength(b, a, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto bv = readReal(b, scratch.allocator());
-    auto av = readReal(a, scratch.allocator());
     auto h = Value::matrix(n, 1, ValueType::DOUBLE, mr);
     auto t = Value::matrix(n, 1, ValueType::DOUBLE, mr);
-    (void)stem::signal::impz(bv.as_ref(), av.as_ref(), n,
+    (void)stem::signal::impz(b.viewDouble(scratch), a.viewDouble(scratch), n,
                              keel::MutArrayRef<keel::f64>(h.doubleDataMut(), n),
                              keel::MutArrayRef<keel::f64>(t.doubleDataMut(), n),
                              scratch.allocator());
@@ -64,11 +52,9 @@ stepz(const Value &b, const Value &a, keel::usize n, keel::Allocator *mr)
 {
     if (n == 0) n = impzlength(b, a, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto bv = readReal(b, scratch.allocator());
-    auto av = readReal(a, scratch.allocator());
     auto s = Value::matrix(n, 1, ValueType::DOUBLE, mr);
     auto t = Value::matrix(n, 1, ValueType::DOUBLE, mr);
-    (void)stem::signal::stepz(bv.as_ref(), av.as_ref(), n,
+    (void)stem::signal::stepz(b.viewDouble(scratch), a.viewDouble(scratch), n,
                               keel::MutArrayRef<keel::f64>(s.doubleDataMut(), n),
                               keel::MutArrayRef<keel::f64>(t.doubleDataMut(), n),
                               scratch.allocator());
@@ -79,11 +65,9 @@ keel::Tuple<Value, Value>
 phasedelay(const Value &b, const Value &a, keel::usize n, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto bv = readReal(b, scratch.allocator());
-    auto av = readReal(a, scratch.allocator());
     auto pd = Value::matrix(n, 1, ValueType::DOUBLE, mr);
     auto w  = Value::matrix(n, 1, ValueType::DOUBLE, mr);
-    (void)stem::signal::phasedelay(bv.as_ref(), av.as_ref(), n,
+    (void)stem::signal::phasedelay(b.viewDouble(scratch), a.viewDouble(scratch), n,
                                    keel::MutArrayRef<keel::f64>(pd.doubleDataMut(), n),
                                    keel::MutArrayRef<keel::f64>(w.doubleDataMut(), n));
     return keel::make_tuple(keel::move(pd), keel::move(w));
@@ -93,11 +77,9 @@ keel::Tuple<Value, Value>
 zerophase(const Value &b, const Value &a, keel::usize n, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto bv = readReal(b, scratch.allocator());
-    auto av = readReal(a, scratch.allocator());
     auto hr = Value::matrix(n, 1, ValueType::DOUBLE, mr);
     auto w  = Value::matrix(n, 1, ValueType::DOUBLE, mr);
-    (void)stem::signal::zerophase(bv.as_ref(), av.as_ref(), n,
+    (void)stem::signal::zerophase(b.viewDouble(scratch), a.viewDouble(scratch), n,
                                   keel::MutArrayRef<keel::f64>(hr.doubleDataMut(), n),
                                   keel::MutArrayRef<keel::f64>(w.doubleDataMut(), n));
     return keel::make_tuple(keel::move(hr), keel::move(w));

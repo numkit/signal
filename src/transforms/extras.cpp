@@ -41,10 +41,7 @@ Value realLike(const Value &x, keel::usize n, keel::Allocator *mr)
 
 keel::Array<keel::f64> readReal(const Value &x, keel::Allocator *mr)
 {
-    const keel::usize n = x.numel();
-    keel::Array<keel::f64> out(n, mr);
-    for (keel::usize i = 0; i < n; ++i) out[i] = x.elemAsDouble(i);
-    return out;
+    return x.toDoubleArray(mr);
 }
 
 void bitrevorder_argcheck(const Value &x)

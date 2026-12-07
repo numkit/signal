@@ -21,14 +21,6 @@ namespace numkit::signal {
 
 namespace {
 
-keel::Array<keel::f64> readRealVec(const Value &v, keel::Allocator *mr)
-{
-    const keel::usize n = v.numel();
-    keel::Array<keel::f64> out(n, mr);
-    for (keel::usize i = 0; i < n; ++i) out[i] = v.elemAsDouble(i);
-    return out;
-}
-
 void convmtx_argcheck(const Value &h, keel::usize n)
 {
     if (n == 0)
@@ -63,9 +55,7 @@ Value cconv(const Value &x, const Value &y, keel::usize n, keel::Allocator *mr)
     if (n == 0) return out;
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto xv = readRealVec(x, scratch.allocator());
-    auto yv = readRealVec(y, scratch.allocator());
-    (void)stem::signal::cconv(xv.as_ref(), yv.as_ref(), n,
+    (void)stem::signal::cconv(x.viewDouble(scratch), y.viewDouble(scratch), n,
                               keel::MutArrayRef<keel::f64>(out.doubleDataMut(), n),
                               scratch.allocator());
     return out;
@@ -121,12 +111,12 @@ Value xcorr2(const Value &A, const Value &B, keel::Allocator *mr)
         return outC;
     }
 
-    auto ar = readRealVec(A, scratch.allocator());
-    auto br = readRealVec(B, scratch.allocator());
+    auto ar = A.viewDouble(scratch);
+    auto br = B.viewDouble(scratch);
     auto out = Value::matrix(rOut, cOut, ValueType::DOUBLE, mr);
     (void)stem::signal::xcorr2(
-        keel::MatRef<keel::f64>(ar.as_ref(), rA, cA),
-        keel::MatRef<keel::f64>(br.as_ref(), rB, cB),
+        keel::MatRef<keel::f64>(ar, rA, cA),
+        keel::MatRef<keel::f64>(br, rB, cB),
         keel::MutMatRef<keel::f64>(
             keel::MutArrayRef<keel::f64>(out.doubleDataMut(), rOut * cOut), rOut, cOut),
         scratch.allocator());
@@ -136,9 +126,8 @@ Value xcorr2(const Value &A, const Value &B, keel::Allocator *mr)
 keel::i64 finddelay(const Value &x, const Value &y, keel::i64 max_lag, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto xv = readRealVec(x, scratch.allocator());
-    auto yv = readRealVec(y, scratch.allocator());
-    const auto res = stem::signal::finddelay(xv.as_ref(), yv.as_ref(), max_lag, scratch.allocator());
+    const auto res = stem::signal::finddelay(x.viewDouble(scratch), y.viewDouble(scratch),
+                                             max_lag, scratch.allocator());
     return res.value_or(0);
 }
 

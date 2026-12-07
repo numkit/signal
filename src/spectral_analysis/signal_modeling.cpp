@@ -25,16 +25,12 @@ namespace {
 
 keel::Array<keel::f64> readVec(const Value &x, keel::Allocator *mr)
 {
-    keel::Array<keel::f64> v(x.numel(), mr);
-    x.copyAsDouble(v.as_mut_ref());
-    return v;
+    return x.toDoubleArray(mr);
 }
 
 keel::Array<keel::c64> readComplexVec(const Value &v, keel::Allocator *mr)
 {
-    keel::Array<keel::c64> out(v.numel(), mr);
-    v.copyAsComplex(out.as_mut_ref());
-    return out;
+    return v.toComplexArray(mr);
 }
 
 Value rowVec(keel::ArrayRef<keel::f64> v, keel::Allocator *mr)

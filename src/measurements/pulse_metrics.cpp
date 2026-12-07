@@ -27,15 +27,7 @@ keel::f64 scalarOrDefault(const Value &v, keel::f64 dflt)
 
 keel::Array<keel::f64> readVec(const Value &x, keel::Allocator *mr)
 {
-    const keel::usize n = x.numel();
-    keel::Array<keel::f64> v(n, mr);
-    if (n == 0) return v;
-    if (x.type() == ValueType::DOUBLE) {
-        keel::copy_n(x.doubleData(), n, v.data());
-    } else {
-        for (keel::usize i = 0; i < n; ++i) v[i] = x.elemAsDouble(i);
-    }
-    return v;
+    return x.toDoubleArray(mr);
 }
 
 Value colVec(keel::ArrayRef<keel::f64> v, keel::Allocator *mr)
