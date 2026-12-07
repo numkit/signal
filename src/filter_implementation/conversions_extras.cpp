@@ -11,6 +11,7 @@
 #include <keel/math.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
+#include <keel/vmath.h>
 #include <stem/signal.h>
 #include <keel/tuple.h>
 #include <numkit/signal/filter_implementation/conversions.hpp>
@@ -26,25 +27,16 @@ namespace {
 
 Value rowFromVec(keel::ArrayRef<keel::f64> v, keel::Allocator *mr)
 {
-    auto out = Value::matrix(1, v.size(), ValueType::DOUBLE, mr);
-    if (!v.empty()) keel::copy_n(v.data(), v.size(), out.doubleDataMut());
-    return out;
+    return Value::fromBuffer(Dims{1, v.size()}, v, ValueType::DOUBLE, mr);
 }
 
 Value complexColFromVec(keel::ArrayRef<keel::c64> v, keel::Allocator *mr)
 {
-    bool anyImag = false;
-    for (const auto &c : v)
-        if (keel::abs(c.imag()) > 1e-12) { anyImag = true; break; }
-    if (anyImag) {
-        auto out = Value::complexMatrix(v.size(), 1, mr);
-        keel::c64 *dst = out.complexDataMut();
-        for (keel::usize i = 0; i < v.size(); ++i) dst[i] = v[i];
-        return out;
+    if (keel::vmath::max_abs_imag(v.data(), v.size()) > 1e-12) {
+        return Value::fromBuffer(Dims{v.size(), 1}, v, ValueType::COMPLEX, mr);
     }
     auto out = Value::matrix(v.size(), 1, ValueType::DOUBLE, mr);
-    keel::f64 *dst = out.doubleDataMut();
-    for (keel::usize i = 0; i < v.size(); ++i) dst[i] = v[i].real();
+    keel::vmath::real(v.data(), out.doubleDataMut(), v.size());
     return out;
 }
 
@@ -55,33 +47,13 @@ void requireSosShape(const Value &sos, const char *fn)
                      0, 0, fn, "", keel::format("numkit:{}:badShape", fn));
 }
 
-keel::Array<keel::f64> readColMajorReal(const Value &m, keel::Allocator *mr)
+keel::ArrayRef<keel::f64> readColMajorReal(const Value &m, keel::ArenaTemp &scratch)
 {
-    keel::Array<keel::f64> out(m.numel(), mr);
-    m.copyAsDouble(out.as_mut_ref());
-    return out;
+    return m.viewDouble(scratch);
 }
 
 void sos2tf_argcheck(const Value &sos) { requireSosShape(sos, "sos2tf"); }
 void sos2zp_argcheck(const Value &sos) { requireSosShape(sos, "sos2zp"); }
-
-inline keel::c64 sfs_elemAsComplex(const Value &v, keel::usize i)
-{
-    return v.elemAsComplex(i);
-}
-
-inline keel::c64 sfs_sign(keel::c64 x)
-{
-    if (x.imag() == 0.0) {
-        const keel::f64 r = x.real();
-        if (r > 0.0) return keel::c64(1.0, 0.0);
-        if (r < 0.0) return keel::c64(-1.0, 0.0);
-        return keel::c64(0.0, 0.0);
-    }
-    const keel::f64 mag = keel::abs(x);
-    if (mag == 0.0) return keel::c64(0.0, 0.0);
-    return x / mag;
-}
 
 } // namespace
 
@@ -91,9 +63,9 @@ sos2tf(const Value &sos, keel::f64 g, keel::Allocator *mr)
     sos2tf_argcheck(sos);
     const keel::usize L = sos.dims().rows();
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto sBuf = readColMajorReal(sos, scratch.allocator());
+    auto sBuf = readColMajorReal(sos, scratch);
     auto tf_opt = stem::signal::sos2tf(
-        keel::MatRef<keel::f64>(sBuf.as_ref(), L, 6), g, scratch.allocator());
+        keel::MatRef<keel::f64>(sBuf, L, 6), g, scratch.allocator());
     const stem::signal::TfResult tf =
         tf_opt.is_ok() ? keel::move(*tf_opt) : stem::signal::TfResult(scratch.allocator());
     return keel::make_tuple(rowFromVec(tf.b.as_ref(), mr), rowFromVec(tf.a.as_ref(), mr));
@@ -105,9 +77,9 @@ sos2zp(const Value &sos, keel::f64 g, keel::Allocator *mr)
     sos2zp_argcheck(sos);
     const keel::usize L = sos.dims().rows();
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto sBuf = readColMajorReal(sos, scratch.allocator());
+    auto sBuf = readColMajorReal(sos, scratch);
     auto zpk_opt = stem::signal::sos2zp(
-        keel::MatRef<keel::f64>(sBuf.as_ref(), L, 6), g, scratch.allocator());
+        keel::MatRef<keel::f64>(sBuf, L, 6), g, scratch.allocator());
     const stem::signal::ZpkResult zpk =
         zpk_opt.is_ok() ? keel::move(*zpk_opt) : stem::signal::ZpkResult(scratch.allocator());
     return keel::make_tuple(complexColFromVec(zpk.z.as_ref(), mr),
@@ -137,21 +109,16 @@ tf2ss(const Value &b, const Value &a, keel::Allocator *mr)
                      0, 0, "tf2ss", "", "numkit:tf2ss:badArg");
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto bv = readColMajorReal(b, scratch.allocator());
-    auto av = readColMajorReal(a, scratch.allocator());
-    auto ss_opt = stem::signal::tf2ss(bv.as_ref(), av.as_ref(), scratch.allocator());
+    auto bv = readColMajorReal(b, scratch);
+    auto av = readColMajorReal(a, scratch);
+    auto ss_opt = stem::signal::tf2ss(bv, av, scratch.allocator());
     const stem::signal::StateSpaceResult ss =
         ss_opt.is_ok() ? keel::move(*ss_opt) : stem::signal::StateSpaceResult(scratch.allocator());
 
     const keel::usize N = ss.order;
-    auto AVal = Value::matrix(N, N, ValueType::DOUBLE, mr);
-    auto BVal = Value::matrix(N, 1, ValueType::DOUBLE, mr);
-    auto CVal = Value::matrix(1, N, ValueType::DOUBLE, mr);
-    if (N > 0) {
-        keel::copy_n(ss.a.data(), N * N, AVal.doubleDataMut());
-        keel::copy_n(ss.b.data(), N, BVal.doubleDataMut());
-        keel::copy_n(ss.c.data(), N, CVal.doubleDataMut());
-    }
+    auto AVal = Value::fromBuffer(Dims{N, N}, ss.a.as_ref(), ValueType::DOUBLE, mr);
+    auto BVal = Value::fromBuffer(Dims{N, 1}, ss.b.as_ref(), ValueType::DOUBLE, mr);
+    auto CVal = Value::fromBuffer(Dims{1, N}, ss.c.as_ref(), ValueType::DOUBLE, mr);
     return keel::make_tuple(keel::move(AVal), keel::move(BVal),
                             keel::move(CVal), Value::scalar(ss.d, mr));
 }
@@ -178,11 +145,11 @@ ss2tf(const Value &A, const Value &B, const Value &C, keel::f64 D, keel::Allocat
     }
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto Av = readColMajorReal(A, scratch.allocator());
-    auto Bv = readColMajorReal(B, scratch.allocator());
-    auto Cv = readColMajorReal(C, scratch.allocator());
+    auto Av = readColMajorReal(A, scratch);
+    auto Bv = readColMajorReal(B, scratch);
+    auto Cv = readColMajorReal(C, scratch);
     auto tf_opt = stem::signal::ss2tf(
-        keel::MatRef<keel::f64>(Av.as_ref(), N, N), Bv.as_ref(), Cv.as_ref(), D, scratch.allocator());
+        keel::MatRef<keel::f64>(Av, N, N), Bv, Cv, D, scratch.allocator());
     const stem::signal::TfResult tf =
         tf_opt.is_ok() ? keel::move(*tf_opt) : stem::signal::TfResult(scratch.allocator());
     return keel::make_tuple(rowFromVec(tf.b.as_ref(), mr), rowFromVec(tf.a.as_ref(), mr));
@@ -302,30 +269,21 @@ Value scaleFilterSections(const Value &CTFNum, const Value &SV, keel::Allocator 
     const bool resultComplex = (CTFNum.type() == ValueType::COMPLEX)
                             || (SV.type() == ValueType::COMPLEX);
     Value out = Value::matrix(K, Q, resultComplex ? ValueType::COMPLEX : ValueType::DOUBLE, mr);
-    const keel::c64 overall = scalarG ? sfs_elemAsComplex(SV, 0) : sfs_elemAsComplex(SV, K);
-    const keel::f64 root = (K == 0) ? 0.0 : keel::pow(keel::abs(overall), 1.0 / keel::as<keel::f64>(K));
-    const keel::c64 sgn = sfs_sign(overall);
-
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (resultComplex) {
-        keel::c64 *od = out.complexDataMut();
-        for (keel::usize k = 0; k < K; ++k) {
-            keel::c64 factor = vectorG ? root * sfs_elemAsComplex(SV, k) : keel::c64(root, 0.0);
-            if (k + 1 == K) factor *= sgn;
-            for (keel::usize j = 0; j < Q; ++j) {
-                const keel::usize idx = k + j * K;
-                od[idx] = factor * sfs_elemAsComplex(CTFNum, idx);
-            }
-        }
+        const auto ctfRef = CTFNum.viewComplex(scratch);
+        const auto svRef = SV.viewComplex(scratch);
+        (void)stem::signal::scale_filter_sections(
+            keel::MatRef<keel::c64>(ctfRef, K, Q), svRef,
+            keel::MutMatRef<keel::c64>(
+                keel::MutArrayRef<keel::c64>(out.complexDataMut(), K * Q), K, Q));
     } else {
-        keel::f64 *od = out.doubleDataMut();
-        for (keel::usize k = 0; k < K; ++k) {
-            keel::f64 factor = vectorG ? root * SV.elemAsDouble(k) : root;
-            if (k + 1 == K) factor *= sgn.real();
-            for (keel::usize j = 0; j < Q; ++j) {
-                const keel::usize idx = k + j * K;
-                od[idx] = factor * CTFNum.elemAsDouble(idx);
-            }
-        }
+        const auto ctfRef = CTFNum.viewDouble(scratch);
+        const auto svRef = SV.viewDouble(scratch);
+        (void)stem::signal::scale_filter_sections(
+            keel::MatRef<keel::f64>(ctfRef, K, Q), svRef,
+            keel::MutMatRef<keel::f64>(
+                keel::MutArrayRef<keel::f64>(out.doubleDataMut(), K * Q), K, Q));
     }
     return out;
 }

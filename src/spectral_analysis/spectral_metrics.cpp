@@ -29,12 +29,9 @@ keel::f64 scalarOr(const Value &v, keel::f64 dflt)
     return v.isEmpty() ? dflt : v.toScalar();
 }
 
-keel::Array<keel::f64> readRealVec(const Value &x, keel::Allocator *mr)
+keel::ArrayRef<keel::f64> readRealVec(const Value &x, keel::ArenaTemp &scratch)
 {
-    const keel::usize n = x.numel();
-    keel::Array<keel::f64> out(n, mr);
-    for (keel::usize i = 0; i < n; ++i) out[i] = x.elemAsDouble(i);
-    return out;
+    return x.viewDouble(scratch);
 }
 
 void pspectrum_argcheck(const Value &x, const Value &fsOrT,
@@ -157,9 +154,9 @@ PspectrumResult pspectrumImpl(const Value &x, const Value &fsOrT,
             kopts, scratch.allocator());
         if (res_opt.is_ok()) kres = keel::move(*res_opt);
     } else {
-        auto xv = readRealVec(x, scratch.allocator());
+        auto xv = readRealVec(x, scratch);
         auto res_opt = stem::signal::pspectrum(
-            keel::MatRef<keel::f64>(xv.as_ref(), N, nCh),
+            keel::MatRef<keel::f64>(xv, N, nCh),
             kopts, scratch.allocator());
         if (res_opt.is_ok()) kres = keel::move(*res_opt);
     }
@@ -201,15 +198,14 @@ Value bandpower(const Value &x, const Value &fs, const Value &freqrange, keel::A
     if (fs.isEmpty()) {
         const keel::usize n = x.numel();
         if (n == 0) return detail::narrowDoubleToSingleIf(Value::scalar(0.0, mr), xSingle, mr);
+        keel::ArenaTemp scratch = keel::get_scratch(mr);
         keel::f64 s = 0.0;
         if (x.isComplex()) {
             const keel::c64 *xd = x.complexData();
             for (keel::usize i = 0; i < n; ++i) s += keel::norm(xd[i]);
         } else {
-            for (keel::usize i = 0; i < n; ++i) {
-                const keel::f64 v = x.elemAsDouble(i);
-                s += v * v;
-            }
+            const auto xv = x.viewDouble(scratch);
+            for (keel::usize i = 0; i < n; ++i) s += xv[i] * xv[i];
         }
         return detail::narrowDoubleToSingleIf(Value::scalar(s / keel::as<keel::f64>(n), mr), xSingle, mr);
     }
@@ -239,8 +235,8 @@ Value bandpower(const Value &x, const Value &fs, const Value &freqrange, keel::A
             pxx.as_mut_ref(), fv.as_mut_ref(), scratch.allocator());
         pwr = stem::signal::bandpower_psd(pxx.as_ref(), fv.as_ref(), fLo, fHi).value_or(0.0);
     } else {
-        auto xv = readRealVec(x, scratch.allocator());
-        pwr = stem::signal::bandpower_time(xv.as_ref(), fsv, fLo, fHi, scratch.allocator()).value_or(0.0);
+        auto xv = readRealVec(x, scratch);
+        pwr = stem::signal::bandpower_time(xv, fsv, fLo, fHi, scratch.allocator()).value_or(0.0);
     }
     return detail::narrowDoubleToSingleIf(Value::scalar(pwr, mr), xSingle, mr);
 }
@@ -260,37 +256,37 @@ Value bandpowerPsd(const Value &pxx, const Value &f, const Value &freqrange, kee
                     0, 0, "bandpower", "", "numkit:bandpower:freqRange");
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto pv = readRealVec(pxx, scratch.allocator());
-    auto fv = readRealVec(f, scratch.allocator());
+    auto pv = readRealVec(pxx, scratch);
+    auto fv = readRealVec(f, scratch);
     const bool useRange = !freqrange.isEmpty();
     const keel::f64 pwr = useRange
-        ? stem::signal::bandpower_psd(pv.as_ref(), fv.as_ref(),
+        ? stem::signal::bandpower_psd(pv, fv,
                                       freqrange.elemAsDouble(0), freqrange.elemAsDouble(1)).value_or(0.0)
-        : stem::signal::bandpower_psd(pv.as_ref(), fv.as_ref()).value_or(0.0);
+        : stem::signal::bandpower_psd(pv, fv).value_or(0.0);
     return detail::narrowDoubleToSingleIf(Value::scalar(pwr, mr), anySingle, mr);
 }
 
 Value meanfreq(const Value &x, const Value &fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto xv = readRealVec(x, scratch.allocator());
-    const keel::f64 out = stem::signal::meanfreq_time(xv.as_ref(), scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
+    auto xv = readRealVec(x, scratch);
+    const keel::f64 out = stem::signal::meanfreq_time(xv, scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
     return Value::scalar(out, mr);
 }
 
 Value medfreq(const Value &x, const Value &fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto xv = readRealVec(x, scratch.allocator());
-    const keel::f64 out = stem::signal::medfreq_time(xv.as_ref(), scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
+    auto xv = readRealVec(x, scratch);
+    const keel::f64 out = stem::signal::medfreq_time(xv, scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
     return Value::scalar(out, mr);
 }
 
 Value enbw(const Value &window, const Value &fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto wv = readRealVec(window, scratch.allocator());
-    const keel::f64 out = stem::signal::enbw(wv.as_ref(), scalarOr(fs, 0.0)).value_or(0.0);
+    auto wv = readRealVec(window, scratch);
+    const keel::f64 out = stem::signal::enbw(wv, scalarOr(fs, 0.0)).value_or(0.0);
     return Value::scalar(out, mr);
 }
 
@@ -298,8 +294,8 @@ keel::Tuple<Value, Value, Value, Value>
 obw(const Value &x, const Value &fs, keel::f64 p, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto xv = readRealVec(x, scratch.allocator());
-    const auto res_opt = stem::signal::obw_time(xv.as_ref(), scalarOr(fs, 0.0), p, scratch.allocator());
+    auto xv = readRealVec(x, scratch);
+    const auto res_opt = stem::signal::obw_time(xv, scalarOr(fs, 0.0), p, scratch.allocator());
     const stem::signal::ObwResult res = res_opt.value_or(stem::signal::ObwResult{});
     return keel::make_tuple(Value::scalar(res.bw, mr),
                             Value::scalar(res.flo, mr),
@@ -310,80 +306,80 @@ obw(const Value &x, const Value &fs, keel::f64 p, keel::Allocator *mr)
 Value powerbw(const Value &x, const Value &fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto xv = readRealVec(x, scratch.allocator());
-    const keel::f64 out = stem::signal::powerbw_time(xv.as_ref(), scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
+    auto xv = readRealVec(x, scratch);
+    const keel::f64 out = stem::signal::powerbw_time(xv, scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
     return Value::scalar(out, mr);
 }
 
 Value spectralcrest(const Value &x, const Value &fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto xv = readRealVec(x, scratch.allocator());
-    const keel::f64 out = stem::signal::spectral_crest(xv.as_ref(), scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
+    auto xv = readRealVec(x, scratch);
+    const keel::f64 out = stem::signal::spectral_crest(xv, scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
     return Value::scalar(out, mr);
 }
 
 Value spectralflatness(const Value &x, const Value &fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto xv = readRealVec(x, scratch.allocator());
-    const keel::f64 out = stem::signal::spectral_flatness(xv.as_ref(), scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
+    auto xv = readRealVec(x, scratch);
+    const keel::f64 out = stem::signal::spectral_flatness(xv, scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
     return Value::scalar(out, mr);
 }
 
 Value spectralentropy(const Value &x, const Value &fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto xv = readRealVec(x, scratch.allocator());
-    const keel::f64 out = stem::signal::spectral_entropy(xv.as_ref(), scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
+    auto xv = readRealVec(x, scratch);
+    const keel::f64 out = stem::signal::spectral_entropy(xv, scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
     return Value::scalar(out, mr);
 }
 
 Value spectralkurtosis(const Value &x, const Value &fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto xv = readRealVec(x, scratch.allocator());
-    const keel::f64 out = stem::signal::spectral_kurtosis(xv.as_ref(), scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
+    auto xv = readRealVec(x, scratch);
+    const keel::f64 out = stem::signal::spectral_kurtosis(xv, scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
     return Value::scalar(out, mr);
 }
 
 Value spectralskewness(const Value &x, const Value &fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto xv = readRealVec(x, scratch.allocator());
-    const keel::f64 out = stem::signal::spectral_skewness(xv.as_ref(), scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
+    auto xv = readRealVec(x, scratch);
+    const keel::f64 out = stem::signal::spectral_skewness(xv, scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
     return Value::scalar(out, mr);
 }
 
 Value snr(const Value &x, const Value &fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto xv = readRealVec(x, scratch.allocator());
-    const keel::f64 out = stem::signal::snr_time(xv.as_ref(), scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
+    auto xv = readRealVec(x, scratch);
+    const keel::f64 out = stem::signal::snr_time(xv, scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
     return Value::scalar(out, mr);
 }
 
 Value sinad(const Value &x, const Value &fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto xv = readRealVec(x, scratch.allocator());
-    const keel::f64 out = stem::signal::sinad_time(xv.as_ref(), scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
+    auto xv = readRealVec(x, scratch);
+    const keel::f64 out = stem::signal::sinad_time(xv, scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
     return Value::scalar(out, mr);
 }
 
 Value thd(const Value &x, const Value &fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto xv = readRealVec(x, scratch.allocator());
-    const keel::f64 out = stem::signal::thd_time(xv.as_ref(), scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
+    auto xv = readRealVec(x, scratch);
+    const keel::f64 out = stem::signal::thd_time(xv, scalarOr(fs, 0.0), scratch.allocator()).value_or(0.0);
     return Value::scalar(out, mr);
 }
 
 Value sfdr(const Value &x, const Value &fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto xv = readRealVec(x, scratch.allocator());
-    const keel::f64 out = stem::signal::sfdr_time(xv.as_ref(), scalarOr(fs, 1.0), scratch.allocator()).value_or(0.0);
+    auto xv = readRealVec(x, scratch);
+    const keel::f64 out = stem::signal::sfdr_time(xv, scalarOr(fs, 1.0), scratch.allocator()).value_or(0.0);
     return Value::scalar(out, mr);
 }
 
@@ -391,106 +387,14 @@ keel::Tuple<Value, Value, Value>
 sfdrFull(const Value &x, const Value &fs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto *sa = scratch.allocator();
-    auto xv = readRealVec(x, sa);
-    const keel::usize n = xv.size();
-    if (n < 2) {
-        const keel::f64 nan = keel::Limits<keel::f64>::quiet_nan();
-        return {Value::scalar(nan, mr), Value::scalar(nan, mr), Value::scalar(nan, mr)};
-    }
-    const keel::f64 fsIn = scalarOr(fs, 1.0);
-    const keel::f64 fsEff = (fsIn > 0.0) ? fsIn : 1.0;
-
-    keel::Array<keel::f64> w(n, 0.0, sa);
-    (void)stem::signal::kaiser(38.0, w.as_mut_ref());
-    keel::f64 sumW = 0.0;
-    keel::f64 sumW2 = 0.0;
-    for (keel::usize i = 0; i < n; ++i) {
-        sumW += w[i];
-        sumW2 += w[i] * w[i];
-    }
-    const keel::f64 rbw = (sumW > 0.0) ? (fsEff * sumW2 / (sumW * sumW)) : 0.0;
-
-    const keel::usize nBins = n / 2 + 1;
-    const keel::f64 df = fsEff / keel::as<keel::f64>(n);
-    keel::Array<keel::f64> pxx(nBins, 0.0, sa);
-    keel::Array<keel::f64> f(nBins, 0.0, sa);
-    (void)stem::signal::periodogram(xv.as_ref(), w.as_ref(), n, fsEff,
-                                    pxx.as_mut_ref(), f.as_mut_ref(), sa);
-
-    auto getTone = [&](keel::i32 idxTone, keel::i32 &outL, keel::i32 &outR, keel::f64 &outFreq) noexcept -> keel::f64 {
-        keel::i32 iL = idxTone - 1;
-        keel::i32 iR = idxTone + 1;
-        while (iL >= 0 && pxx[keel::as<keel::usize>(iL)] <= pxx[keel::as<keel::usize>(iL + 1)]) --iL;
-        while (iR < keel::as<keel::i32>(nBins) && pxx[keel::as<keel::usize>(iR - 1)] >= pxx[keel::as<keel::usize>(iR)]) ++iR;
-        ++iL;
-        --iR;
-        outL = iL;
-        outR = iR;
-        keel::f64 power = 0.0;
-        keel::f64 fNum = 0.0;
-        if (iL < iR) {
-            const keel::i32 len = iR - iL + 1;
-            for (keel::i32 k = 0; k < len; ++k) {
-                keel::f64 wBin = 0.0;
-                if (k == 0) {
-                    wBin = f[keel::as<keel::usize>(iL + 1)] - f[keel::as<keel::usize>(iL)];
-                } else if (k + 1 == len) {
-                    wBin = f[keel::as<keel::usize>(iR)] - f[keel::as<keel::usize>(iR - 1)];
-                } else {
-                    wBin = 0.5 * (f[keel::as<keel::usize>(iL + k + 1)] - f[keel::as<keel::usize>(iL + k - 1)]);
-                }
-                const keel::f64 dp = pxx[keel::as<keel::usize>(iL + k)] * wBin;
-                power += dp;
-                fNum += f[keel::as<keel::usize>(iL + k)] * dp;
-            }
-        } else {
-            power = pxx[keel::as<keel::usize>(iR)] * df;
-            fNum = f[keel::as<keel::usize>(iR)] * power;
-        }
-        outFreq = (power > 0.0) ? (fNum / power) : f[keel::as<keel::usize>(idxTone)];
-        if (power < rbw * pxx[keel::as<keel::usize>(idxTone)]) {
-            power = rbw * pxx[keel::as<keel::usize>(idxTone)];
-        }
-        return power;
-    };
-
-    auto argmaxPxx = [&]() noexcept -> keel::i32 {
-        keel::i32 best = 0;
-        for (keel::usize i = 1; i < nBins; ++i) {
-            if (pxx[i] > pxx[keel::as<keel::usize>(best)]) best = keel::as<keel::i32>(i);
-        }
-        return best;
-    };
-
-    pxx[0] *= 2.0;
-    keel::i32 dcL = 0, dcR = 0;
-    keel::f64 dummyF = 0.0;
-    (void)getTone(0, dcL, dcR, dummyF);
-    for (keel::i32 k = dcL; k <= dcR; ++k) pxx[keel::as<keel::usize>(k)] = 0.0;
-
-    const keel::i32 iFund = argmaxPxx();
-    keel::i32 fL = 0, fR = 0;
-    const keel::f64 pFund = getTone(iFund, fL, fR, dummyF);
-    for (keel::i32 k = fL; k <= fR; ++k) pxx[keel::as<keel::usize>(k)] = 0.0;
-
-    const keel::i32 spurBin = argmaxPxx();
-    const keel::i32 iLeftBin = keel::max(keel::i32{0}, spurBin - 1);
-    const keel::i32 iRightBin = keel::min(keel::as<keel::i32>(nBins) - 1, spurBin + 1);
-    keel::i32 iSpur = iLeftBin;
-    for (keel::i32 k = iLeftBin + 1; k <= iRightBin; ++k) {
-        if (pxx[keel::as<keel::usize>(k)] > pxx[keel::as<keel::usize>(iSpur)]) iSpur = k;
-    }
-    keel::i32 sL = 0, sR = 0;
-    keel::f64 fSpur = 0.0;
-    const keel::f64 pSpur = getTone(iSpur, sL, sR, fSpur);
-
-    const keel::f64 inf = keel::Limits<keel::f64>::infinity();
-    const keel::f64 rDb = (pFund <= 0.0) ? -inf
-                        : (pSpur <= 0.0) ? inf
-                        : 10.0 * keel::log10(pFund / pSpur);
-    const keel::f64 spDb = (pSpur <= 0.0) ? -inf : 10.0 * keel::log10(pSpur);
-    return {Value::scalar(rDb, mr), Value::scalar(spDb, mr), Value::scalar(fSpur, mr)};
+    auto xv = readRealVec(x, scratch);
+    const keel::f64 qnan = keel::Limits<keel::f64>::quiet_nan();
+    const auto res_opt = stem::signal::sfdr_full_time(xv, scalarOr(fs, 1.0), scratch.allocator());
+    const stem::signal::SfdrFullResult res =
+        res_opt.value_or(stem::signal::SfdrFullResult{qnan, qnan, qnan});
+    return {Value::scalar(res.sfdr_db, mr),
+            Value::scalar(res.spur_power_db, mr),
+            Value::scalar(res.spur_freq, mr)};
 }
 
 PspectrumResult pspectrum(const Value &x, const Value &fsOrT,
@@ -531,11 +435,11 @@ instfreqHilbert(const Value &x, const Value &fs, keel::Allocator *mr)
                 Value::matrix(0, 1, ValueType::DOUBLE, mr)};
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto xv = readRealVec(x, scratch.allocator());
+    auto xv = readRealVec(x, scratch);
     auto out = Value::matrix(n - 1, 1, ValueType::DOUBLE, mr);
     auto tOut = Value::matrix(n - 1, 1, ValueType::DOUBLE, mr);
     (void)stem::signal::instfreq_hilbert(
-        xv.as_ref(), fsv, t0,
+        xv, fsv, t0,
         keel::MutArrayRef<keel::f64>(out.doubleDataMut(), n - 1),
         keel::MutArrayRef<keel::f64>(tOut.doubleDataMut(), n - 1),
         scratch.allocator());

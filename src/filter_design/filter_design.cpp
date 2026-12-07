@@ -26,12 +26,9 @@ namespace numkit::signal {
 
 namespace {
 
-keel::Array<keel::f64> valueToDoubleRow(const Value &v, const keel::ArenaTemp &arena)
+keel::ArrayRef<keel::f64> valueToDoubleRow(const Value &v, keel::ArenaTemp &arena)
 {
-    const keel::usize n = v.numel();
-    keel::Array<keel::f64> dst(n, arena.allocator());
-    for (keel::usize i = 0; i < n; ++i) dst[i] = v.elemAsDouble(i);
-    return dst;
+    return v.viewDouble(arena);
 }
 
 void fir1_argcheck(keel::i32 N, keel::f64 Wn, keel::StringRef type)
@@ -136,7 +133,7 @@ Value firls(keel::i32 N, const Value &Farg, const Value &Aarg,
     const keel::usize len = keel::as<keel::usize>(N + 1);
     Value bv = Value::matrix(1, len, ValueType::DOUBLE, mr);
     const auto st = stem::signal::firls(
-        N, Fv.as_ref(), Av.as_ref(), Wv.as_ref(), kftype,
+        N, Fv, Av, Wv.as_ref(), kftype,
         keel::MutArrayRef<keel::f64>(bv.doubleDataMut(), len),
         scratch.allocator());
     if (!st.is_ok())
@@ -203,7 +200,7 @@ Value fir1(keel::i32 N, const Value &Wn, keel::StringRef typeIn,
     const bool passAtNyquist = ((nw % 2 == 1) ? !firstBandPass : firstBandPass);
     const keel::i32 effN = (passAtNyquist && (N % 2 == 1) && window.isEmpty()) ? (N + 1) : N;
     const keel::usize filtLen = keel::as<keel::usize>(effN + 1);
-    keel::Array<keel::f64> winVec(scratch.allocator());
+    keel::ArrayRef<keel::f64> winVec{};
     if (!window.isEmpty()) {
         if (window.numel() != filtLen)
             throw Error("fir1: window length must equal N + 1.",
@@ -213,7 +210,7 @@ Value fir1(keel::i32 N, const Value &Wn, keel::StringRef typeIn,
 
     Value bv = Value::matrix(1, filtLen, ValueType::DOUBLE, mr);
     (void)stem::signal::fir1_multiband(
-        N, w.as_ref(), firstBandPass, winVec.as_ref(), scale,
+        N, w.as_ref(), firstBandPass, winVec, scale,
         keel::MutArrayRef<keel::f64>(bv.doubleDataMut(), filtLen),
         scratch.allocator());
     return bv;
@@ -307,7 +304,7 @@ Value fir2(keel::i32 n, const Value &f, const Value &m,
         throw numkit::Error("The number of grid points must be greater than or equal to ceil(nn/2).",
                             0, 0, "fir2", "", "numkit:fir2:InvalidNpt");
 
-    keel::Array<keel::f64> winVec(arena.allocator());
+    keel::ArrayRef<keel::f64> winVec{};
     if (!opts.window.isEmpty()) {
         if (keel::as<keel::i32>(opts.window.numel()) != nn)
             throw numkit::Error("The window length must equal the filter length.",
@@ -318,8 +315,8 @@ Value fir2(keel::i32 n, const Value &f, const Value &m,
     const keel::usize filtLen = keel::as<keel::usize>(nn);
     Value b = Value::matrix(1, filtLen, ValueType::DOUBLE, mr);
     const auto st = stem::signal::fir2(
-        n, fv.as_ref(), mv.as_ref(), opts.npt, opts.lap,
-        winVec.as_ref(), keel::MutArrayRef<keel::f64>(b.doubleDataMut(), filtLen),
+        n, fv, mv, opts.npt, opts.lap,
+        winVec, keel::MutArrayRef<keel::f64>(b.doubleDataMut(), filtLen),
         arena.allocator());
     if (!st.is_ok())
         throw numkit::Error("Internal grid index out of range.", 0, 0,
@@ -383,7 +380,7 @@ firpm(keel::i32 N, const Value &Farg, const Value &Aarg, const Value &Warg,
     const keel::usize len = keel::as<keel::usize>(N + 1);
     Value bOut = Value::matrix(1, len, ValueType::DOUBLE, mr);
     const auto res = stem::signal::firpm(
-        N, Fv.as_ref(), Av.as_ref(), Wv.as_ref(), kftype,
+        N, Fv, Av, Wv, kftype,
         keel::MutArrayRef<keel::f64>(bOut.doubleDataMut(), len),
         arena.allocator());
     if (!res.is_ok())

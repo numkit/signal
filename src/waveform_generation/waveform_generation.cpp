@@ -26,12 +26,9 @@ namespace numkit::signal {
 
 namespace {
 
-keel::Array<keel::f64> readReal(const Value &v, keel::Allocator *mr)
+keel::ArrayRef<keel::f64> readReal(const Value &v, keel::ArenaTemp &scratch)
 {
-    const keel::usize n = v.numel();
-    keel::Array<keel::f64> out(n, mr);
-    for (keel::usize i = 0; i < n; ++i) out[i] = v.elemAsDouble(i);
-    return out;
+    return v.viewDouble(scratch);
 }
 
 void rectpuls_argcheck(keel::f64 w)
@@ -62,8 +59,8 @@ Value rectpuls(const Value &t, keel::f64 w, keel::Allocator *mr)
     rectpuls_argcheck(w);
     auto out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto tv = readReal(t, scratch.allocator());
-    (void)stem::signal::rectpuls(tv.as_ref(), w,
+    auto tv = readReal(t, scratch);
+    (void)stem::signal::rectpuls(tv, w,
                                  keel::MutArrayRef<keel::f64>(out.doubleDataMut(), tv.size()));
     return out;
 }
@@ -73,8 +70,8 @@ Value tripuls(const Value &t, keel::f64 w, keel::Allocator *mr)
     tripuls_argcheck(w);
     auto out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto tv = readReal(t, scratch.allocator());
-    (void)stem::signal::tripuls(tv.as_ref(), w,
+    auto tv = readReal(t, scratch);
+    (void)stem::signal::tripuls(tv, w,
                                 keel::MutArrayRef<keel::f64>(out.doubleDataMut(), tv.size()));
     return out;
 }
@@ -84,8 +81,8 @@ Value gauspuls(const Value &t, keel::f64 fc, keel::f64 bw, keel::Allocator *mr)
     gauspuls_argcheck(fc, bw);
     auto out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto tv = readReal(t, scratch.allocator());
-    (void)stem::signal::gauspuls(tv.as_ref(), fc, bw,
+    auto tv = readReal(t, scratch);
+    (void)stem::signal::gauspuls(tv, fc, bw,
                                  keel::MutArrayRef<keel::f64>(out.doubleDataMut(), tv.size()));
     return out;
 }
@@ -139,10 +136,10 @@ Value pulstran(const Value &t, const Value &d, keel::StringRef fnName,
 
     auto out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto tv = readReal(t, scratch.allocator());
-    auto dv = readReal(d, scratch.allocator());
+    auto tv = readReal(t, scratch);
+    auto dv = readReal(d, scratch);
     (void)stem::signal::pulstran_builtin(
-        tv.as_ref(), dv.as_ref(), kind, fcOrW, bw,
+        tv, dv, kind, fcOrW, bw,
         keel::MutArrayRef<keel::f64>(out.doubleDataMut(), tv.size()));
     return out;
 }
@@ -154,8 +151,8 @@ Value square(const Value &t, keel::f64 duty, keel::Allocator *mr)
                      0, 0, "square", "", "numkit:square:badDuty");
     auto out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto tv = readReal(t, scratch.allocator());
-    (void)stem::signal::square(tv.as_ref(), duty,
+    auto tv = readReal(t, scratch);
+    (void)stem::signal::square(tv, duty,
                                keel::MutArrayRef<keel::f64>(out.doubleDataMut(), tv.size()));
     return out;
 }
@@ -167,8 +164,8 @@ Value sawtooth(const Value &t, keel::f64 width, keel::Allocator *mr)
                      0, 0, "sawtooth", "", "numkit:sawtooth:badWidth");
     auto out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto tv = readReal(t, scratch.allocator());
-    (void)stem::signal::sawtooth(tv.as_ref(), width,
+    auto tv = readReal(t, scratch);
+    (void)stem::signal::sawtooth(tv, width,
                                  keel::MutArrayRef<keel::f64>(out.doubleDataMut(), tv.size()));
     return out;
 }
@@ -177,8 +174,8 @@ Value sinc(const Value &t, keel::Allocator *mr)
 {
     auto out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto tv = readReal(t, scratch.allocator());
-    (void)stem::signal::sinc(tv.as_ref(),
+    auto tv = readReal(t, scratch);
+    (void)stem::signal::sinc(tv,
                              keel::MutArrayRef<keel::f64>(out.doubleDataMut(), tv.size()));
     return out;
 }
@@ -190,8 +187,8 @@ Value gmonopuls(const Value &t, keel::f64 fc, keel::Allocator *mr)
                      0, 0, "gmonopuls", "", "numkit:gmonopuls:badFc");
     auto out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto tv = readReal(t, scratch.allocator());
-    (void)stem::signal::gmonopuls(tv.as_ref(), fc,
+    auto tv = readReal(t, scratch);
+    (void)stem::signal::gmonopuls(tv, fc,
                                   keel::MutArrayRef<keel::f64>(out.doubleDataMut(), tv.size()));
     return out;
 }
@@ -203,8 +200,8 @@ Value diric(const Value &x, keel::i32 n, keel::Allocator *mr)
                      0, 0, "diric", "", "numkit:diric:badN");
     auto out = createLike(x, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto xv = readReal(x, scratch.allocator());
-    (void)stem::signal::diric(xv.as_ref(), n,
+    auto xv = readReal(x, scratch);
+    (void)stem::signal::diric(xv, n,
                               keel::MutArrayRef<keel::f64>(out.doubleDataMut(), xv.size()));
     return out;
 }
@@ -251,8 +248,8 @@ Value chirp(const Value &t, keel::f64 f0, keel::f64 t1, keel::f64 f1,
 
     auto out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto tv = readReal(t, scratch.allocator());
-    (void)stem::signal::chirp(tv.as_ref(), f0, t1, f1, mode, phi_deg, qshape,
+    auto tv = readReal(t, scratch);
+    (void)stem::signal::chirp(tv, f0, t1, f1, mode, phi_deg, qshape,
                               keel::MutArrayRef<keel::f64>(out.doubleDataMut(), tv.size()));
     return out;
 }
@@ -288,13 +285,13 @@ Value demod(const Value &y, keel::f64 Fc, keel::f64 Fs,
     const keel::usize cols = isRowVec ? 1 : y.dims().cols();
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto yv = readReal(y, scratch.allocator());
+    auto yv = readReal(y, scratch);
     Value out = isRowVec ? Value::matrix(1, len, ValueType::DOUBLE, mr)
                          : Value::matrix(len, cols, ValueType::DOUBLE, mr);
     const keel::Optional<keel::f64> optArg =
         opt.isEmpty() ? keel::kNullOpt : keel::Optional<keel::f64>(opt.toScalar());
     (void)stem::signal::demod(
-        keel::MatRef<keel::f64>(yv.as_ref(), len, cols), Fc, Fs, km, optArg,
+        keel::MatRef<keel::f64>(yv, len, cols), Fc, Fs, km, optArg,
         keel::MutMatRef<keel::f64>(
             keel::MutArrayRef<keel::f64>(out.doubleDataMut(), len * cols), len, cols),
         scratch.allocator());
@@ -332,13 +329,13 @@ Value modulate(const Value &x, keel::f64 Fc, keel::f64 Fs,
     const keel::usize cols = isRowVec ? 1 : x.dims().cols();
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto xv = readReal(x, scratch.allocator());
+    auto xv = readReal(x, scratch);
     Value out = isRowVec ? Value::matrix(1, len, ValueType::DOUBLE, mr)
                          : Value::matrix(len, cols, ValueType::DOUBLE, mr);
     const keel::Optional<keel::f64> optArg =
         opt.isEmpty() ? keel::kNullOpt : keel::Optional<keel::f64>(opt.toScalar());
     (void)stem::signal::modulate(
-        keel::MatRef<keel::f64>(xv.as_ref(), len, cols), Fc, Fs, km, optArg,
+        keel::MatRef<keel::f64>(xv, len, cols), Fc, Fs, km, optArg,
         keel::MutMatRef<keel::f64>(
             keel::MutArrayRef<keel::f64>(out.doubleDataMut(), len * cols), len, cols),
         scratch.allocator());
@@ -353,9 +350,10 @@ Value vcoImpl(const Value &x, keel::f64 Fc, keel::f64 range1, keel::f64 fs, keel
         throw Error("vco: fs must be positive",
                     0, 0, "vco", "", "numkit:vco:BadFs");
     const keel::usize N = x.numel();
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const auto xv = readReal(x, scratch);
     for (keel::usize i = 0; i < N; ++i) {
-        const keel::f64 v = x.elemAsDouble(i);
-        if (v > 1.0 || v < -1.0)
+        if (xv[i] > 1.0 || xv[i] < -1.0)
             throw Error("vco: x values must be in [-1, 1]",
                         0, 0, "vco", "", "numkit:vco:InvalidRange");
     }
@@ -369,10 +367,8 @@ Value vcoImpl(const Value &x, keel::f64 Fc, keel::f64 range1, keel::f64 fs, keel
     const keel::usize R = rowVec ? x.dims().cols() : x.dims().rows();
     const keel::usize C = rowVec ? 1 : x.dims().cols();
 
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto xv = readReal(x, scratch.allocator());
     (void)stem::signal::vco(
-        keel::MatRef<keel::f64>(xv.as_ref(), R, C), Fc, range1, fs,
+        keel::MatRef<keel::f64>(xv, R, C), Fc, range1, fs,
         keel::MutMatRef<keel::f64>(
             keel::MutArrayRef<keel::f64>(out.doubleDataMut(), R * C), R, C));
     return out;
