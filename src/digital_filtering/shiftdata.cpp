@@ -18,6 +18,7 @@
 #include <numkit/signal/digital_filtering/shiftdata.hpp>
 
 #include <numkit/signal/internal/shims/elmat.hpp>
+#include <numkit/ops/value_factory.hpp>
 
 #include <numkit/value/value.hpp>
 #include <numkit/value/error.hpp>
@@ -63,11 +64,7 @@ shiftdata(const Value &x, keel::i32 dim, keel::Allocator *mr)
     Value shifted = numkit::builtin::permute(x, keel::ArrayRef<keel::i32>(perm.data(), N), mr);
 
     // Build perm Value (1 × N row).
-    Value permV = Value::matrix(1, N, ValueType::DOUBLE, mr);
-    {
-        keel::f64 *pd = permV.doubleDataMut();
-        for (keel::usize i = 0; i < N; ++i) pd[i] = keel::as<keel::f64>(perm[i]);
-    }
+    Value permV = ops::fromVectorDouble(perm.as_ref(), true, mr);
     Value emptyNsh = Value::matrix(0, 0, ValueType::DOUBLE, mr);
     return {keel::move(shifted), keel::move(permV), keel::move(emptyNsh)};
 }
