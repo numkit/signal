@@ -139,61 +139,43 @@ if(NOT TARGET stem::signal)
     FetchContent_MakeAvailable(stem_signal)
 endif()
 
-file(GLOB_RECURSE SIGNAL_COMPUTE_SOURCES
-    "src/convolution/*.cpp"
-    "src/digital_filtering/*.cpp"
-    "src/filter_analysis/*.cpp"
-    "src/filter_design/*.cpp"
-    "src/filter_implementation/*.cpp"
-    "src/measurements/*.cpp"
-    "src/multirate/*.cpp"
-    "src/smoothing/*.cpp"
-    "src/spectral_analysis/*.cpp"
-    "src/time_frequency/*.cpp"
-    "src/transforms/*.cpp"
-    "src/waveform_generation/*.cpp"
-    "src/windows/*.cpp"
+set(SIGNAL_SOURCES
+    src/buffer_shiftdata.cpp
+    src/c_api.cpp
+    src/convolution.cpp
+    src/dsp_system_delay_plot.cpp
+    src/dsp_system_filters.cpp
+    src/filter_conversions.cpp
+    src/filter_conversions_ss.cpp
+    src/filter_design_analog.cpp
+    src/filter_design_fir.cpp
+    src/filter_design_iir.cpp
+    src/filter_predicates.cpp
+    src/filter_responses.cpp
+    src/measurements_peaks_db.cpp
+    src/measurements_pulse.cpp
+    src/measurements_sigroi.cpp
+    src/measurements_utils_vib.cpp
+    src/module.cpp
+    src/multirate.cpp
+    src/parametric_ar.cpp
+    src/parametric_modeling.cpp
+    src/quantizers_poly.cpp
+    src/smoothing.cpp
+    src/sos_spec_filtering.cpp
+    src/spectral_metrics.cpp
+    src/spectral_psd.cpp
+    src/spectral_tones.cpp
+    src/time_frequency.cpp
+    src/transforms_dct_fwht.cpp
+    src/transforms_extras.cpp
+    src/transforms_hilbert_goertzel.cpp
+    src/waveform_generation.cpp
+    src/windows.cpp
 )
-
-file(GLOB_RECURSE SIGNAL_PLUGIN_SOURCES
-    "src/register/*.cpp"
-    "src/module.cpp"
-    "src/c_api.cpp"
-)
-
-if(NOT NUMKIT_WITH_SIMD)
-    list(FILTER SIGNAL_COMPUTE_SOURCES EXCLUDE REGEX ".*_highway\\.cpp$")
-else()
-    list(FILTER SIGNAL_COMPUTE_SOURCES EXCLUDE REGEX ".*_portable\\.cpp$")
-endif()
-
-add_library(numkit_signal_core STATIC ${SIGNAL_COMPUTE_SOURCES})
-add_library(numkit::signal_core ALIAS numkit_signal_core)
-set_target_properties(numkit_signal_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
-
-target_include_directories(numkit_signal_core
-    PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<INSTALL_INTERFACE:include>
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/src
-)
-
-target_link_libraries(numkit_signal_core PUBLIC numkit_value numkit_sys numkit_ops numkit_dsp stem::signal)
-
-if(NUMKIT_WITH_SIMD)
-    target_compile_definitions(numkit_signal_core PUBLIC NUMKIT_WITH_SIMD=1)
-    target_link_libraries(numkit_signal_core PRIVATE hwy hwy_contrib)
-endif()
-
-if(MSVC)
-    target_compile_options(numkit_signal_core PRIVATE /W4 /MP /bigobj)
-else()
-    target_compile_options(numkit_signal_core PRIVATE -Wall -Wextra -fPIC)
-endif()
 
 # Shared plugin module
-add_library(numkit_signal SHARED ${SIGNAL_PLUGIN_SOURCES})
+add_library(numkit_signal SHARED ${SIGNAL_SOURCES})
 add_library(numkit::signal ALIAS numkit_signal)
 
 target_compile_definitions(numkit_signal PRIVATE NUMKIT_PLUGIN_BUILD=1)
@@ -206,7 +188,14 @@ target_include_directories(numkit_signal
         ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
-target_link_libraries(numkit_signal PUBLIC numkit_signal_core numkit_value_c)
+target_link_libraries(numkit_signal
+    PUBLIC numkit_value numkit_sys numkit_ops numkit_dsp numkit_value_c
+    PRIVATE stem::signal
+)
+if(NUMKIT_WITH_SIMD)
+    target_compile_definitions(numkit_signal PUBLIC NUMKIT_WITH_SIMD=1)
+    target_link_libraries(numkit_signal PRIVATE hwy hwy_contrib)
+endif()
 if(APPLE)
     set_target_properties(numkit_signal PROPERTIES
         BUILD_RPATH "@loader_path;@loader_path/..;@loader_path/../../lib;@loader_path/../../../lib"
@@ -293,7 +282,7 @@ if(NUMKIT_BUILD_TESTS AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
         ${CMAKE_CURRENT_SOURCE_DIR}/../ops/src
     )
     target_link_libraries(numkit_signal_test PRIVATE
-        numkit_signal_core
+        numkit_signal
         numkit
         GTest::gtest_main
     )

@@ -1,0 +1,147 @@
+// src/transforms_hilbert_goertzel.cpp — Hilbert transform, envelope, Goertzel DFT, unwrap.
+
+#include "signal_internal.hpp"
+#include <numkit/signal.hpp>
+
+#include <keel/arena.h>
+#include <keel/array.h>
+#include <keel/complex.h>
+#include <keel/core.h>
+#include <keel/memory.h>
+#include <keel/ref.h>
+#include <keel/vmath.h>
+#include <stem/signal.h>
+
+namespace numkit::signal {
+
+Value hilbert(const Value &xr, const Value &nArg, keel::Allocator *mr)
+{
+    bool hasN = false;
+    keel::usize nOpt = 0u;
+    if (!nArg.isUnset() && !nArg.isEmpty()) {
+        const keel::f64 nVal = argcheck::expectedReal(nArg, 2, "n", "hilbert");
+        argcheck::expectedNonNegative(nVal, 2, "n", "hilbert");
+        nOpt = keel::as<keel::usize>(argcheck::expectedInteger(nVal, 2, "n", "hilbert"));
+        hasN = true;
+    }
+
+    const auto &inDims = xr.dims();
+    const keel::i32 dim = inDims.firstNonSingletonDim() - 1;
+    const keel::usize L = (dim < inDims.ndims()) ? inDims.dim(dim) : 0u;
+    const keel::usize N = hasN ? nOpt : L;
+    const Dims outDims = (dim < inDims.ndims()) ? inDims.withDim(dim, N) : inDims;
+
+    if (outDims.numel() == 0u || L == 0u)
+        return Value::forDims(outDims, ValueType::DOUBLE, mr);
+
+    Value out = Value::forDims(outDims, ValueType::COMPLEX, mr);
+    const keel::usize nSlices = outDims.numel() / N;
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    keel::Array<keel::f64> realAll(xr.numel(), 0.0, scratch.allocator());
+    if (xr.isComplex()) {
+        keel::vmath::real(xr.complexData(), realAll.data(), xr.numel());
+    } else {
+        xr.copyAsDouble(realAll.as_mut_ref());
+    }
+    (void)stem::signal::hilbert_slices(realAll.as_ref(), L, N, nSlices,
+                                       {out.complexDataMut(), out.numel()}, scratch.allocator());
+    return out;
+}
+
+void envelope(const Value &x, const Value &flArg, const Value &methodArg,
+              keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+{
+    keel::i32 mode = 0; // 0=default analytic, 1=analytic(n), 2=rms(n), 3=peak(n)
+    keel::usize n = 0u;
+    if (!flArg.isUnset() && !flArg.isEmpty())
+        n = keel::as<keel::usize>(flArg.toScalar());
+    if (!methodArg.isUnset() && !methodArg.isEmpty() && methodArg.isText()) {
+        keel::String m = methodArg.toString();
+        m.to_ascii_lower_in_place();
+        if      (m == "analytic")             mode = 1;
+        else if (m == "rms")                  mode = 2;
+        else if (m == "peak" || m == "peaks") mode = 3;
+        else
+            throw Error(keel::format("envelope: unknown method '{}' (expected 'analytic', 'rms', or 'peak')", m),
+                        0, 0, "envelope", "", "numkit:envelope:badmethod");
+    } else if (!flArg.isUnset() && !flArg.isEmpty()) {
+        mode = 1;
+    }
+    if ((mode == 1 || mode == 2 || mode == 3) && n == 0u)
+        throw Error("envelope: n must be a positive integer for 'analytic'/'rms'/'peak' modes",
+                    0, 0, "envelope", "", "numkit:envelope:badn");
+
+    const keel::usize N = x.numel();
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    Value yupper = createLike(x, ValueType::DOUBLE, mr);
+    if (outs.size() <= 1u) {
+        if (N > 0u) {
+            const auto v = x.viewDouble(scratch);
+            keel::MutArrayRef<keel::f64> uRef(yupper.doubleDataMut(), N);
+            keel::MutArrayRef<keel::f64> lEmpty;
+            if (mode == 3)      (void)stem::signal::envelope_peak(v, n, uRef, lEmpty, scratch.allocator());
+            else if (mode == 2) (void)stem::signal::envelope_rms(v, n, uRef, lEmpty);
+            else if (mode == 1) (void)stem::signal::envelope_fir(v, n, uRef, lEmpty, scratch.allocator());
+            else                (void)stem::signal::envelope_analytic(v, uRef, lEmpty, scratch.allocator());
+        }
+        if (!outs.empty()) outs[0] = keel::move(yupper);
+        return;
+    }
+
+    Value ylower = createLike(x, ValueType::DOUBLE, mr);
+    if (N > 0u) {
+        const auto v = x.viewDouble(scratch);
+        keel::MutArrayRef<keel::f64> uRef(yupper.doubleDataMut(), N);
+        keel::MutArrayRef<keel::f64> lRef(ylower.doubleDataMut(), N);
+        if (mode == 3)      (void)stem::signal::envelope_peak(v, n, uRef, lRef, scratch.allocator());
+        else if (mode == 2) (void)stem::signal::envelope_rms(v, n, uRef, lRef);
+        else if (mode == 1) (void)stem::signal::envelope_fir(v, n, uRef, lRef, scratch.allocator());
+        else                (void)stem::signal::envelope_analytic(v, uRef, lRef, scratch.allocator());
+    }
+    outs[0] = keel::move(yupper);
+    outs[1] = keel::move(ylower);
+}
+
+Value goertzel(const Value &x, const Value &indArg, const Value &dimArg, keel::Allocator *mr)
+{
+    (void)dimArg;
+    argcheck::requireFloat(x, "goertzel");
+    const keel::usize n = x.numel();
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+
+    Value ind = Value();
+    if (indArg.isUnset() || indArg.isEmpty()) {
+        ind = Value::matrix(x.dims().rows(), x.dims().cols(), ValueType::DOUBLE, scratch.allocator());
+        stem::signal::iota_1based({ind.doubleDataMut(), n});
+    } else {
+        argcheck::requireNumericOrLogical(indArg, "goertzel", "ind", 2);
+        ind = indArg;
+    }
+
+    const keel::usize m = ind.numel();
+    auto r = Value::complexMatrix(ind.dims().rows(), ind.dims().cols(), mr);
+    if (n == 0u || m == 0u) return r;
+
+    auto id = ind.viewDouble(scratch);
+    keel::MutArrayRef<keel::c64> od(r.complexDataMut(), m);
+    if (x.isComplex()) {
+        (void)stem::signal::goertzel({x.complexData(), n}, id, od);
+    } else {
+        (void)stem::signal::goertzel(x.viewDouble(scratch), id, od);
+    }
+    return r;
+}
+
+Value unwrap(const Value &p, const Value &tol, const Value &dim, keel::Allocator *mr)
+{
+    (void)tol;
+    (void)dim;
+    const keel::usize n = p.numel();
+    auto r = createLike(p, ValueType::DOUBLE, mr);
+    if (n == 0u) return r;
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    (void)stem::signal::unwrap_phase(p.viewDouble(scratch), {r.doubleDataMut(), n});
+    return r;
+}
+
+} // namespace numkit::signal

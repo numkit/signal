@@ -5,7 +5,7 @@
  * Supports both:
  *   1. Pre-resolved O(1) dispatch (`numkit_signal_resolve` + `numkit_signal_invoke`)
  *      with zero string hashing on the hot path.
- *   2. Dynamic name/method dispatch (`numkit_signal_call`) for MATLAB overloads,
+ *   2. Dynamic name/method dispatch (`numkit_signal_call`) for reference overloads,
  *      Name-Value pairs, and toolbox object methods.
  */
 #ifndef NUMKIT_SIGNAL_C_API_H
@@ -17,19 +17,21 @@
 extern "C" {
 #endif
 
-#if defined(_WIN32) || defined(__CYGWIN__)
-#  if defined(NUMKIT_PLUGIN_BUILD)
-#    define NUMKIT_SIGNAL_API __declspec(dllexport)
-#  elif defined(NUMKIT_SIGNAL_STATIC)
-#    define NUMKIT_SIGNAL_API
+#ifndef NUMKIT_SIGNAL_API
+#  if defined(_WIN32) || defined(__CYGWIN__)
+#    if defined(NUMKIT_PLUGIN_BUILD)
+#      define NUMKIT_SIGNAL_API __declspec(dllexport)
+#    elif defined(NUMKIT_SIGNAL_STATIC)
+#      define NUMKIT_SIGNAL_API
+#    else
+#      define NUMKIT_SIGNAL_API __declspec(dllimport)
+#    endif
 #  else
-#    define NUMKIT_SIGNAL_API __declspec(dllimport)
-#  endif
-#else
-#  if defined(__GNUC__) && __GNUC__ >= 4
-#    define NUMKIT_SIGNAL_API __attribute__((visibility("default")))
-#  else
-#    define NUMKIT_SIGNAL_API
+#    if defined(__GNUC__) && __GNUC__ >= 4
+#      define NUMKIT_SIGNAL_API __attribute__((visibility("default")))
+#    else
+#      define NUMKIT_SIGNAL_API
+#    endif
 #  endif
 #endif
 
@@ -42,7 +44,7 @@ NUMKIT_SIGNAL_API numkit_signal_ctx *numkit_signal_ctx_create(numkit_error *err)
 /* Destroy `signal` toolbox context and release its resources. */
 NUMKIT_SIGNAL_API void numkit_signal_ctx_destroy(numkit_signal_ctx *ctx);
 
-/* Seed the `signal` context's random number stream (MATLAB `rng(seed)` semantics). */
+/* Seed the `signal` context's random number stream (reference `rng(seed)` semantics). */
 NUMKIT_SIGNAL_API void numkit_signal_seed_rng(numkit_signal_ctx *ctx, uint64_t seed);
 
 /* Return 1 if function `name` is registered in `signal`, 0 otherwise. */

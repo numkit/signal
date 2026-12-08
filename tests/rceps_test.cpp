@@ -10,7 +10,7 @@
 
 #include <numkit/core/standard_engine.hpp>
 #include <numkit/core/standard_engine.hpp>
-#include <numkit/signal/transforms/extras.hpp>
+#include <numkit/signal.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;
@@ -78,9 +78,9 @@ TEST_F(RcepsTest, CcepsExactLengthSane)
 TEST_F(RcepsTest, PublicApiPair)
 {
     eval("x = [1 2 3 4 3 2 1];");
-    auto [y, ym] = signal::rcepsMinPhase(*engine.getVariable("x"), engine.allocator());
+    auto [y, ym] = signal::rceps<2>(*engine.getVariable("x"), engine.allocator());
     ASSERT_EQ(y.numel(), 7u);
     ASSERT_EQ(ym.numel(), 7u);
-    EXPECT_NEAR(y.elemAsDouble(0),  0.396084, 1e-6);
-    EXPECT_NEAR(ym.elemAsDouble(0), 1.603952, 1e-6);
+    EXPECT_NEAR(y.doubleData()[0],  0.396084, 1e-6);
+    EXPECT_NEAR(ym.doubleData()[0], 1.603952, 1e-6);
 }

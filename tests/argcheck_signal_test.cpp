@@ -16,10 +16,7 @@
 #include <gtest/gtest.h>
 #include <numkit/core/standard_engine.hpp>
 #include <numkit/dsp.hpp>
-#include <numkit/signal/filter_design/filter_design.hpp>
-#include <numkit/signal/filter_design/iir_designs.hpp>
-#include <numkit/signal/multirate/multirate.hpp>
-#include <numkit/signal/smoothing/medfilt.hpp>
+#include <numkit/signal.hpp>
 #include <numkit/value/value.hpp>
 
 #include <cmath>
@@ -164,7 +161,9 @@ TEST_F(ArgcheckSignalTest, Fir1ArgcheckDiagnostics)
 TEST_F(ArgcheckSignalTest, Fir1DirectCApiContract)
 {
     try {
-        (void)signal::fir1(-5, 0.5, "low", keel::default_allocator());
+        auto *mr = keel::default_allocator();
+        (void)signal::fir1(Value::scalar(-5.0, mr), Value::scalar(0.5, mr),
+                           Value::fromString("low", mr), Value(), Value(), Value(), mr);
         FAIL() << "expected nNotPositive";
     } catch (const Error &e) {
         EXPECT_EQ(e.identifier(), "numkit:fir1:nNotPositive");
@@ -211,7 +210,8 @@ TEST_F(ArgcheckSignalTest, ButterDirectCApiContract)
     try {
         keel::Allocator *mr = keel::default_allocator();
         Value wn = Value::scalar(0.5, mr);
-        (void)signal::butter(-5, wn, signal::FilterType::Lowpass, false, mr);
+        (void)signal::butter<2>(Value::scalar(-5.0, mr), wn, Value::fromString("low", mr),
+                                Value(), Value(), mr);
         FAIL() << "expected orderNotPositive";
     } catch (const Error &e) {
         EXPECT_EQ(e.identifier(), "numkit:butter:orderNotPositive");
@@ -349,6 +349,7 @@ TEST_F(ArgcheckSignalTest, PolyUtilsTypeContract)
     eval("ypst = polystab(single([1 2 3]));");
     EXPECT_EQ(evalScalar("strcmp(class(ypst), 'single')"), 1.0);
     expectError("polystab(ones(2));", "numkit:polystab:notVector");
+    expectError("polystab(zeros(0, 3));", "numkit:polystab:notVector");
     eval("ys = polystab(complex([1 2], [0 1]));");
     EXPECT_NEAR(evalScalar("real(ys(1))"), 1.0, 1e-12);
     eval("y = polyscale(complex([1 2], [0 1]), 2);");      // complex p passes
@@ -548,14 +549,14 @@ TEST_F(ArgcheckSignalTest, DirectCApiContracts)
 {
     keel::Allocator *mr = keel::default_allocator();
     try {
-        (void)signal::downsample(Value::cell(1, 2, mr), 2, 0, mr);
+        (void)signal::downsample(Value::cell(1, 2, mr), Value::scalar(2.0, mr), Value::scalar(0.0, mr), mr);
         FAIL() << "expected downsample inputType";
     } catch (const Error &e) {
         EXPECT_EQ(e.identifier(), "numkit:downsample:inputType");
     }
     try {
         Value x = Value::matrix(1, 4, ValueType::DOUBLE, mr);
-        (void)signal::medfilt1(x, 0, true, mr);             // k=0 legal now
+        (void)signal::medfilt1(x, Value::scalar(0.0, mr), Value(), Value(), Value::fromString("zeropad", mr), {}, mr);
     } catch (const Error &) {
         FAIL() << "medfilt1 k=0 must not throw";
     }

@@ -16,7 +16,7 @@
 #include <keel/ref.h>
 #include <keel/math.h>
 #include <numkit/value/value.hpp>
-#include <numkit/signal/filter_design/filter_design.hpp>
+#include <numkit/signal.hpp>
 
 #include <gtest/gtest.h>
 
@@ -129,7 +129,7 @@ TEST(ValueErgonomicCtors, EmptyInitList)
 
 TEST(FilterDesignCppApi, ButterLowpass)
 {
-    auto [b, a] = signal::butter(4, 0.3);
+    auto [b, a] = signal::butter<2>(Value::scalar(4), Value::scalar(0.3));
     ASSERT_EQ(b.numel(), 5u);
     ASSERT_EQ(a.numel(), 5u);
     // a(0) is always 1 for a digital IIR.
@@ -142,7 +142,7 @@ TEST(FilterDesignCppApi, ButterLowpass)
 
 TEST(FilterDesignCppApi, ButterHighpass)
 {
-    auto [b, a] = signal::butter(4, 0.3, "high");
+    auto [b, a] = signal::butter<2>(Value::scalar(4), Value::scalar(0.3), Value::fromString("high"));
     ASSERT_EQ(b.numel(), 5u);
     // Nyquist gain must be 1 for HP: sum(b * (-1)^k) / sum(a * (-1)^k) == 1.
     double bSum = 0, aSum = 0;
@@ -156,7 +156,7 @@ TEST(FilterDesignCppApi, ButterHighpass)
 
 TEST(FilterDesignCppApi, Fir1Lowpass)
 {
-    Value b = signal::fir1(32, 0.25, "low");
+    Value b = signal::fir1(Value::scalar(32), Value::scalar(0.25), Value::fromString("low"));
     ASSERT_EQ(b.numel(), 33u);
     // Hamming-windowed sinc is symmetric.
     for (keel::usize i = 0; i < 16; ++i)
@@ -170,7 +170,9 @@ TEST(FilterDesignCppApi, Fir1Lowpass)
 TEST(FilterDesignCppApi, FirlsFromInitList)
 {
     // Ergonomic literal syntax — F and A go in directly as braces.
-    Value b = signal::firls(20, {0.0, 0.4, 0.5, 1.0}, {1.0, 1.0, 0.0, 0.0});
+    Value b = signal::firls(Value::scalar(20),
+                            {0.0, 0.4, 0.5, 1.0},
+                            {1.0, 1.0, 0.0, 0.0});
     ASSERT_EQ(b.numel(), 21u);
     // Symmetric (Type-I).
     for (keel::usize i = 0; i < 10; ++i)
@@ -181,24 +183,26 @@ TEST(FilterDesignCppApi, FirlsFromVector)
 {
     std::vector<double> F = {0.0, 0.4, 0.5, 1.0};
     std::vector<double> A = {1.0, 1.0, 0.0, 0.0};
-    Value b = signal::firls(20, F, A);
+    Value b = signal::firls(Value::scalar(20), Value(F), Value(A));
     EXPECT_EQ(b.numel(), 21u);
 }
 
 TEST(FilterDesignCppApi, Fir2FromInitList)
 {
-    Value b = signal::fir2(50, {0.0, 0.3, 0.5, 0.7, 1.0},
-                                {1.0, 1.0, 0.0, 0.0, 0.0});
+    Value b = signal::fir2(Value::scalar(50),
+                           {0.0, 0.3, 0.5, 0.7, 1.0},
+                           {1.0, 1.0, 0.0, 0.0, 0.0});
     EXPECT_EQ(b.numel(), 51u);
 }
 
 TEST(FilterDesignCppApi, FirpmLowpass)
 {
     // Ergonomic literal syntax for all array args.
-    auto [h, err] = signal::firpm(30, {0.0, 0.4, 0.5, 1.0},
-                                       {1.0, 1.0, 0.0, 0.0});
+    auto [h, err] = signal::firpm<2>(Value::scalar(30),
+                                     {0.0, 0.4, 0.5, 1.0},
+                                     {1.0, 1.0, 0.0, 0.0});
     ASSERT_EQ(h.numel(), 31u);
-    EXPECT_GT(err, 0.0);
+    EXPECT_GT(err.toScalar(), 0.0);
     // Equiripple Type-I is symmetric.
     for (keel::usize i = 0; i < 15; ++i)
         EXPECT_NEAR(h.doubleData()[i], h.doubleData()[30 - i], 1e-10);
@@ -209,22 +213,26 @@ TEST(FilterDesignCppApi, FirpmWeighted)
     // Weighted design redistributes ripple between bands. Check that
     // passing W produces a measurably different impulse response than
     // unweighted — the W argument is wired through correctly.
-    auto [h1, e1] = signal::firpm(30, {0.0, 0.4, 0.5, 1.0},
-                                       {1.0, 1.0, 0.0, 0.0});
-    auto [h2, e2] = signal::firpm(30, {0.0, 0.4, 0.5, 1.0},
-                                       {1.0, 1.0, 0.0, 0.0},
-                                       {1.0, 10.0});  // stopband 10× weight
+    auto [h1, e1] = signal::firpm<2>(Value::scalar(30),
+                                     {0.0, 0.4, 0.5, 1.0},
+                                     {1.0, 1.0, 0.0, 0.0});
+    auto [h2, e2] = signal::firpm<2>(Value::scalar(30),
+                                     {0.0, 0.4, 0.5, 1.0},
+                                     {1.0, 1.0, 0.0, 0.0},
+                                     {1.0, 10.0});  // stopband 10× weight
     double maxDelta = 0.0;
     for (keel::usize i = 0; i < 31; ++i)
-        maxDelta = std::max(maxDelta,
-                            keel::abs(h1.doubleData()[i] - h2.doubleData()[i]));
+        maxDelta = keel::max(maxDelta,
+                             keel::abs(h1.doubleData()[i] - h2.doubleData()[i]));
     EXPECT_GT(maxDelta, 1e-6);
 }
 
 TEST(FilterDesignCppApi, FirpmHilbert)
 {
-    auto [h, err] = signal::firpm(30, {0.05, 0.95}, {1.0, 1.0},
-                                   {}, "hilbert");
+    auto [h, err] = signal::firpm<2>(Value::scalar(30),
+                                     {0.05, 0.95},
+                                     {1.0, 1.0},
+                                     Value(), Value::fromString("hilbert"));
     ASSERT_EQ(h.numel(), 31u);
     // Type-III is anti-symmetric and h[N/2] == 0.
     EXPECT_NEAR(h.doubleData()[15], 0.0, 1e-10);
@@ -236,7 +244,7 @@ TEST(FilterDesignCppApi, FirpmWithExternalVector)
 {
     std::vector<double> F = {0.0, 0.3, 0.4, 1.0};
     std::vector<double> A = {1.0, 1.0, 0.0, 0.0};
-    auto [h, err] = signal::firpm(40, F, A);
+    auto [h, err] = signal::firpm<2>(Value::scalar(40), Value(F), Value(A));
     EXPECT_EQ(h.numel(), 41u);
-    EXPECT_GT(err, 0.0);
+    EXPECT_GT(err.toScalar(), 0.0);
 }

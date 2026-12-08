@@ -1,0 +1,243 @@
+// src/parametric_modeling.cpp — Parameter conversions, covariance AR, Prony, stmcb, corrmtx, LSF, invfreq*.
+
+#include "signal_internal.hpp"
+#include <numkit/signal.hpp>
+
+#include <keel/algo.h>
+#include <keel/arena.h>
+#include <keel/array.h>
+#include <keel/core.h>
+#include <keel/format.h>
+#include <keel/memory.h>
+#include <keel/ref.h>
+#include <stem/signal.h>
+
+namespace numkit::signal {
+
+namespace {
+
+template <typename Fn>
+Value mapParamVector(const Value &in, Fn &&kernel, keel::Allocator *mr)
+{
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const auto v = in.viewDouble(scratch);
+    Value out = Value::matrix(v.size(), 1u, ValueType::DOUBLE, mr);
+    if (!v.empty())
+        (void)kernel(v, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), v.size()));
+    return out;
+}
+
+template <typename Fn>
+void runArCovMethod(const Value &x, const Value &pVal, keel::MutArrayRef<Value> outs,
+                    const char *fn, Fn &&kernel, keel::Allocator *mr)
+{
+    argcheck::checkNargout(outs.size(), 2u, fn);
+    const keel::i32 p = argcheck::expectedInteger(argcheck::expectedReal(pVal, 2, "p", fn), 2, "p", fn);
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const auto xv = x.viewDouble(scratch);
+    auto resOpt = kernel(xv, p, scratch.allocator());
+    const stem::signal::ArResult res =
+        resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::ArResult(scratch.allocator());
+    outs[0] = Value::fromRow(res.a.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = Value::scalar(res.e, mr);
+}
+
+template <typename Fn>
+void runInvFreq(const Value &H, const Value &w, const Value &nbVal, const Value &naVal,
+                keel::MutArrayRef<Value> outs, const char *fn, Fn &&kernel, keel::Allocator *mr)
+{
+    argcheck::checkNargout(outs.size(), 2u, fn);
+    const keel::i32 nb = argcheck::expectedInteger(argcheck::expectedReal(nbVal, 3, "nb", fn), 3, "nb", fn);
+    const keel::i32 na = argcheck::expectedInteger(argcheck::expectedReal(naVal, 4, "na", fn), 4, "na", fn);
+    if (H.numel() != w.numel())
+        throw Error(keel::format("{}: H and w must be the same length", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:lengthMismatch", fn));
+    const keel::i32 K = keel::as<keel::i32>(H.numel());
+    if (K * 2 < nb + 1 + na)
+        throw Error(keel::format("{}: not enough frequency points to fit (nb, na)", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:underdetermined", fn));
+
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const auto Hv = H.toComplexArray(scratch.allocator());
+    const auto wv = w.viewDouble(scratch);
+    auto tfOpt = kernel(Hv.as_ref(), wv, nb, na, scratch.allocator());
+    const stem::signal::TfResult tf =
+        tfOpt.is_ok() ? keel::move(*tfOpt) : stem::signal::TfResult(scratch.allocator());
+    outs[0] = Value::fromRow(tf.b.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = Value::fromRow(tf.a.as_ref(), mr);
+}
+
+void runStmcbCore(const Value &y, const Value &x, keel::i32 nb, keel::i32 na,
+                  keel::i32 niter, const Value &ai, keel::MutArrayRef<Value> outs,
+                  keel::Allocator *mr)
+{
+    if (nb < 0)
+        throw Error("stmcb: numerator order nb must be non-negative", 0, 0, "stmcb", "", "numkit:stmcb:InvalidNb");
+    if (na < 0)
+        throw Error("stmcb: denominator order na must be non-negative", 0, 0, "stmcb", "", "numkit:stmcb:InvalidNa");
+    const bool hasX = !x.isUnset() && !x.isEmpty();
+    if (hasX && x.numel() != y.numel())
+        throw Error("stmcb: input and output signal vectors must have the same length",
+                    0, 0, "stmcb", "", "numkit:stmcb:InvalidDimensions");
+
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const bool hasAi = !ai.isUnset() && !ai.isEmpty();
+    keel::Array<keel::f64> aiv(scratch.allocator());
+    if (hasAi) {
+        aiv = ai.toDoubleArray(scratch.allocator());
+        const keel::usize nAi = aiv.size();
+        if (nAi != keel::as<keel::usize>(na + 1) && nAi != keel::as<keel::usize>(na))
+            throw Error("stmcb: initial denominator estimate ai must have length na+1 (or na)",
+                        0, 0, "stmcb", "", "numkit:stmcb:InvalidAiLength");
+        if (nAi == keel::as<keel::usize>(na + 1) && aiv[0] == 0.0)
+            throw Error("stmcb: leading coefficient of ai must be nonzero",
+                        0, 0, "stmcb", "", "numkit:stmcb:ZeroLeadingCoefficient");
+    }
+
+    const auto yv = y.viewDouble(scratch);
+    const auto xv = hasX ? y.toDoubleArray(scratch.allocator()) : keel::Array<keel::f64>(scratch.allocator());
+    keel::Array<keel::f64> xReal(scratch.allocator());
+    if (hasX) xReal = x.toDoubleArray(scratch.allocator());
+    (void)xv;
+    auto tfOpt = stem::signal::stmcb(
+        yv, hasX ? xReal.as_ref() : keel::ArrayRef<keel::f64>{}, nb, na, niter, aiv.as_ref(),
+        scratch.allocator());
+    const stem::signal::TfResult tf =
+        tfOpt.is_ok() ? keel::move(*tfOpt) : stem::signal::TfResult(scratch.allocator());
+    outs[0] = Value::fromRow(tf.b.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = Value::fromRow(tf.a.as_ref(), mr);
+}
+
+} // namespace
+
+Value is2rc(const Value &invSin, keel::Allocator *mr)
+{
+    return mapParamVector(invSin, stem::signal::is2rc, mr);
+}
+
+Value rc2is(const Value &k, keel::Allocator *mr)
+{
+    return mapParamVector(k, stem::signal::rc2is, mr);
+}
+
+Value lar2rc(const Value &g, keel::Allocator *mr)
+{
+    return mapParamVector(g, stem::signal::lar2rc, mr);
+}
+
+Value rc2lar(const Value &k, keel::Allocator *mr)
+{
+    return mapParamVector(k, stem::signal::rc2lar, mr);
+}
+
+void arcov(const Value &x, const Value &p, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+{
+    runArCovMethod(x, p, outs, "arcov",
+                   [](keel::ArrayRef<keel::f64> xv, keel::i32 ord, keel::Allocator *a) {
+                       return stem::signal::arcov(xv, ord, a);
+                   }, mr);
+}
+
+void armcov(const Value &x, const Value &p, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+{
+    runArCovMethod(x, p, outs, "armcov",
+                   [](keel::ArrayRef<keel::f64> xv, keel::i32 ord, keel::Allocator *a) {
+                       return stem::signal::armcov(xv, ord, a);
+                   }, mr);
+}
+
+void prony(const Value &h, const Value &nbVal, const Value &naVal,
+           keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+{
+    argcheck::checkNargout(outs.size(), 2u, "prony");
+    const keel::i32 nb = argcheck::expectedInteger(argcheck::expectedReal(nbVal, 2, "nb", "prony"), 2, "nb", "prony");
+    const keel::i32 na = (!naVal.isUnset() && !naVal.isEmpty())
+        ? argcheck::expectedInteger(argcheck::expectedReal(naVal, 3, "na", "prony"), 3, "na", "prony")
+        : nb;
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const auto hv = h.viewDouble(scratch);
+    auto tfOpt = stem::signal::prony(hv, nb, na, scratch.allocator());
+    const stem::signal::TfResult tf =
+        tfOpt.is_ok() ? keel::move(*tfOpt) : stem::signal::TfResult(scratch.allocator());
+    outs[0] = Value::fromRow(tf.b.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = Value::fromRow(tf.a.as_ref(), mr);
+}
+
+void stmcb(const Value &x, const Value &qOrU, const Value &p, const Value &arg4,
+           const Value &arg5, const Value &arg6, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+{
+    argcheck::checkNargout(outs.size(), 2u, "stmcb");
+    const bool twoSignal = !arg4.isUnset() && ((!qOrU.isScalar() && !qOrU.isEmpty()) || !arg6.isUnset());
+    if (twoSignal) {
+        const keel::i32 nb = argcheck::expectedInteger(argcheck::expectedReal(p, 3, "nb", "stmcb"), 3, "nb", "stmcb");
+        const keel::i32 na = argcheck::expectedInteger(argcheck::expectedReal(arg4, 4, "na", "stmcb"), 4, "na", "stmcb");
+        const keel::i32 niter = (!arg5.isUnset() && !arg5.isEmpty())
+            ? argcheck::expectedPositiveInteger(argcheck::expectedReal(arg5, 5, "niter", "stmcb"), 5, "niter", "stmcb")
+            : 5;
+        runStmcbCore(x, qOrU, nb, na, niter, arg6, outs, mr);
+        return;
+    }
+    const keel::i32 nb = argcheck::expectedInteger(argcheck::expectedReal(qOrU, 2, "nb", "stmcb"), 2, "nb", "stmcb");
+    const keel::i32 na = argcheck::expectedInteger(argcheck::expectedReal(p, 3, "na", "stmcb"), 3, "na", "stmcb");
+    const keel::i32 niter = (!arg4.isUnset() && !arg4.isEmpty())
+        ? argcheck::expectedPositiveInteger(argcheck::expectedReal(arg4, 4, "niter", "stmcb"), 4, "niter", "stmcb")
+        : 5;
+    runStmcbCore(x, Value(), nb, na, niter, arg5, outs, mr);
+}
+
+Value corrmtx(const Value &x, const Value &mVal, const Value &method, keel::Allocator *mr)
+{
+    (void)method;
+    const keel::i32 m = argcheck::expectedPositiveInteger(
+        argcheck::expectedReal(mVal, 2, "m", "corrmtx"), 2, "m", "corrmtx");
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const auto xv = x.viewDouble(scratch);
+    const keel::usize rows = xv.size() + keel::as<keel::usize>(m);
+    const keel::usize cols = keel::as<keel::usize>(m + 1);
+    Value X = Value::matrix(rows, cols, ValueType::DOUBLE, mr);
+    if (rows > 0u && cols > 0u) {
+        (void)stem::signal::corrmtx(
+            xv, m, keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(X.doubleDataMut(), rows * cols), rows, cols));
+    }
+    return X;
+}
+
+Value poly2lsf(const Value &a, keel::Allocator *mr)
+{
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const auto av = a.viewDouble(scratch);
+    const keel::usize lsfLen = (av.size() > 1u) ? (av.size() - 1u) : 0u;
+    Value out = Value::matrix(lsfLen, 1u, ValueType::DOUBLE, mr);
+    if (lsfLen > 0u) {
+        (void)stem::signal::poly2lsf(
+            av, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), lsfLen), scratch.allocator());
+    }
+    return out;
+}
+
+Value lsf2poly(const Value &lsf, keel::Allocator *mr)
+{
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const auto lv = lsf.viewDouble(scratch);
+    const keel::usize aLen = lv.size() + 1u;
+    Value out = Value::matrix(1u, aLen, ValueType::DOUBLE, mr);
+    (void)stem::signal::lsf2poly(
+        lv, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), aLen), scratch.allocator());
+    return out;
+}
+
+void invfreqs(const Value &h, const Value &w, const Value &nb, const Value &na,
+              keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+{
+    (void)opts;
+    runInvFreq(h, w, nb, na, outs, "invfreqs", stem::signal::invfreqs, mr);
+}
+
+void invfreqz(const Value &h, const Value &w, const Value &nb, const Value &na,
+              keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+{
+    (void)opts;
+    runInvFreq(h, w, nb, na, outs, "invfreqz", stem::signal::invfreqz, mr);
+}
+
+} // namespace numkit::signal

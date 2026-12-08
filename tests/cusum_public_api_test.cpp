@@ -4,7 +4,7 @@
 // public typed entry point numkit::signal::cusum (multi-output via the
 // CusumResult struct; optional tmean/tdev as Value::Empty = auto).
 
-#include <numkit/signal/measurements/sig_utils.hpp>
+#include <numkit/signal.hpp>
 #include <numkit/core/standard_engine.hpp>
 
 #include <gtest/gtest.h>
@@ -25,14 +25,15 @@ TEST(CusumPublicApi, StepDetection)
     // explicit tmean=0, tdev=1, climit=2, mshift=1 -> z = x, half_shift = 0.5.
     // Upper sum first exceeds 2 at sample 4 (value 5 - 0.5 = 4.5).
     Value x = cv(e, "[0 0 0 5 5 5 5 5]", "x");
-    signal::CusumResult r =
-        signal::cusum(x, 2.0, 1.0, cv(e, "0", "tm"), cv(e, "1", "td"), e.allocator());
-    ASSERT_EQ(r.iupper.numel(), 1u);
-    EXPECT_DOUBLE_EQ(r.iupper.toScalar(), 4.0);
-    EXPECT_EQ(r.ilower.numel(), 0u); // no downward detection
-    ASSERT_EQ(r.uppersum.numel(), 8u);
-    EXPECT_DOUBLE_EQ(r.uppersum.doubleData()[0], 0.0);
-    EXPECT_DOUBLE_EQ(r.uppersum.doubleData()[3], 4.5);
+    auto [iupper, ilower, uppersum, lowersum] = signal::cusum<4>(
+        x, Value::scalar(2.0), Value::scalar(1.0),
+        cv(e, "0", "tm"), cv(e, "1", "td"), Value(), e.allocator());
+    ASSERT_EQ(iupper.numel(), 1u);
+    EXPECT_DOUBLE_EQ(iupper.toScalar(), 4.0);
+    EXPECT_EQ(ilower.numel(), 0u); // no downward detection
+    ASSERT_EQ(uppersum.numel(), 8u);
+    EXPECT_DOUBLE_EQ(uppersum.doubleData()[0], 0.0);
+    EXPECT_DOUBLE_EQ(uppersum.doubleData()[3], 4.5);
 }
 
 TEST(CusumPublicApi, DefaultsConstantSignal)
@@ -41,8 +42,8 @@ TEST(CusumPublicApi, DefaultsConstantSignal)
     // all defaults (climit=5, mshift=1, tmean/tdev auto), mr default.
     // A constant signal has zero deviation -> no detection.
     Value x = cv(e, "ones(1,30)", "x");
-    signal::CusumResult r = signal::cusum(x);
-    EXPECT_EQ(r.iupper.numel(), 0u);
-    EXPECT_EQ(r.ilower.numel(), 0u);
-    EXPECT_EQ(r.uppersum.numel(), 30u);
+    auto [iupper, ilower, uppersum, lowersum] = signal::cusum<4>(x);
+    EXPECT_EQ(iupper.numel(), 0u);
+    EXPECT_EQ(ilower.numel(), 0u);
+    EXPECT_EQ(uppersum.numel(), 30u);
 }
