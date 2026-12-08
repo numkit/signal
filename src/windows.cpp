@@ -72,7 +72,7 @@ Value buildSimpleWindow(const Value &lVal, const Value &opt1, const Value &opt2,
         fillSym(tmp.as_mut_ref());
         keel::copy_n(tmp.data(), L, out.doubleDataMut());
     }
-    return ops::narrowDoubleToSingleIf(keel::move(out), wantSingle, mr);
+    return sys::narrowDoubleToSingleIf(keel::move(out), wantSingle, mr);
 }
 
 keel::f64 checkRealParam(const Value &v, keel::i32 argPos, const char *name,
@@ -231,7 +231,7 @@ Value chebwin(const Value &l, const Value &rVal, const Value &opt, keel::Allocat
                                      scratch.allocator());
     if (err.is_err())
         throw Error("chebwin: invalid parameters", 0, 0, "chebwin", "", "numkit:chebwin:invalidInput");
-    return ops::narrowDoubleToSingleIf(keel::move(out), wantSingle, mr);
+    return sys::narrowDoubleToSingleIf(keel::move(out), wantSingle, mr);
 }
 
 Value taylorwin(const Value &l, const Value &nbarVal, const Value &sllVal, keel::Allocator *mr)

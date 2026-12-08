@@ -4,17 +4,24 @@
 
 #pragma once
 
+#include <keel/arena.h>
+#include <keel/array.h>
+#include <keel/complex.h>
 #include <keel/core.h>
 #include <keel/format.h>
 #include <keel/memory.h>
+#include <keel/ref.h>
 #include <keel/string.h>
+#include <keel/tuple.h>
+#include <keel/vmath.h>
+#include <stem/poly.h>
 
-#include <numkit/ops/coercions.hpp>
-#include <numkit/ops/helpers.hpp>
+#include <numkit/sys/coercions.hpp>
 #include <numkit/sys/plugin.hpp>
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
+#include <numkit/value/value_factory.hpp>
 #include <numkit/value/value_type.hpp>
 
 namespace numkit::signal::detail {
@@ -51,6 +58,70 @@ void cloneObjectMethod(Value &self, keel::ArrayRef<Value>, keel::usize,
     keel::Allocator *mr = allocOf(ctx);
     if (const ObjectState *os = self.objectStateConst())
         outs[0] = Value::object(ClassName, os->deepCopy(mr), true, mr);
+}
+
+inline keel::Array<keel::f64> readPolyAsDouble(const Value &p, const char *fn, keel::Allocator *mr)
+{
+    argcheck::ArgVoice voice;
+    voice.notReal = "complex";
+    argcheck::require(p, fn, "p", 1,
+                      argcheck::kRealNumeric | argcheck::ClsLog | argcheck::ClsChr,
+                      argcheck::Attr::Real, voice);
+    if (!p.dims().isVector() && !p.isScalar() && !p.isEmpty())
+        throw Error(keel::format("{}: argument must be a vector", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:notVector", fn));
+    return p.toDoubleArray(mr);
+}
+
+inline keel::Array<keel::c64> readVecAsComplex(const Value &v, const char *fn, keel::Allocator *mr)
+{
+    if (!v.dims().isVector() && !v.isScalar() && !v.isEmpty())
+        throw Error(keel::format("{}: argument must be a vector", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:notVector", fn));
+    return v.toComplexArray(mr);
+}
+
+inline Value realColIfFlat(const keel::c64 *v, keel::usize n, keel::Allocator *mr)
+{
+    if (!stem::poly::has_significant_imag(keel::ArrayRef<keel::c64>(v, n))) {
+        Value out = Value::matrixUninit(n, 1u, ValueType::DOUBLE, mr);
+        if (n > 0u) keel::vmath::real(v, out.doubleDataMut(), n);
+        return out;
+    }
+    return Value::fromCol(keel::ArrayRef<keel::c64>(v, n), mr);
+}
+
+inline keel::Tuple<Value, Value, Value>
+polyTf2Zp(const Value &b, const Value &a, keel::Allocator *mr)
+{
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    auto bv = readPolyAsDouble(b, "tf2zp", scratch.allocator());
+    auto av = readPolyAsDouble(a, "tf2zp", scratch.allocator());
+    auto res = stem::poly::tf2zp(bv.as_ref(), av.as_ref(), scratch.allocator());
+    if (!res.is_ok()) {
+        if (res.error().code == keel::ErrorCode::InvalidArgument)
+            throw Error("tf2zp: leading denominator coefficient must be non-zero",
+                        0, 0, "tf2zp", "", "numkit:tf2zp:badDen");
+        throw Error("tf2zp: inputs must not contain NaN or Inf",
+                    0, 0, "tf2zp", "", "numkit:tf2zp:nonFinite");
+    }
+    Value zOut = res->z.empty()
+        ? Value::matrix(0u, 1u, ValueType::DOUBLE, mr)
+        : realColIfFlat(res->z.data(), res->z.size(), mr);
+    return keel::make_tuple(keel::move(zOut),
+                            realColIfFlat(res->p.data(), res->p.size(), mr),
+                            Value::scalar(res->k, mr));
+}
+
+inline keel::Tuple<Value, Value>
+polyZp2Tf(const Value &z, const Value &p, keel::f64 k, keel::Allocator *mr)
+{
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    auto zv = readVecAsComplex(z, "zp2tf", scratch.allocator());
+    auto pv = readVecAsComplex(p, "zp2tf", scratch.allocator());
+    auto res = stem::poly::zp2tf(zv.as_ref(), pv.as_ref(), k, scratch.allocator());
+    return keel::make_tuple(Value::fromRow(res.num.as_ref(), mr),
+                            Value::fromRow(res.den.as_ref(), mr));
 }
 
 void registerDspClasses(PluginContext &ctx);

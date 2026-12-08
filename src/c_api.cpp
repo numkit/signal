@@ -4,7 +4,7 @@
 #include <keel/core.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
-#include <numkit/ops/rng_context.hpp>
+#include <numkit/sys/rng_context.hpp>
 #include <numkit/signal.hpp>
 #include <numkit/signal/c_api.h>
 #include <numkit/sys/lite_context.hpp>
@@ -13,7 +13,7 @@
 #include <exception>
 
 struct numkit_signal_ctx_s {
-    numkit::ops::RngContext rng;
+    numkit::sys::RngContext rng;
     numkit::sys::LitePluginContext ctx;
 
     numkit_signal_ctx_s() : ctx(&rng)

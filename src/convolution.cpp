@@ -105,7 +105,7 @@ Value xcorr2(const Value &a, const Value &bArg, keel::Allocator *mr)
         keel::MatRef<keel::f64>(b.viewDouble(scratch), rB, cB),
         keel::MutMatRef<keel::f64>({out.doubleDataMut(), rOut * cOut}, rOut, cOut),
         scratch.allocator());
-    return ops::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
+    return sys::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
 }
 
 Value finddelay(const Value &x, const Value &y, const Value &maxlagArg, keel::Allocator *mr)

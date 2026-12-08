@@ -8,7 +8,6 @@
 #include <keel/math.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
-#include <numkit/builtin/polyfun.hpp>
 #include <stem/signal.h>
 
 namespace numkit::signal {
@@ -16,7 +15,7 @@ namespace numkit::signal {
 void tf2zpk(const Value &b, const Value &aArg, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     const Value a = detail::defaultDen(aArg, mr);
-    auto [z, p, k] = numkit::builtin::tf2zp(b, a, mr);
+    auto [z, p, k] = detail::polyTf2Zp(b, a, mr);
     if (!outs.empty()) outs[0] = keel::move(z);
     if (outs.size() > 1u) outs[1] = keel::move(p);
     if (outs.size() > 2u) outs[2] = Value::scalar((k.numel() == 0u) ? 0.0 : k.toScalar(), mr);
@@ -84,7 +83,7 @@ void ss2zp(const Value &a, const Value &b, const Value &c, const Value &d,
 void zp2ss(const Value &z, const Value &p, const Value &kArg,
            keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    auto [b, a] = numkit::builtin::zp2tf(z, p, kArg.toScalar(), mr);
+    auto [b, a] = detail::polyZp2Tf(z, p, kArg.toScalar(), mr);
     tf2ss(b, a, outs, mr);
 }
 

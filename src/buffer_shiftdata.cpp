@@ -9,8 +9,7 @@
 #include <keel/memory.h>
 #include <keel/ref.h>
 #include <keel/string.h>
-#include <numkit/builtin/elmat.hpp>
-#include <numkit/ops/value_factory.hpp>
+#include <numkit/value/value_factory.hpp>
 #include <stem/signal.h>
 
 namespace numkit::signal {
@@ -106,10 +105,10 @@ void shiftdata(const Value &x, const Value &dimArg, keel::MutArrayRef<Value> out
         : 0;
 
     if (dim == 0) {
-        auto res = numkit::builtin::shiftdimAuto(x, mr);
-        if (!outs.empty()) outs[0] = keel::move(res.v);
+        auto res = x.shiftdimAuto(mr);
+        if (!outs.empty()) outs[0] = keel::move(res.first);
         if (outs.size() > 1u) outs[1] = Value::matrix(0u, 0u, ValueType::DOUBLE, mr);
-        if (outs.size() > 2u) outs[2] = Value::scalar(keel::as<keel::f64>(res.dropped), mr);
+        if (outs.size() > 2u) outs[2] = Value::scalar(keel::as<keel::f64>(res.second), mr);
         return;
     }
     if (dim < 1)
@@ -120,9 +119,9 @@ void shiftdata(const Value &x, const Value &dimArg, keel::MutArrayRef<Value> out
     keel::Array<keel::i32> perm(scratch.allocator());
     (void)stem::signal::shiftdata_perm(keel::as<keel::usize>(dim), nd, perm, scratch.allocator());
 
-    Value shifted = numkit::builtin::permute(x, perm.as_ref(), mr);
+    Value shifted = x.permute(perm.as_ref(), mr);
     if (!outs.empty()) outs[0] = keel::move(shifted);
-    if (outs.size() > 1u) outs[1] = ops::fromVectorDouble(perm.as_ref(), true, mr);
+    if (outs.size() > 1u) outs[1] = fromVectorDouble(perm.as_ref(), true, mr);
     if (outs.size() > 2u) outs[2] = Value::matrix(0u, 0u, ValueType::DOUBLE, mr);
 }
 
@@ -138,7 +137,7 @@ Value unshiftdata(const Value &x, const Value &perm, const Value &nshifts, keel:
     if (perm.isEmpty()) {
         const keel::f64 ns = nshifts.isEmpty() ? 0.0
             : (nshifts.isComplex() ? nshifts.complexData()[0].real() : nshifts.toScalar());
-        return numkit::builtin::shiftdim(x, -keel::as<keel::i32>(ns), mr);
+        return x.shiftdim(-keel::as<keel::i32>(ns), mr);
     }
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
@@ -148,7 +147,7 @@ Value unshiftdata(const Value &x, const Value &perm, const Value &nshifts, keel:
         throw Error(keel::format("unshiftdata: perm must be a permutation of 1..{}", perm.numel()),
                     0, 0, "unshiftdata", "", "numkit:unshiftdata:badPerm");
     }
-    return numkit::builtin::ipermute(x, permVec.as_ref(), mr);
+    return x.ipermute(permVec.as_ref(), mr);
 }
 
 } // namespace numkit::signal

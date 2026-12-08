@@ -9,7 +9,7 @@
 #include <keel/core.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
-#include <numkit/ops/slice_iter.hpp>
+#include <numkit/value/slice_iter.hpp>
 #include <numkit/value/arg_parser.hpp>
 #include <stem/signal.h>
 
@@ -109,7 +109,7 @@ Value runFwhtCommon(const Value &x, const Value &nArg, const Value &orderingArg,
     if (nOpt != 0u && !keel::is_power_of_two(nOpt))
         throw Error("fwht: transform length must be a power of 2", 0, 0, fn, "", "numkit:fwht:badLength");
 
-    return ops::transformVecOrCols(
+    return transformVecOrCols(
         x, N, mr,
         [&](keel::usize /*c*/, keel::ArrayRef<keel::f64> srcCol,
             keel::MutArrayRef<keel::f64> dstCol, keel::Allocator *sa) {

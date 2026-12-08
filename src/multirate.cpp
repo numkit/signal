@@ -122,7 +122,7 @@ Value decimate(const Value &x, const Value &rArg, const Value &nArg, const Value
     const keel::usize outLen = outRes.is_ok() ? outRes->size() : 0u;
     Value out = sameOrient(x, outLen, ValueType::DOUBLE, mr);
     if (outLen > 0u) keel::copy_n(outRes->data(), outLen, out.doubleDataMut());
-    return ops::narrowDoubleToSingleIf(keel::move(out), xSingle, mr);
+    return sys::narrowDoubleToSingleIf(keel::move(out), xSingle, mr);
 }
 
 void resample(const Value &x, const Value &pArg, const Value &qArg, const Value &nArg,
@@ -167,7 +167,7 @@ void resample(const Value &x, const Value &pArg, const Value &qArg, const Value 
     const stem::signal::ResampleResult res =
         resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::ResampleResult(scratch.allocator());
 
-    Value yOut = ops::narrowDoubleToSingleIf(Value::fromBuffer(
+    Value yOut = sys::narrowDoubleToSingleIf(Value::fromBuffer(
         Dims{x.dims().rows() == 1u ? 1u : res.y.size(), x.dims().rows() == 1u ? res.y.size() : 1u},
         res.y.as_ref(), ValueType::DOUBLE, mr), xSingle, mr);
     if (!outs.empty()) outs[0] = keel::move(yOut);

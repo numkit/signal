@@ -2,7 +2,7 @@
 
 #include "signal_internal.hpp"
 #include <numkit/signal.hpp>
-#include <numkit/builtin/specfun.hpp>
+#include <stem/specfun.h>
 
 #include <keel/algo.h>
 #include <keel/arena.h>
@@ -60,8 +60,8 @@ Value computePeriodogramConf(const Value &pxx, keel::f64 conf, bool realInput, b
     const keel::f64 qHi = alpha / 2.0;
     const keel::f64 c2Lo = -2.0 * keel::log(1.0 - qLo);
     const keel::f64 c2Hi = -2.0 * keel::log(1.0 - qHi);
-    const keel::f64 eLo = numkit::builtin::erfinv(Value::scalar(qLo, mr)).toScalar();
-    const keel::f64 eHi = numkit::builtin::erfinv(Value::scalar(qHi, mr)).toScalar();
+    const keel::f64 eLo = stem::specfun::erfinv(qLo);
+    const keel::f64 eHi = stem::specfun::erfinv(qHi);
     const keel::f64 r2Lo = 2.0 / c2Lo, r2Hi = 2.0 / c2Hi;
     const keel::f64 r1Lo = 1.0 / (2.0 * eLo * eLo), r1Hi = 1.0 / (2.0 * eHi * eHi);
 

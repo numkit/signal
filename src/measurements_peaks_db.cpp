@@ -22,7 +22,7 @@ namespace {
 template <typename FnReal, typename FnCplx>
 Value mapDbTransform(const Value &x, FnReal &&fnReal, FnCplx &&fnCplx, keel::Allocator *mr)
 {
-    Value out = ops::createLike(x, ValueType::DOUBLE, mr);
+    Value out = createLike(x, ValueType::DOUBLE, mr);
     const keel::usize n = x.numel();
     if (n == 0u) return out;
     keel::MutArrayRef<keel::f64> dst(out.doubleDataMut(), n);

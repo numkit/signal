@@ -2,7 +2,7 @@
 
 #include "signal_internal.hpp"
 #include <numkit/signal.hpp>
-#include <numkit/ops/reductions.hpp>
+#include <numkit/sys/reductions.hpp>
 
 #include <keel/algo.h>
 #include <keel/arena.h>
@@ -20,7 +20,7 @@ namespace {
 keel::i32 parseSignalDim(const Value &dimVal, const Value &x, const char *fn)
 {
     const keel::i32 dim = (!dimVal.isUnset() && !dimVal.isEmpty()) ? argcheck::dimArg(dimVal, fn) : 0;
-    return ops::resolveDim(x, dim, fn);
+    return sys::resolveDim(x, dim, fn);
 }
 
 } // namespace
@@ -91,7 +91,7 @@ void cusum(const Value &x, const Value &climitVal, const Value &mshiftVal,
 Value rms(const Value &x, const Value &dim, const Value &nanflag, keel::Allocator *mr)
 {
     (void)nanflag;
-    return ops::applyAlongDim(x, parseSignalDim(dim, x, "rms"),
+    return sys::applyAlongDim(x, parseSignalDim(dim, x, "rms"),
         [](keel::usize, const keel::f64 *slice, keel::usize n) {
             return stem::signal::slice_rms(keel::ArrayRef<keel::f64>(slice, n));
         }, mr);
@@ -99,7 +99,7 @@ Value rms(const Value &x, const Value &dim, const Value &nanflag, keel::Allocato
 
 Value rssq(const Value &x, const Value &dim, keel::Allocator *mr)
 {
-    return ops::applyAlongDim(x, parseSignalDim(dim, x, "rssq"),
+    return sys::applyAlongDim(x, parseSignalDim(dim, x, "rssq"),
         [](keel::usize, const keel::f64 *slice, keel::usize n) {
             return stem::signal::slice_rssq(keel::ArrayRef<keel::f64>(slice, n));
         }, mr);
@@ -107,7 +107,7 @@ Value rssq(const Value &x, const Value &dim, keel::Allocator *mr)
 
 Value peak2peak(const Value &x, const Value &dim, keel::Allocator *mr)
 {
-    return ops::applyAlongDim(x, parseSignalDim(dim, x, "peak2peak"),
+    return sys::applyAlongDim(x, parseSignalDim(dim, x, "peak2peak"),
         [](keel::usize, const keel::f64 *slice, keel::usize n) {
             return stem::signal::slice_peak2peak(keel::ArrayRef<keel::f64>(slice, n));
         }, mr);
@@ -115,7 +115,7 @@ Value peak2peak(const Value &x, const Value &dim, keel::Allocator *mr)
 
 Value peak2rms(const Value &x, const Value &dim, keel::Allocator *mr)
 {
-    return ops::applyAlongDim(x, parseSignalDim(dim, x, "peak2rms"),
+    return sys::applyAlongDim(x, parseSignalDim(dim, x, "peak2rms"),
         [](keel::usize, const keel::f64 *slice, keel::usize n) {
             return stem::signal::slice_peak2rms(keel::ArrayRef<keel::f64>(slice, n));
         }, mr);

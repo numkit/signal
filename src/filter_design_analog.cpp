@@ -9,7 +9,6 @@
 #include <keel/core.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
-#include <numkit/builtin/polyfun.hpp>
 #include <stem/signal.h>
 
 namespace numkit::signal {
@@ -61,7 +60,7 @@ void dispatchLp2x1(const Value &a, const Value &b, const Value &c, const Value &
         Value zt = res.is_ok() ? packComplexCol(res->z.as_ref(), scratch.allocator()) : Value::matrix(0u, 0u, ValueType::DOUBLE, scratch.allocator());
         Value pt = res.is_ok() ? packComplexCol(res->p.as_ref(), scratch.allocator()) : Value::matrix(0u, 0u, ValueType::DOUBLE, scratch.allocator());
         const keel::f64 kt = res.is_ok() ? res->k : 1.0;
-        auto [bt, at] = numkit::builtin::zp2tf(zt, pt, kt, mr);
+        auto [bt, at] = detail::polyZp2Tf(zt, pt, kt, mr);
         bt = stripLeadingExactZeros(bt, mr);
         if (!outs.empty()) outs[0] = keel::move(bt);
         if (outs.size() > 1u) outs[1] = keel::move(at);
@@ -87,7 +86,7 @@ void dispatchLp2x2(const char *fnName, const Value &a, const Value &b, const Val
         Value zt = res.is_ok() ? packComplexCol(res->z.as_ref(), scratch.allocator()) : Value::matrix(0u, 0u, ValueType::DOUBLE, scratch.allocator());
         Value pt = res.is_ok() ? packComplexCol(res->p.as_ref(), scratch.allocator()) : Value::matrix(0u, 0u, ValueType::DOUBLE, scratch.allocator());
         const keel::f64 kt = res.is_ok() ? res->k : 1.0;
-        auto [bt, at] = numkit::builtin::zp2tf(zt, pt, kt, mr);
+        auto [bt, at] = detail::polyZp2Tf(zt, pt, kt, mr);
         bt = stripLeadingExactZeros(bt, mr);
         if (!outs.empty()) outs[0] = keel::move(bt);
         if (outs.size() > 1u) outs[1] = keel::move(at);

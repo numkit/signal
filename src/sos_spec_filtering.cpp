@@ -24,7 +24,7 @@ keel::MatRef<keel::f64> prepareSos(const Value &sos, Value &sosD, keel::StringRe
         throw Error(keel::format("{}: sos matrix must be DOUBLE or SINGLE", fn),
                     0, 0, fn, "", keel::format("numkit:{}:sosType", fn));
 
-    sosD = ops::widenSingleToDouble(sos, mr);
+    sosD = sys::widenSingleToDouble(sos, mr);
     const keel::usize L = sosD.dims().rows();
     keel::MatRef<keel::f64> sosMat(keel::ArrayRef<keel::f64>(sosD.doubleData(), L * 6u), L, 6u);
     if (stem::signal::sos_has_zero_a0(sosMat))
@@ -141,18 +141,18 @@ Value sosfilt(const Value &sos, const Value &x, const Value &dim, keel::Allocato
     if (x.isEmpty())
         return createLike(x, anySingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
 
-    Value xD = ops::widenSingleToDouble(x, mr);
+    Value xD = sys::widenSingleToDouble(x, mr);
     Value out = createLike(x, ValueType::DOUBLE, mr);
     if (xD.dims().isVector()) {
         const keel::usize n = xD.numel();
         (void)stem::signal::sosfilt(sosMat, {xD.doubleData(), n}, {out.doubleDataMut(), n}, mr);
-        return ops::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
+        return sys::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
     }
     const keel::usize r = xD.dims().rows(), c = xD.dims().cols();
     (void)stem::signal::sosfilt_cols(
         sosMat, keel::MatRef<keel::f64>({xD.doubleData(), r * c}, r, c),
         keel::MutMatRef<keel::f64>({out.doubleDataMut(), r * c}, r, c), mr);
-    return ops::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
+    return sys::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
 }
 
 Value sosfiltfilt(const Value &sos, const Value &x, keel::Allocator *mr)
@@ -169,18 +169,18 @@ Value sosfiltfilt(const Value &sos, const Value &x, keel::Allocator *mr)
     if (x.isEmpty())
         return createLike(x, anySingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
 
-    Value xD = ops::widenSingleToDouble(x, mr);
+    Value xD = sys::widenSingleToDouble(x, mr);
     Value out = createLike(x, ValueType::DOUBLE, mr);
     if (xD.dims().isVector()) {
         const keel::usize n = xD.numel();
         (void)stem::signal::sosfiltfilt(sosMat, {xD.doubleData(), n}, {out.doubleDataMut(), n}, mr);
-        return ops::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
+        return sys::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
     }
     const keel::usize r = xD.dims().rows(), c = xD.dims().cols();
     (void)stem::signal::sosfiltfilt_cols(
         sosMat, keel::MatRef<keel::f64>({xD.doubleData(), r * c}, r, c),
         keel::MutMatRef<keel::f64>({out.doubleDataMut(), r * c}, r, c), mr);
-    return ops::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
+    return sys::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
 }
 
 Value lowpass(const Value &x, const Value &fpass, keel::ArrayRef<Value> opts, keel::Allocator *mr)
