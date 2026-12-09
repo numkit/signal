@@ -4,9 +4,9 @@
 //   db / db2mag / mag2db / db2pow / pow2db
 //   rms / rssq / peak2peak / peak2rms
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <keel/math.h>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <cmath>
 #include <gtest/gtest.h>
 

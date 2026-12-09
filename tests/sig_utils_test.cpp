@@ -3,7 +3,7 @@
 // Regression guard for cycle 5 signal utilities: seqperiod /
 // zerocrossrate / cusum.
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

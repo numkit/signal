@@ -2,9 +2,9 @@
 //
 // Tests for E2: dftmtx / bitrevorder / dst / idst / rceps / cceps / icceps.
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <keel/math.h>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <cmath>
 #include <gtest/gtest.h>
 

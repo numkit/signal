@@ -9,8 +9,8 @@
 //       times, lower/upper reference levels).
 // Expected values from MATLAB R2025b.
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

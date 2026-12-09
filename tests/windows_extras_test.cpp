@@ -4,8 +4,8 @@
 //   triang, tukeywin, flattopwin, gausswin, chebwin, parzenwin,
 //   nuttallwin, taylorwin, blackmanharris, bohmanwin, barthannwin.
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <cmath>
 #include <gtest/gtest.h>
 

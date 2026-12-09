@@ -1,8 +1,8 @@
 // toolboxes/signal/tests/hilbert_test.cpp
 // — sign convention fix.
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

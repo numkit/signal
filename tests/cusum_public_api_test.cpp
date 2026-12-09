@@ -5,7 +5,7 @@
 // CusumResult struct; optional tmean/tdev as Value::Empty = auto).
 
 #include <numkit/signal.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 
 #include <gtest/gtest.h>
 

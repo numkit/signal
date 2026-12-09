@@ -4,8 +4,8 @@
 // sgolayfilt() applied to vectors.
 
 #include <keel/math.h>
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 
 #include <gtest/gtest.h>
 

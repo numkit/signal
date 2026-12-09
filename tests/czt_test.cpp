@@ -5,8 +5,8 @@
 // path matching fft(x, m), and (c) the full 4-arg general chirp.
 // MATLAB fingerprints captured from R2025b probe.
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 class CztTest : public ::testing::Test

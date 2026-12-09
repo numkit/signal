@@ -1,8 +1,8 @@
 // tests/filter_design_test.cpp
 
 #include <keel/math.h>
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <cmath>
 #include <gtest/gtest.h>
 

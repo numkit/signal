@@ -4,7 +4,7 @@
 // R2025b on the 3 supported AM-family modes (~2e-3 diff in filtfilt
 // edge handling).
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <keel/math.h>
 #include <gtest/gtest.h>
 

@@ -3,7 +3,7 @@
 // Regression guard for kaiserord (Phase 4.5).
 // Bit-equal MATLAB R2025b.
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

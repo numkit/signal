@@ -8,8 +8,8 @@
 // 14 verified bit-identical MATLAB R2025b; 6 deferred with separate specs
 // notes for default-NFFT or boundary-handling gaps.
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

@@ -3,7 +3,7 @@
 // Regression guard for signal/iscola — COLA-compliance check.
 // Fingerprints from MATLAB R2025b.
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 class IscolaTest : public ::testing::Test

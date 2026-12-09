@@ -3,7 +3,7 @@
 // Regression guard for ctf2zp + scaleFilterSections (Phase 4.11).
 // Bit-equal MATLAB R2025b.
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

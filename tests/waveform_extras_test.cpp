@@ -3,8 +3,8 @@
 // Tests for package A4 (waveform_generation extras):
 //   square, sawtooth, sinc, gmonopuls, diric.
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <cmath>
 #include <gtest/gtest.h>
 

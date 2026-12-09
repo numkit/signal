@@ -6,8 +6,8 @@
 // multiply-accumulate (full[n] = sum_k a[k]*b[n-k]), NOT a real/imag split.
 // 'full' / 'same' / 'valid' trims all carry through. MATLAB R2025b.
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 class ConvComplexTest : public ::testing::Test

@@ -4,7 +4,7 @@
 //   binmask2sigroi / sigroi2binmask / extendsigroi / shortensigroi /
 //   mergesigroi / removesigroi / extractsigroi / sigrangebinmask.
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

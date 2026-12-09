@@ -4,8 +4,8 @@
 // R2025b — `sin(2π·0.05·n)` over 512 samples with a hann(64, 'periodic')
 // analysis window, 50% overlap, FFTLength 64.
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 class StftTest : public ::testing::Test

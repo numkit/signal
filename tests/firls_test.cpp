@@ -3,7 +3,7 @@
 // Regression guard for signal::firls (Type-I least-squares FIR design).
 // Hardcoded expected values captured from MATLAB R2025b parity probe.
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

@@ -2,7 +2,7 @@
 //
 // Regression guard for ellipord (Phase 4.6). Bit-equal MATLAB R2025b.
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

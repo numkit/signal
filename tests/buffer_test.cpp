@@ -3,7 +3,7 @@
 // Regression guard for signal/buffer (Phase 4.1 of audio extension sweep).
 // Bit-equal MATLAB R2025b on all 6 documented variants.
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

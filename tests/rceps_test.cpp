@@ -8,8 +8,8 @@
 // The fix also runs cceps/icceps at the exact length (no padding garbage),
 // preserving the existing power-of-two parity.
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <numkit/signal.hpp>
 #include <gtest/gtest.h>
 

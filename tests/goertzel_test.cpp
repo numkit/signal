@@ -6,8 +6,8 @@
 // builds the default ind vector on the per-call ScratchArena and
 // dispatches into the same kernel.
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

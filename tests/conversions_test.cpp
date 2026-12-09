@@ -3,8 +3,8 @@
 // Tests for D3 — filter form conversions:
 //   sos2tf / sos2zp / tf2zpk + tf↔ss + sos↔ss + zpk↔ss.
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <cmath>
 #include <gtest/gtest.h>
 

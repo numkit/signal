@@ -7,7 +7,7 @@
 // design MATLAB-independently (the realised frequency response matches
 // the request, and the filter is linear-phase / symmetric).
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

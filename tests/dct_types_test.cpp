@@ -5,8 +5,8 @@
 // default). Type 1 and Type 4 are self-inverse; Type 2 and Type 3 are
 // each other's inverse. Expected values from MATLAB R2025b.
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

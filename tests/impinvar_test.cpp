@@ -7,7 +7,7 @@
 // a^{(m-1)}), partial fractions with multiplicity, impulse-invariant Eulerian
 // z-kernel. Bit-equal MATLAB R2025b.
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

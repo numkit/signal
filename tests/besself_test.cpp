@@ -5,8 +5,8 @@
 // MATLAB besself is ALWAYS analog (no digital Bessel), so besself now forces
 // the analog path. Reference coefficients: MATLAB R2025b.
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

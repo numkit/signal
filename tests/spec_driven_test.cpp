@@ -2,9 +2,9 @@
 //
 // Tests for D2 — spec-driven filters: lowpass / highpass / bandpass / bandstop.
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <keel/math.h>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <cmath>
 #include <gtest/gtest.h>
 

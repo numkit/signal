@@ -2,7 +2,7 @@
 //
 // Regression guard for cell2sos (Phase 4.10). Bit-equal MATLAB R2025b.
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

@@ -9,7 +9,7 @@
 // every root inside the unit circle while preserving the magnitude-
 // response shape).
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

@@ -6,8 +6,8 @@
 // detection at band edges, multiple-exchange alternation merge,
 // barycentric Lagrange interpolation, inverse-DCT-I reconstruction).
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 class FirpmTest : public ::testing::Test

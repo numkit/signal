@@ -7,8 +7,8 @@
 // real/imag split. Covers FIR/IIR, complex b/a taps, zi, [y,zf], matrix.
 // MATLAB R2025b reference values.
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 class FilterComplexTest : public ::testing::Test

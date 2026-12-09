@@ -6,8 +6,8 @@
 // (2-D delegating to fft2-equivalent, 3-D pages, sz override, round-trip
 // identity) rather than re-testing the FFT kernel itself.
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 class FftnTest : public ::testing::Test

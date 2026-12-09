@@ -10,8 +10,8 @@
 // (16 verified; 1 deferred — freqs returns scalar where MATLAB returns
 // length-N vector).
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

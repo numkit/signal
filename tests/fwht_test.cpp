@@ -2,7 +2,7 @@
 //
 // Regression guard for signal/fwht + ifwht. Fingerprints from MATLAB R2025b.
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 class FwhtTest : public ::testing::Test

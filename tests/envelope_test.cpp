@@ -8,8 +8,8 @@
 //   yu      = envelope(x, n)                -- == envelope(x, n, 'analytic')
 // All hardcoded values verified bit-identical against MATLAB R2025b's envelope.m.
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;
