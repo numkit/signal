@@ -251,14 +251,14 @@ void stft(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> o
     const bool anySingle = (x.type() == ValueType::SINGLE) || (!window.isUnset() && window.type() == ValueType::SINGLE);
     outs[0] = keel::move(S);
     if (outs.size() > 1u)
-        outs[1] = sys::narrowDoubleToSingleIf(buildStftFreqAxis(NFFT, rng, fsGiven, fs, mr), anySingle, mr);
+        outs[1] = numkit::narrowDoubleToSingleIf(buildStftFreqAxis(NFFT, rng, fsGiven, fs, mr), anySingle, mr);
     if (outs.size() > 2u) {
         const keel::f64 tscale = fsGiven ? fs : 1.0;
         Value T = Value::matrix(K, 1u, ValueType::DOUBLE, mr);
         stem::signal::lin_grid(0.5 * keel::as<keel::f64>(M) / tscale,
                                keel::as<keel::f64>(hop) / tscale,
                                keel::MutArrayRef<keel::f64>(T.doubleDataMut(), K));
-        outs[2] = sys::narrowDoubleToSingleIf(keel::move(T), anySingle, mr);
+        outs[2] = numkit::narrowDoubleToSingleIf(keel::move(T), anySingle, mr);
     }
 }
 

@@ -16,7 +16,7 @@
 #include <keel/vmath.h>
 #include <stem/poly.h>
 
-#include <numkit/sys/coercions.hpp>
+#include <numkit/value/coercions.hpp>
 #include <numkit/sys/plugin.hpp>
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>

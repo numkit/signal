@@ -121,7 +121,7 @@ Value polyscale(const Value &p, const Value &scale, keel::Allocator *mr)
         scale.viewDouble(scratch),
         keel::MutMatRef<keel::f64>({out.doubleDataMut(), total}, m, n),
         scratch.allocator());
-    return sys::narrowDoubleToSingleIf(keel::move(out), pSingle, mr);
+    return numkit::narrowDoubleToSingleIf(keel::move(out), pSingle, mr);
 }
 
 Value polystab(const Value &a, keel::Allocator *mr)
@@ -143,7 +143,7 @@ Value polystab(const Value &a, keel::Allocator *mr)
 
     keel::Array<keel::f64> res(scratch.allocator());
     (void)stem::signal::polystab_trim(a.viewDouble(scratch), res, scratch.allocator());
-    return sys::narrowDoubleToSingleIf(Value::fromRow(res.as_ref(), mr), aSingle, mr);
+    return numkit::narrowDoubleToSingleIf(Value::fromRow(res.as_ref(), mr), aSingle, mr);
 }
 
 } // namespace numkit::signal

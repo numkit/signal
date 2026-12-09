@@ -50,7 +50,7 @@ Value roisToValue(keel::ArrayRef<stem::signal::SigRoi> rois, bool narrowSingle, 
         stem::signal::sigroi_to_col_pairs(
             rois, keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(out.doubleDataMut(), m * 2u), m, 2u));
     }
-    return sys::narrowDoubleToSingleIf(keel::move(out), narrowSingle, mr);
+    return numkit::narrowDoubleToSingleIf(keel::move(out), narrowSingle, mr);
 }
 
 Value allocLogicalLike(const Value &x, keel::Allocator *mr)

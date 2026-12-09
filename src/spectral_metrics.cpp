@@ -48,7 +48,7 @@ Value bandpowerPsdImpl(const Value &pxx, const Value &f, const Value &freqrange,
     } else {
         pwr = stem::signal::bandpower_psd(pv, fv).value_or(0.0);
     }
-    return sys::narrowDoubleToSingleIf(Value::scalar(pwr, mr), anySingle, mr);
+    return numkit::narrowDoubleToSingleIf(Value::scalar(pwr, mr), anySingle, mr);
 }
 
 template <typename KernelFn>
@@ -95,12 +95,12 @@ Value bandpower(const Value &x, const Value &arg2, const Value &arg3, const Valu
     argcheck::requireFloat(x, "bandpower", "x", 1);
     if (arg2.isUnset() || arg2.isEmpty()) {
         const keel::usize n = x.numel();
-        if (n == 0u) return sys::narrowDoubleToSingleIf(Value::scalar(0.0, mr), xSingle, mr);
+        if (n == 0u) return numkit::narrowDoubleToSingleIf(Value::scalar(0.0, mr), xSingle, mr);
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         const keel::f64 s = x.isComplex()
             ? stem::signal::sum_norm_squares(x.viewComplex(scratch))
             : stem::signal::sum_squares(x.viewDouble(scratch));
-        return sys::narrowDoubleToSingleIf(Value::scalar(s / keel::as<keel::f64>(n), mr), xSingle, mr);
+        return numkit::narrowDoubleToSingleIf(Value::scalar(s / keel::as<keel::f64>(n), mr), xSingle, mr);
     }
 
     if (arg3.isUnset() || arg3.isEmpty())
@@ -133,7 +133,7 @@ Value bandpower(const Value &x, const Value &arg2, const Value &arg3, const Valu
         pwr = stem::signal::bandpower_time(x.viewDouble(scratch), fsv, fLo, fHi,
                                            scratch.allocator()).value_or(0.0);
     }
-    return sys::narrowDoubleToSingleIf(Value::scalar(pwr, mr), xSingle, mr);
+    return numkit::narrowDoubleToSingleIf(Value::scalar(pwr, mr), xSingle, mr);
 }
 
 Value meanfreq(const Value &x, const Value &arg2, const Value &arg3, const Value &arg4,

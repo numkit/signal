@@ -113,7 +113,7 @@ Value decimate(const Value &x, const Value &rArg, const Value &nArg, const Value
         Value out = createLike(yr, ValueType::COMPLEX, mr);
         stem::signal::interleave_complex({yr.doubleData(), yr.numel()}, {yi.doubleData(), yi.numel()},
                                          {out.complexDataMut(), out.numel()});
-        return sys::narrowDoubleToSingleIf(keel::move(out), x.type() == ValueType::COMPLEX_SINGLE, mr);
+        return numkit::narrowDoubleToSingleIf(keel::move(out), x.type() == ValueType::COMPLEX_SINGLE, mr);
     }
 
     const bool xSingle = (x.type() == ValueType::SINGLE);
@@ -122,7 +122,7 @@ Value decimate(const Value &x, const Value &rArg, const Value &nArg, const Value
     const keel::usize outLen = outRes.is_ok() ? outRes->size() : 0u;
     Value out = sameOrient(x, outLen, ValueType::DOUBLE, mr);
     if (outLen > 0u) keel::copy_n(outRes->data(), outLen, out.doubleDataMut());
-    return sys::narrowDoubleToSingleIf(keel::move(out), xSingle, mr);
+    return numkit::narrowDoubleToSingleIf(keel::move(out), xSingle, mr);
 }
 
 void resample(const Value &x, const Value &pArg, const Value &qArg, const Value &nArg,
@@ -156,7 +156,7 @@ void resample(const Value &x, const Value &pArg, const Value &qArg, const Value 
         Value yOut = createLike(yr, ValueType::COMPLEX, mr);
         stem::signal::interleave_complex({yr.doubleData(), yr.numel()}, {yi.doubleData(), yi.numel()},
                                          {yOut.complexDataMut(), yOut.numel()});
-        if (!outs.empty()) outs[0] = sys::narrowDoubleToSingleIf(keel::move(yOut), x.type() == ValueType::COMPLEX_SINGLE, mr);
+        if (!outs.empty()) outs[0] = numkit::narrowDoubleToSingleIf(keel::move(yOut), x.type() == ValueType::COMPLEX_SINGLE, mr);
         if (outs.size() > 1u) outs[1] = keel::move(bVal);
         return;
     }
@@ -167,7 +167,7 @@ void resample(const Value &x, const Value &pArg, const Value &qArg, const Value 
     const stem::signal::ResampleResult res =
         resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::ResampleResult(scratch.allocator());
 
-    Value yOut = sys::narrowDoubleToSingleIf(Value::fromBuffer(
+    Value yOut = numkit::narrowDoubleToSingleIf(Value::fromBuffer(
         Dims{x.dims().rows() == 1u ? 1u : res.y.size(), x.dims().rows() == 1u ? res.y.size() : 1u},
         res.y.as_ref(), ValueType::DOUBLE, mr), xSingle, mr);
     if (!outs.empty()) outs[0] = keel::move(yOut);

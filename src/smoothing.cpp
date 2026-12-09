@@ -66,7 +66,7 @@ Value medfilt1(const Value &x, const Value &nArg, const Value &blksz, const Valu
 
     const bool xSingle = (x.type() == ValueType::SINGLE);
     Value r = createLike(x, ValueType::DOUBLE, mr);
-    if (x.numel() == 0u) return sys::narrowDoubleToSingleIf(keel::move(r), xSingle, mr);
+    if (x.numel() == 0u) return numkit::narrowDoubleToSingleIf(keel::move(r), xSingle, mr);
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto xv = x.viewDouble(scratch);
@@ -81,7 +81,7 @@ Value medfilt1(const Value &x, const Value &nArg, const Value &blksz, const Valu
             keel::MutMatRef<keel::f64>({r.doubleDataMut(), total}, R, ncols),
             scratch.allocator());
     }
-    return sys::narrowDoubleToSingleIf(keel::move(r), xSingle, mr);
+    return numkit::narrowDoubleToSingleIf(keel::move(r), xSingle, mr);
 }
 
 Value fillgaps(const Value &x, const Value &maxlenArg, const Value &orderArg, keel::Allocator *mr)
@@ -134,7 +134,7 @@ Value fillgaps(const Value &x, const Value &maxlenArg, const Value &orderArg, ke
             keel::MatRef<keel::c64>(x.viewComplex(scratch), nrows, ncols), maxlen, order,
             keel::MutMatRef<keel::c64>({r.complexDataMut(), total}, nrows, ncols),
             scratch.allocator());
-        return sys::narrowDoubleToSingleIf(keel::move(r), x.type() == ValueType::COMPLEX_SINGLE, mr);
+        return numkit::narrowDoubleToSingleIf(keel::move(r), x.type() == ValueType::COMPLEX_SINGLE, mr);
     }
 
     const bool xSingle = (x.type() == ValueType::SINGLE);
@@ -143,7 +143,7 @@ Value fillgaps(const Value &x, const Value &maxlenArg, const Value &orderArg, ke
         keel::MatRef<keel::f64>(x.viewDouble(scratch), nrows, ncols), maxlen, order,
         keel::MutMatRef<keel::f64>({r.doubleDataMut(), total}, nrows, ncols),
         scratch.allocator());
-    return sys::narrowDoubleToSingleIf(keel::move(r), xSingle, mr);
+    return numkit::narrowDoubleToSingleIf(keel::move(r), xSingle, mr);
 }
 
 void sgolay(const Value &orderArg, const Value &framelenArg, const Value &weightsArg,

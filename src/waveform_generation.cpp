@@ -181,7 +181,7 @@ Value modulate(const Value &x, const Value &fcArg, const Value &fsArg,
                                  fc, fs, km, optScalar,
                                  keel::MutMatRef<keel::f64>({out.doubleDataMut(), len * cols}, len, cols),
                                  scratch.allocator());
-    return sys::narrowDoubleToSingleIf(keel::move(out), xSingle, mr);
+    return numkit::narrowDoubleToSingleIf(keel::move(out), xSingle, mr);
 }
 
 Value demod(const Value &y, const Value &fcArg, const Value &fsArg,
@@ -207,7 +207,7 @@ Value demod(const Value &y, const Value &fcArg, const Value &fsArg,
                               fc, fs, km, optScalar,
                               keel::MutMatRef<keel::f64>({out.doubleDataMut(), len * cols}, len, cols),
                               scratch.allocator());
-    return sys::narrowDoubleToSingleIf(keel::move(out), ySingle, mr);
+    return numkit::narrowDoubleToSingleIf(keel::move(out), ySingle, mr);
 }
 
 Value rectpuls(const Value &t, const Value &wArg, keel::Allocator *mr)
