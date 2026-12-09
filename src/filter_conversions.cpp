@@ -20,7 +20,8 @@ namespace {
 keel::Array<keel::c64> readZpkCoeffs(const Value &v, const char *fn, keel::Allocator *mr)
 {
     if (v.isEmpty()) return keel::Array<keel::c64>(mr);
-    if (v.type() != ValueType::COMPLEX && v.type() != ValueType::DOUBLE && v.type() != ValueType::SINGLE)
+    if (v.type() != ValueType::COMPLEX && v.type() != ValueType::COMPLEX_SINGLE &&
+        v.type() != ValueType::DOUBLE && v.type() != ValueType::SINGLE)
         throw Error(keel::format("{}: zeros/poles must be double, single, or complex vectors", fn),
                     0, 0, fn, "", keel::format("numkit:{}:inputType", fn));
     return v.toComplexArray(mr);
@@ -28,7 +29,8 @@ keel::Array<keel::c64> readZpkCoeffs(const Value &v, const char *fn, keel::Alloc
 
 keel::Array<keel::c64> readTfCoeffs(const Value &v, keel::Allocator *mr)
 {
-    if ((v.type() != ValueType::DOUBLE && v.type() != ValueType::SINGLE && v.type() != ValueType::COMPLEX)
+    if ((v.type() != ValueType::DOUBLE && v.type() != ValueType::SINGLE &&
+         v.type() != ValueType::COMPLEX && v.type() != ValueType::COMPLEX_SINGLE)
         || !v.dims().isVector())
         throw Error("tf2sos: b/a must be DOUBLE, SINGLE, or COMPLEX row/column vectors",
                     0, 0, "tf2sos", "", "numkit:tf2sos:type");
@@ -160,7 +162,7 @@ Value scaleFilterSections(const Value &num, const Value &sv, keel::Allocator *mr
         throw Error("Invalid number of scale values. Specify either a scalar or a vector of length equal to the number of sections + 1.",
                     0, 0, "scaleFilterSections", "", "numkit:scaleFilterSections:invalidNumberOfScaleValues");
     }
-    const bool resComplex = (num.type() == ValueType::COMPLEX) || (sv.type() == ValueType::COMPLEX);
+    const bool resComplex = num.isComplex() || sv.isComplex();
     Value out = Value::matrix(K, Q, resComplex ? ValueType::COMPLEX : ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (resComplex) {

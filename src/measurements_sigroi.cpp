@@ -185,7 +185,7 @@ Value extractsigroi(const Value &x, const Value &roi, const Value &concatArg, ke
     if (concat) {
         if (xComplex) {
             const auto cat = stem::signal::extractsigroi_concat(
-                keel::ArrayRef<keel::c64>(x.complexData(), x.numel()), rois.as_ref(), scratch.allocator());
+                x.viewComplex(scratch), rois.as_ref(), scratch.allocator());
             if (!cat.is_ok() || cat->empty()) return Value::complexMatrix(0u, 1u, mr);
             return Value::fromBuffer(Dims{cat->size(), 1u}, cat->as_ref(), ValueType::COMPLEX, mr);
         }
@@ -197,9 +197,10 @@ Value extractsigroi(const Value &x, const Value &roi, const Value &concatArg, ke
 
     const keel::usize N = rois.size();
     Value out = Value::cell(N, N == 0u ? 0u : 1u, mr);
+    const auto xcv = xComplex ? x.viewComplex(scratch) : keel::ArrayRef<keel::c64>{};
     ExtractRoiCellCtx ctx{
         &out, xComplex, realOutType,
-        xComplex ? x.complexData() : nullptr,
+        xComplex ? xcv.data() : nullptr,
         xComplex ? keel::ArrayRef<keel::f64>{} : x.viewDouble(scratch),
         mr
     };

@@ -164,7 +164,7 @@ Value modulate(const Value &x, const Value &fcArg, const Value &fsArg,
     const keel::f64 fc = carrierArg(fcArg, 2, "Fc", "modulate");
     const keel::f64 fs = carrierArg(fsArg, 3, "Fs", "modulate");
     const auto km = parseModMethod(methodArg, true, "modulate");
-    if (x.type() != ValueType::DOUBLE && x.type() != ValueType::SINGLE && x.type() != ValueType::COMPLEX)
+    if (!isFloatType(x.type()))
         argcheck::requireFloat(x, "modulate");
     const bool xSingle = (x.type() == ValueType::SINGLE);
     if (fs <= 0.0) throw Error("modulate: Fs must be positive", 0, 0, "modulate", "", "numkit:modulate:BadFs");
@@ -190,7 +190,7 @@ Value demod(const Value &y, const Value &fcArg, const Value &fsArg,
     const keel::f64 fc = carrierArg(fcArg, 2, "Fc", "demod");
     const keel::f64 fs = carrierArg(fsArg, 3, "Fs", "demod");
     const auto km = parseModMethod(methodArg, false, "demod");
-    if (y.type() != ValueType::DOUBLE && y.type() != ValueType::SINGLE && y.type() != ValueType::COMPLEX)
+    if (!isFloatType(y.type()))
         argcheck::requireFloat(y, "demod");
     const bool ySingle = (y.type() == ValueType::SINGLE);
     if (fs <= 0.0) throw Error("demod: Fs must be positive", 0, 0, "demod", "", "numkit:demod:BadFs");

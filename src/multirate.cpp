@@ -107,13 +107,13 @@ Value decimate(const Value &x, const Value &rArg, const Value &nArg, const Value
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         Value xr = createLike(x, ValueType::DOUBLE, scratch.allocator());
         Value xi = createLike(x, ValueType::DOUBLE, scratch.allocator());
-        stem::signal::deinterleave_complex({x.complexData(), nx}, {xr.doubleDataMut(), nx}, {xi.doubleDataMut(), nx});
+        stem::signal::deinterleave_complex(x.viewComplex(scratch), {xr.doubleDataMut(), nx}, {xi.doubleDataMut(), nx});
         Value yr = decimate(xr, rArg, nArg, ftype, scratch.allocator());
         Value yi = decimate(xi, rArg, nArg, ftype, scratch.allocator());
         Value out = createLike(yr, ValueType::COMPLEX, mr);
         stem::signal::interleave_complex({yr.doubleData(), yr.numel()}, {yi.doubleData(), yi.numel()},
                                          {out.complexDataMut(), out.numel()});
-        return out;
+        return sys::narrowDoubleToSingleIf(keel::move(out), x.type() == ValueType::COMPLEX_SINGLE, mr);
     }
 
     const bool xSingle = (x.type() == ValueType::SINGLE);
@@ -148,7 +148,7 @@ void resample(const Value &x, const Value &pArg, const Value &qArg, const Value 
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         Value xr = createLike(x, ValueType::DOUBLE, scratch.allocator());
         Value xi = createLike(x, ValueType::DOUBLE, scratch.allocator());
-        stem::signal::deinterleave_complex({x.complexData(), nx}, {xr.doubleDataMut(), nx}, {xi.doubleDataMut(), nx});
+        stem::signal::deinterleave_complex(x.viewComplex(scratch), {xr.doubleDataMut(), nx}, {xi.doubleDataMut(), nx});
         auto [yr, bVal] = resample<2>(xr, pArg, qArg, Value::scalar(nOrder, scratch.allocator()),
                                       Value::scalar(beta, scratch.allocator()), scratch.allocator());
         Value yi = resample(xi, pArg, qArg, Value::scalar(nOrder, scratch.allocator()),
@@ -156,7 +156,7 @@ void resample(const Value &x, const Value &pArg, const Value &qArg, const Value 
         Value yOut = createLike(yr, ValueType::COMPLEX, mr);
         stem::signal::interleave_complex({yr.doubleData(), yr.numel()}, {yi.doubleData(), yi.numel()},
                                          {yOut.complexDataMut(), yOut.numel()});
-        if (!outs.empty()) outs[0] = keel::move(yOut);
+        if (!outs.empty()) outs[0] = sys::narrowDoubleToSingleIf(keel::move(yOut), x.type() == ValueType::COMPLEX_SINGLE, mr);
         if (outs.size() > 1u) outs[1] = keel::move(bVal);
         return;
     }

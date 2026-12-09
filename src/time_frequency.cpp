@@ -240,7 +240,7 @@ void stft(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> o
     keel::MutArrayRef<keel::c64> sRef(S.complexDataMut(), outRows * K * nCh);
     if (x.isComplex()) {
         (void)stem::signal::stft_batch(
-            keel::MatRef<keel::c64>(keel::ArrayRef<keel::c64>(x.complexData(), N * nCh), N, nCh),
+            keel::MatRef<keel::c64>(x.viewComplex(scratch), N, nCh),
             win.as_ref(), OL, NFFT, rng, sRef, scratch.allocator());
     } else {
         (void)stem::signal::stft_batch(

@@ -91,10 +91,7 @@ void vfdStepImpl(Value &self, keel::ArrayRef<Value> args,
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto dRef = dVal.viewDouble(scratch);
     if (outComplex) {
-        keel::Array<keel::c64> tmpCplx(scratch.allocator());
-        const auto xc = x.isComplex()
-            ? keel::ArrayRef<keel::c64>(x.complexData(), nRows * nCols)
-            : (tmpCplx = x.toComplexArray(scratch.allocator()), tmpCplx.as_ref());
+        const auto xc = x.viewComplex(scratch);
         (void)p.bank.step_complex(
             keel::MatRef<keel::c64>(xc, nRows, nCols), dRef,
             keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(y.complexDataMut(), nRows * nCols), nRows, nCols),

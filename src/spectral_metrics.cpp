@@ -98,7 +98,7 @@ Value bandpower(const Value &x, const Value &arg2, const Value &arg3, const Valu
         if (n == 0u) return sys::narrowDoubleToSingleIf(Value::scalar(0.0, mr), xSingle, mr);
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         const keel::f64 s = x.isComplex()
-            ? stem::signal::sum_norm_squares(keel::ArrayRef<keel::c64>(x.complexData(), n))
+            ? stem::signal::sum_norm_squares(x.viewComplex(scratch))
             : stem::signal::sum_squares(x.viewDouble(scratch));
         return sys::narrowDoubleToSingleIf(Value::scalar(s / keel::as<keel::f64>(n), mr), xSingle, mr);
     }
@@ -126,7 +126,7 @@ Value bandpower(const Value &x, const Value &arg2, const Value &arg3, const Valu
         keel::Array<keel::f64> pxx(n, 0.0, scratch.allocator());
         keel::Array<keel::f64> fv(n, 0.0, scratch.allocator());
         (void)stem::signal::periodogram(
-            keel::ArrayRef<keel::c64>(x.complexData(), n), {}, n, effFs,
+            x.viewComplex(scratch), {}, n, effFs,
             pxx.as_mut_ref(), fv.as_mut_ref(), scratch.allocator());
         pwr = stem::signal::bandpower_psd(pxx.as_ref(), fv.as_ref(), fLo, fHi).value_or(0.0);
     } else {

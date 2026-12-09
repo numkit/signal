@@ -212,7 +212,7 @@ void periodogram(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<V
         Pxx = Value::matrix(nfftEff, 1u, ValueType::DOUBLE, mr);
         F = Value::matrix(nfftEff, 1u, ValueType::DOUBLE, mr);
         (void)stem::signal::periodogram(
-            keel::ArrayRef<keel::c64>(x.complexData(), N), winRef, nfftEff, fs,
+            x.viewComplex(scratch), winRef, nfftEff, fs,
             keel::MutArrayRef<keel::f64>(Pxx.doubleDataMut(), nfftEff),
             keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nfftEff),
             scratch.allocator());
@@ -258,7 +258,7 @@ void pwelch(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value>
         Pxx = Value::matrix(nfftEff, 1u, ValueType::DOUBLE, mr);
         F = Value::matrix(nfftEff, 1u, ValueType::DOUBLE, mr);
         (void)stem::signal::pwelch(
-            keel::ArrayRef<keel::c64>(x.complexData(), nx), win.as_ref(), noverlap, nfftEff, fs,
+            x.viewComplex(scratch), win.as_ref(), noverlap, nfftEff, fs,
             keel::MutArrayRef<keel::f64>(Pxx.doubleDataMut(), nfftEff),
             keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nfftEff),
             scratch.allocator());

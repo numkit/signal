@@ -39,7 +39,7 @@ Value hilbert(const Value &xr, const Value &nArg, keel::Allocator *mr)
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     keel::Array<keel::f64> realAll(xr.numel(), 0.0, scratch.allocator());
     if (xr.isComplex()) {
-        keel::vmath::real(xr.complexData(), realAll.data(), xr.numel());
+        keel::vmath::real(xr.viewComplex(scratch).data(), realAll.data(), xr.numel());
     } else {
         xr.copyAsDouble(realAll.as_mut_ref());
     }
@@ -125,7 +125,7 @@ Value goertzel(const Value &x, const Value &indArg, const Value &dimArg, keel::A
     auto id = ind.viewDouble(scratch);
     keel::MutArrayRef<keel::c64> od(r.complexDataMut(), m);
     if (x.isComplex()) {
-        (void)stem::signal::goertzel({x.complexData(), n}, id, od);
+        (void)stem::signal::goertzel(x.viewComplex(scratch), id, od);
     } else {
         (void)stem::signal::goertzel(x.viewDouble(scratch), id, od);
     }

@@ -26,10 +26,10 @@ Value mapDbTransform(const Value &x, FnReal &&fnReal, FnCplx &&fnCplx, keel::All
     const keel::usize n = x.numel();
     if (n == 0u) return out;
     keel::MutArrayRef<keel::f64> dst(out.doubleDataMut(), n);
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (x.isComplex()) {
-        fnCplx(keel::ArrayRef<keel::c64>(x.complexData(), n), dst);
+        fnCplx(x.viewComplex(scratch), dst);
     } else {
-        keel::ArenaTemp scratch = keel::get_scratch(mr);
         fnReal(x.viewDouble(scratch), dst);
     }
     return out;

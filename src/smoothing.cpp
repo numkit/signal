@@ -128,13 +128,13 @@ Value fillgaps(const Value &x, const Value &maxlenArg, const Value &orderArg, ke
     const keel::usize nrows = (ncols == 1u) ? total : R;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
 
-    if (x.type() == ValueType::COMPLEX) {
+    if (x.isComplex()) {
         Value r = createLike(x, ValueType::COMPLEX, mr);
         (void)stem::signal::fillgaps_cols(
-            keel::MatRef<keel::c64>({x.complexData(), total}, nrows, ncols), maxlen, order,
+            keel::MatRef<keel::c64>(x.viewComplex(scratch), nrows, ncols), maxlen, order,
             keel::MutMatRef<keel::c64>({r.complexDataMut(), total}, nrows, ncols),
             scratch.allocator());
-        return r;
+        return sys::narrowDoubleToSingleIf(keel::move(r), x.type() == ValueType::COMPLEX_SINGLE, mr);
     }
 
     const bool xSingle = (x.type() == ValueType::SINGLE);
@@ -192,7 +192,7 @@ Value sgolayfilt(const Value &x, const Value &orderArg, const Value &framelenArg
     const keel::i32 dim = (!dimArg.isUnset() && !dimArg.isEmpty())
         ? argcheck::dimArg(dimArg, "sgolayfilt") : 0;
 
-    if (x.type() == ValueType::COMPLEX)
+    if (x.isComplex())
         throw Error("sgolayfilt: complex inputs are not supported",
                     0, 0, "sgolayfilt", "", "numkit:sgolayfilt:complex");
     const auto &d = x.dims();
@@ -212,7 +212,7 @@ Value sgolayfilt(const Value &x, const Value &orderArg, const Value &framelenArg
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     keel::ArrayRef<keel::f64> wRef;
     if (!weightsArg.isUnset() && !weightsArg.isEmpty()) {
-        if (weightsArg.type() == ValueType::COMPLEX)
+        if (weightsArg.isComplex())
             throw Error("sgolayfilt: weights must be real and positive",
                         0, 0, "sgolayfilt", "", "numkit:sgolayfilt:weights");
         if (keel::as<keel::i32>(weightsArg.numel()) != framelen)

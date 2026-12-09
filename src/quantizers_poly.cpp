@@ -105,7 +105,7 @@ Value polyscale(const Value &p, const Value &scale, keel::Allocator *mr)
     const keel::usize m = pIsVec ? 1u : p.dims().rows();
     const keel::usize total = m * n;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    if (p.type() == ValueType::COMPLEX || scale.type() == ValueType::COMPLEX) {
+    if (p.isComplex() || scale.isComplex()) {
         Value out = Value::matrix(m, n, ValueType::COMPLEX, mr);
         (void)stem::signal::polyscale(
             keel::MatRef<keel::c64>(p.viewComplex(scratch), m, n),
@@ -135,7 +135,7 @@ Value polystab(const Value &a, keel::Allocator *mr)
         return Value::matrix(0u, 0u, aSingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    if (a.type() == ValueType::COMPLEX) {
+    if (a.isComplex()) {
         keel::Array<keel::c64> res(scratch.allocator());
         (void)stem::signal::polystab_trim(a.viewComplex(scratch), res, scratch.allocator());
         return Value::fromRow(res.as_ref(), mr);

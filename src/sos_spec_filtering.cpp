@@ -115,27 +115,28 @@ Value sosfilt(const Value &sos, const Value &x, const Value &dim, keel::Allocato
     (void)dim;
     Value sosD;
     const auto sosMat = prepareSos(sos, sosD, "sosfilt", mr);
-    if (x.type() != ValueType::DOUBLE && x.type() != ValueType::SINGLE && x.type() != ValueType::COMPLEX) {
+    if (!isFloatType(x.type())) {
         throw Error(keel::format("sosfilt: signal x must have floating point precision (got a {} {} array)",
                                  x.shapeString(), mtypeName(x.type())),
                     0, 0, "sosfilt", "", "numkit:sosfilt:xType");
     }
 
-    const bool anySingle = (sos.type() == ValueType::SINGLE) || (x.type() == ValueType::SINGLE);
-    if (x.type() == ValueType::COMPLEX) {
-        if (x.isEmpty()) return createLike(x, ValueType::COMPLEX, mr);
+    const bool anySingle = (sos.type() == ValueType::SINGLE) || (x.type() == ValueType::SINGLE)
+        || (x.type() == ValueType::COMPLEX_SINGLE);
+    if (x.isComplex()) {
+        if (x.isEmpty()) return createLike(x, anySingle ? ValueType::COMPLEX_SINGLE : ValueType::COMPLEX, mr);
         const keel::usize n = x.numel();
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         Value xr = createLike(x, ValueType::DOUBLE, scratch.allocator());
         Value xi = createLike(x, ValueType::DOUBLE, scratch.allocator());
         stem::signal::deinterleave_complex(
-            {x.complexData(), n}, {xr.doubleDataMut(), n}, {xi.doubleDataMut(), n});
+            x.viewComplex(scratch), {xr.doubleDataMut(), n}, {xi.doubleDataMut(), n});
         Value yr = sosfilt(sosD, xr, Value(), scratch.allocator());
         Value yi = sosfilt(sosD, xi, Value(), scratch.allocator());
         Value out = createLike(x, ValueType::COMPLEX, mr);
         stem::signal::interleave_complex(
             {yr.doubleData(), n}, {yi.doubleData(), n}, {out.complexDataMut(), n});
-        return out;
+        return sys::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
     }
 
     if (x.isEmpty())

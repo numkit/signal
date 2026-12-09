@@ -96,7 +96,7 @@ void runInstBatch(const Value &x, const stem::signal::PspectrumOptions &kopts,
     keel::Array<keel::f64> tArr(scratch.allocator());
     keel::usize nT = 0u;
     if (x.isComplex()) {
-        (void)fnCplx(keel::MatRef<keel::c64>(keel::ArrayRef<keel::c64>(x.complexData(), N * nCh), N, nCh),
+        (void)fnCplx(keel::MatRef<keel::c64>(x.viewComplex(scratch), N, nCh),
                      kopts, flat, tArr, &nT, scratch.allocator());
     } else {
         const auto xv = x.viewDouble(scratch);
@@ -171,7 +171,7 @@ void pspectrum(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Val
     stem::signal::PspectrumResult kres(scratch.allocator());
     if (x.isComplex()) {
         auto r = stem::signal::pspectrum(
-            keel::MatRef<keel::c64>(keel::ArrayRef<keel::c64>(x.complexData(), N * nCh), N, nCh),
+            keel::MatRef<keel::c64>(x.viewComplex(scratch), N, nCh),
             kopts, scratch.allocator());
         if (r.is_ok()) kres = keel::move(*r);
     } else {

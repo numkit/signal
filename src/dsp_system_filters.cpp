@@ -100,10 +100,7 @@ void iirStepImpl(Value &self, keel::ArrayRef<Value> args,
     keel::ArenaTemp scratch = keel::get_scratch(mr);
 
     if (outComplex) {
-        keel::Array<keel::c64> tmpCplx(scratch.allocator());
-        const auto xc = x.isComplex()
-            ? keel::ArrayRef<keel::c64>(x.complexData(), nRows * nCols)
-            : (tmpCplx = x.toComplexArray(scratch.allocator()), tmpCplx.as_ref());
+        const auto xc = x.viewComplex(scratch);
         (void)p.bank.step_complex(
             p.num.as_ref(), p.den.as_ref(),
             keel::MatRef<keel::c64>(xc, nRows, nCols),
@@ -178,10 +175,7 @@ void firInterpStepImpl(Value &self, keel::ArrayRef<Value> args,
     Value y = Value::matrix(outRows, nCols, outComplex ? ValueType::COMPLEX : ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (outComplex) {
-        keel::Array<keel::c64> tmpCplx(scratch.allocator());
-        const auto xc = x.isComplex()
-            ? keel::ArrayRef<keel::c64>(x.complexData(), nRows * nCols)
-            : (tmpCplx = x.toComplexArray(scratch.allocator()), tmpCplx.as_ref());
+        const auto xc = x.viewComplex(scratch);
         (void)p.bank.step_complex(
             keel::MatRef<keel::c64>(xc, nRows, nCols),
             keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(y.complexDataMut(), outRows * nCols), outRows, nCols),

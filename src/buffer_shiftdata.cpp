@@ -136,7 +136,7 @@ Value unshiftdata(const Value &x, const Value &perm, const Value &nshifts, keel:
 
     if (perm.isEmpty()) {
         const keel::f64 ns = nshifts.isEmpty() ? 0.0
-            : (nshifts.isComplex() ? nshifts.complexData()[0].real() : nshifts.toScalar());
+            : (nshifts.isComplex() ? nshifts.toComplexScalar().real() : nshifts.toScalar());
         return x.shiftdim(-keel::as<keel::i32>(ns), mr);
     }
 
