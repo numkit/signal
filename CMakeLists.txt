@@ -125,7 +125,7 @@ if(NOT TARGET stem::poly)
     FetchContent_Declare(
         stem_poly
         GIT_REPOSITORY https://github.com/stemcpp/poly.git
-        GIT_TAG        baa9dd7b12b59503730b9d66ec938ab20d4c91c1
+        GIT_TAG        197b4dbfc9a48d4afd747082595060202f8482b7
     )
     FetchContent_MakeAvailable(stem_poly)
 endif()
@@ -150,7 +150,7 @@ if(NOT TARGET stem::specfun)
     FetchContent_Declare(
         stem_specfun
         GIT_REPOSITORY https://github.com/stemcpp/specfun.git
-        GIT_TAG        c1ac566718cfbd71af31f0955c43cf128ab5905f
+        GIT_TAG        040a9614b19f1e3fee93116cfdb28abd47659ae8
     )
     FetchContent_MakeAvailable(stem_specfun)
 endif()
