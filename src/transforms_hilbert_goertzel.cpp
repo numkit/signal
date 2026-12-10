@@ -10,6 +10,8 @@
 #include <keel/memory.h>
 #include <keel/ref.h>
 #include <keel/vmath.h>
+#include <numkit/value/coercions.hpp>
+#include <numkit/value/reductions.hpp>
 #include <stem/signal.h>
 
 namespace numkit::signal {
@@ -134,14 +136,26 @@ Value goertzel(const Value &x, const Value &indArg, const Value &dimArg, keel::A
 
 Value unwrap(const Value &p, const Value &tol, const Value &dim, keel::Allocator *mr)
 {
-    (void)tol;
-    (void)dim;
-    const keel::usize n = p.numel();
-    auto r = createLike(p, ValueType::DOUBLE, mr);
-    if (n == 0u) return r;
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    (void)stem::signal::unwrap_phase(p.viewDouble(scratch), {r.doubleDataMut(), n});
-    return r;
+    argcheck::require(p, "unwrap", "P", 1, argcheck::kRealFloat | argcheck::ClsLog | argcheck::ClsChr, argcheck::Attr::Real);
+    const bool isSingle = (p.type() == ValueType::SINGLE);
+    if (p.isEmpty())
+        return isSingle ? createLike(p, ValueType::SINGLE, mr) : numkit::toDoubleArray(p, mr);
+
+    const keel::f64 tolVal = (tol.isUnset() || tol.isEmpty())
+        ? keel::kPi
+        : argcheck::expectedReal(tol, 2u, "tol", "unwrap");
+    const keel::i32 dimVal = (dim.isUnset() || dim.isEmpty())
+        ? p.dims().firstNonSingletonDim()
+        : argcheck::dimArg(dim, "unwrap");
+
+    Value out = numkit::toDoubleArray(p, mr);
+    if (keel::as<keel::usize>(dimVal) > keel::as<keel::usize>(out.dims().ndim()))
+        return isSingle ? numkit::narrowDoubleToSingle(out, mr) : out;
+    const auto ext = bnoExtentForDim(out.dims(), dimVal);
+    if (ext.N <= 1u || ext.B == 0u || ext.O == 0u)
+        return isSingle ? numkit::narrowDoubleToSingle(out, mr) : out;
+    keel::vmath::unwrap_bno_f64(out.doubleDataMut(), ext.B, ext.N, ext.O, keel::abs(tolVal));
+    return isSingle ? numkit::narrowDoubleToSingle(out, mr) : out;
 }
 
 } // namespace numkit::signal
