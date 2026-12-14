@@ -211,9 +211,21 @@ Value intfilt(const Value &rArg, const Value &lArg, const Value &alphaArg, keel:
 {
     const keel::usize r = keel::as<keel::usize>(argcheck::expectedPositiveInteger(argcheck::expectedReal(rArg, 1, "r", "intfilt"), 1, "r", "intfilt"));
     const keel::usize n = keel::as<keel::usize>(argcheck::expectedPositiveInteger(argcheck::expectedReal(lArg, 2, "n", "intfilt"), 2, "n", "intfilt"));
-    const keel::f64 alpha = alphaArg.toScalar();
     if (r < 1u) throw Error("intfilt: r must be >= 1", 0, 0, "intfilt", "", "numkit:intfilt:badR");
     if (n < 1u) throw Error("intfilt: n must be >= 1", 0, 0, "intfilt", "", "numkit:intfilt:badN");
+
+    if (alphaArg.isText()) {
+        keel::String m = alphaArg.toString();
+        m.to_ascii_lower_in_place();
+        if (m != "lagrange" && m != "l")
+            throw Error("intfilt: unknown method option", 0, 0, "intfilt", "", "numkit:intfilt:badMethod");
+        keel::ArenaTemp scratch = keel::get_scratch(mr);
+        const auto h = stem::signal::intfilt_lagrange(r, n, scratch.allocator());
+        if (!h.is_ok()) throw Error("intfilt: failed Lagrange filter computation", 0, 0, "intfilt", "", "numkit:intfilt:badSpec");
+        return Value::fromRow(h->as_ref(), mr);
+    }
+
+    const keel::f64 alpha = alphaArg.toScalar();
     if (!(alpha > 0.0) || !(alpha <= 1.0)) throw Error("intfilt: alpha must be in (0, 1]", 0, 0, "intfilt", "", "numkit:intfilt:badAlpha");
 
     if (2u * n * r < 1u) return Value::matrix(1u, 1u, ValueType::DOUBLE, mr);

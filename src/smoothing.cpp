@@ -149,7 +149,6 @@ Value fillgaps(const Value &x, const Value &maxlenArg, const Value &orderArg, ke
 void sgolay(const Value &orderArg, const Value &framelenArg, const Value &weightsArg,
             keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    keel::unused(weightsArg);
     const keel::i32 order = argcheck::expectedInteger(
         argcheck::expectedReal(orderArg, 1, "order", "sgolay"), 1, "order", "sgolay");
     const keel::i32 framelen = argcheck::expectedPositiveInteger(
@@ -158,14 +157,19 @@ void sgolay(const Value &orderArg, const Value &framelenArg, const Value &weight
 
     const keel::usize n = keel::as<keel::usize>(framelen);
     const keel::usize p = keel::as<keel::usize>(order + 1);
+    const bool hasW = (!weightsArg.isUnset() && !weightsArg.isEmpty());
+    if (hasW && weightsArg.numel() != n)
+        throw Error("sgolay: weights length must equal framelen", 0, 0, "sgolay", "", "numkit:sgolay:badWeights");
+
     keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const keel::ArrayRef<keel::f64> wv = hasW ? weightsArg.viewDouble(scratch) : keel::ArrayRef<keel::f64>{};
     Value B = Value::matrix(n, n, ValueType::DOUBLE, mr);
     if (outs.size() <= 1u) {
         const keel::Error st = stem::signal::sgolay(
-            order, framelen, keel::MutMatRef<keel::f64>({B.doubleDataMut(), n * n}, n, n),
+            order, framelen, wv, keel::MutMatRef<keel::f64>({B.doubleDataMut(), n * n}, n, n),
             {}, scratch.allocator());
-        if (st.code == keel::ErrorCode::Singular)
-            throw Error("sgolay: singular normal equations (framelen too small for order)",
+        if (st.code == keel::ErrorCode::Singular || st.code == keel::ErrorCode::InvalidArgument)
+            throw Error("sgolay: invalid weights or singular normal equations",
                         0, 0, "sgolay", "", "numkit:sgolay:singular");
         if (!outs.empty()) outs[0] = keel::move(B);
         return;
@@ -173,10 +177,10 @@ void sgolay(const Value &orderArg, const Value &framelenArg, const Value &weight
 
     Value G = Value::matrix(n, p, ValueType::DOUBLE, mr);
     const keel::Error st = stem::signal::sgolay(
-        order, framelen, keel::MutMatRef<keel::f64>({B.doubleDataMut(), n * n}, n, n),
+        order, framelen, wv, keel::MutMatRef<keel::f64>({B.doubleDataMut(), n * n}, n, n),
         keel::MutMatRef<keel::f64>({G.doubleDataMut(), n * p}, n, p), scratch.allocator());
-    if (st.code == keel::ErrorCode::Singular)
-        throw Error("sgolay: singular normal equations (framelen too small for order)",
+    if (st.code == keel::ErrorCode::Singular || st.code == keel::ErrorCode::InvalidArgument)
+        throw Error("sgolay: invalid weights or singular normal equations",
                     0, 0, "sgolay", "", "numkit:sgolay:singular");
     outs[0] = keel::move(B);
     outs[1] = keel::move(G);

@@ -769,15 +769,15 @@ NUMKIT_SIGNAL_API void butter(const Value &n, const Value &wn, const Value &ftyp
 [[nodiscard]] inline Value butter(const Value &n, const Value &wn, const Value &ftype = Value(), const Value &opt1 = Value(), const Value &opt2 = Value(), keel::Allocator *mr = nullptr) { Value o; butter(n, wn, ftype, opt1, opt2, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
 /// @brief Typed multi-output @ref butter.
-/// @tparam N            Number of outputs (`N >= 2u && N <= 3u`).
+/// @tparam N            Number of outputs (`N >= 2u && N <= 4u`).
 /// @param n            Filter order.
 /// @param wn           Normalized or analog cutoff frequency.
 /// @param ftype        Optional type (`'low'`, `'high'`, `'bandpass'`, `'stop'`).
 /// @param opt1         Optional `'s'` or second flag.
 /// @param opt2         Optional trailing flag.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
-/// @return             Structured tuple `Output slice `[b[, a]]` or `[z, p, k]`.`.
-template <keel::usize N> requires (N >= 2u && N <= 3u)
+/// @return             Structured tuple `Output slice `[b[, a]]`, `[z, p, k]`, or `[A, B, C, D]`.`.
+template <keel::usize N> requires (N >= 2u && N <= 4u)
 [[nodiscard]] inline ValueOut<N> butter(const Value &n, const Value &wn, const Value &ftype = Value(), const Value &opt1 = Value(), const Value &opt2 = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; butter(n, wn, ftype, opt1, opt2, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief Window-based FIR filter design (`fir1(n, Wn[, ftype[, window[, scale]]])`).
@@ -1136,7 +1136,7 @@ template <keel::usize N> requires (N >= 2u && N <= 3u)
 /// @param fp           Optional prewarp frequency or sample frequency.
 /// @param p5           Optional trailing argument.
 /// @param p6           Optional trailing argument.
-/// @param outs         Output slice `[zd, pd]` or `[bd, ad]`.
+/// @param outs         Output slice `[zd, pd, kd]`, `[Ad, Bd, Cd, Dd]`, or `[bd, ad]`.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 NUMKIT_SIGNAL_API void bilinear(const Value &b, const Value &a, const Value &fs, const Value &fp, const Value &p5, const Value &p6, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
@@ -1152,7 +1152,7 @@ NUMKIT_SIGNAL_API void bilinear(const Value &b, const Value &a, const Value &fs,
 [[nodiscard]] inline Value bilinear(const Value &b, const Value &a, const Value &fs, const Value &fp = Value(), const Value &p5 = Value(), const Value &p6 = Value(), keel::Allocator *mr = nullptr) { Value o; bilinear(b, a, fs, fp, p5, p6, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
 /// @brief Typed multi-output @ref bilinear.
-/// @tparam N            Number of outputs (`N == 2u`).
+/// @tparam N            Number of outputs (`N >= 2u && N <= 4u`).
 /// @param b            Numerator or zeros.
 /// @param a            Denominator or poles.
 /// @param fs           Sample frequency or ZPK gain.
@@ -1160,8 +1160,8 @@ NUMKIT_SIGNAL_API void bilinear(const Value &b, const Value &a, const Value &fs,
 /// @param p5           Optional trailing argument.
 /// @param p6           Optional trailing argument.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
-/// @return             Structured tuple `Output slice `[zd, pd]` or `[bd, ad]`.`.
-template <keel::usize N> requires (N == 2u)
+/// @return             Structured tuple `Output slice `[zd, pd, kd]`, `[Ad, Bd, Cd, Dd]`, or `[bd, ad]`.`.
+template <keel::usize N> requires (N >= 2u && N <= 4u)
 [[nodiscard]] inline ValueOut<N> bilinear(const Value &b, const Value &a, const Value &fs, const Value &fp = Value(), const Value &p5 = Value(), const Value &p6 = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; bilinear(b, a, fs, fp, p5, p6, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief Impulse invariance analog-to-digital conversion (`[bz, az] = impinvar(b, a[, fs[, tol]])`).
@@ -1242,7 +1242,7 @@ NUMKIT_SIGNAL_API void cheby1(const Value &n, const Value &rp, const Value &wn, 
 [[nodiscard]] inline Value cheby1(const Value &n, const Value &rp, const Value &wn, const Value &ftype = Value(), const Value &opt1 = Value(), const Value &opt2 = Value(), keel::Allocator *mr = nullptr) { Value o; cheby1(n, rp, wn, ftype, opt1, opt2, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
 /// @brief Typed multi-output @ref cheby1.
-/// @tparam N            Number of outputs (`N >= 2u && N <= 3u`).
+/// @tparam N            Number of outputs (`N >= 2u && N <= 4u`).
 /// @param n            Filter order.
 /// @param rp           Passband ripple in dB.
 /// @param wn           Normalized or analog cutoff frequency.
@@ -1250,8 +1250,8 @@ NUMKIT_SIGNAL_API void cheby1(const Value &n, const Value &rp, const Value &wn, 
 /// @param opt1         Optional `'s'` flag.
 /// @param opt2         Optional trailing option.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
-/// @return             Structured tuple `Output slice `[b, a]` or `[z, p, k]`.`.
-template <keel::usize N> requires (N >= 2u && N <= 3u)
+/// @return             Structured tuple `Output slice `[b, a]`, `[z, p, k]`, or `[A, B, C, D]`.`.
+template <keel::usize N> requires (N >= 2u && N <= 4u)
 [[nodiscard]] inline ValueOut<N> cheby1(const Value &n, const Value &rp, const Value &wn, const Value &ftype = Value(), const Value &opt1 = Value(), const Value &opt2 = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; cheby1(n, rp, wn, ftype, opt1, opt2, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief Chebyshev Type II filter design (`[b, a] = cheby2(n, Rs, Wn[, ftype[, 's']])`).
@@ -1277,7 +1277,7 @@ NUMKIT_SIGNAL_API void cheby2(const Value &n, const Value &rs, const Value &wn, 
 [[nodiscard]] inline Value cheby2(const Value &n, const Value &rs, const Value &wn, const Value &ftype = Value(), const Value &opt1 = Value(), const Value &opt2 = Value(), keel::Allocator *mr = nullptr) { Value o; cheby2(n, rs, wn, ftype, opt1, opt2, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
 /// @brief Typed multi-output @ref cheby2.
-/// @tparam N            Number of outputs (`N >= 2u && N <= 3u`).
+/// @tparam N            Number of outputs (`N >= 2u && N <= 4u`).
 /// @param n            Filter order.
 /// @param rs           Stopband attenuation in dB.
 /// @param wn           Normalized or analog cutoff frequency.
@@ -1285,8 +1285,8 @@ NUMKIT_SIGNAL_API void cheby2(const Value &n, const Value &rs, const Value &wn, 
 /// @param opt1         Optional `'s'` flag.
 /// @param opt2         Optional trailing option.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
-/// @return             Structured tuple `Output slice `[b, a]` or `[z, p, k]`.`.
-template <keel::usize N> requires (N >= 2u && N <= 3u)
+/// @return             Structured tuple `Output slice `[b, a]`, `[z, p, k]`, or `[A, B, C, D]`.`.
+template <keel::usize N> requires (N >= 2u && N <= 4u)
 [[nodiscard]] inline ValueOut<N> cheby2(const Value &n, const Value &rs, const Value &wn, const Value &ftype = Value(), const Value &opt1 = Value(), const Value &opt2 = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; cheby2(n, rs, wn, ftype, opt1, opt2, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief Elliptic (Cauer) filter design (`[b, a] = ellip(n, Rp, Rs, Wn[, ftype[, 's']])`).
@@ -1314,7 +1314,7 @@ NUMKIT_SIGNAL_API void ellip(const Value &n, const Value &rp, const Value &rs, c
 [[nodiscard]] inline Value ellip(const Value &n, const Value &rp, const Value &rs, const Value &wn, const Value &ftype = Value(), const Value &opt1 = Value(), const Value &opt2 = Value(), keel::Allocator *mr = nullptr) { Value o; ellip(n, rp, rs, wn, ftype, opt1, opt2, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
 /// @brief Typed multi-output @ref ellip.
-/// @tparam N            Number of outputs (`N >= 2u && N <= 3u`).
+/// @tparam N            Number of outputs (`N >= 2u && N <= 4u`).
 /// @param n            Filter order.
 /// @param rp           Passband ripple in dB.
 /// @param rs           Stopband attenuation in dB.
@@ -1323,8 +1323,8 @@ NUMKIT_SIGNAL_API void ellip(const Value &n, const Value &rp, const Value &rs, c
 /// @param opt1         Optional `'s'` flag.
 /// @param opt2         Optional trailing option.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
-/// @return             Structured tuple `Output slice `[b, a]` or `[z, p, k]`.`.
-template <keel::usize N> requires (N >= 2u && N <= 3u)
+/// @return             Structured tuple `Output slice `[b, a]`, `[z, p, k]`, or `[A, B, C, D]`.`.
+template <keel::usize N> requires (N >= 2u && N <= 4u)
 [[nodiscard]] inline ValueOut<N> ellip(const Value &n, const Value &rp, const Value &rs, const Value &wn, const Value &ftype = Value(), const Value &opt1 = Value(), const Value &opt2 = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; ellip(n, rp, rs, wn, ftype, opt1, opt2, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief Bessel analog filter design (`[b, a] = besself(n, Wo[, ftype])`).
@@ -1348,15 +1348,15 @@ NUMKIT_SIGNAL_API void besself(const Value &n, const Value &wo, const Value &fty
 [[nodiscard]] inline Value besself(const Value &n, const Value &wo, const Value &ftype = Value(), const Value &opt1 = Value(), const Value &opt2 = Value(), keel::Allocator *mr = nullptr) { Value o; besself(n, wo, ftype, opt1, opt2, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
 /// @brief Typed multi-output @ref besself.
-/// @tparam N            Number of outputs (`N == 2u`).
+/// @tparam N            Number of outputs (`N >= 2u && N <= 4u`).
 /// @param n            Filter order.
 /// @param wo           Angular cutoff frequency vector.
 /// @param ftype        Optional filter type.
 /// @param opt1         Optional trailing argument.
 /// @param opt2         Optional trailing argument.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
-/// @return             Structured tuple `Output slice `[b[, a]]`.`.
-template <keel::usize N> requires (N == 2u)
+/// @return             Structured tuple `Output slice `[b, a]`, `[z, p, k]`, or `[A, B, C, D]`.`.
+template <keel::usize N> requires (N >= 2u && N <= 4u)
 [[nodiscard]] inline ValueOut<N> besself(const Value &n, const Value &wo, const Value &ftype = Value(), const Value &opt1 = Value(), const Value &opt2 = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; besself(n, wo, ftype, opt1, opt2, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief Butterworth filter minimum order (`[n, Wn] = buttord(Wp, Ws, Rp, Rs[, 's'])`).

@@ -45,25 +45,30 @@ struct IirFlags {
     bool analog = false;
 };
 
-void consumeFlag(const Value &v, IirFlags &flags, bool &ftypeSet)
+void consumeFlag(const Value &v, IirFlags &flags, bool &ftypeSet, const char *fn)
 {
-    if (v.isUnset() || v.isEmpty() || !v.isText()) return;
+    if (v.isUnset() || v.isEmpty()) return;
+    if (!v.isText())
+        throw Error(keel::format("{}: invalid option argument", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:invalidFlag", fn));
     keel::String s = v.toString();
     s.to_ascii_lower_in_place();
     if (s == "s") { flags.analog = true; return; }
-    if (s == "low")      { flags.ftype = stem::signal::FilterType::Lowpass;  ftypeSet = true; }
-    else if (s == "high")     { flags.ftype = stem::signal::FilterType::Highpass; ftypeSet = true; }
-    else if (s == "bandpass") { flags.ftype = stem::signal::FilterType::Bandpass; ftypeSet = true; }
-    else if (s == "stop")     { flags.ftype = stem::signal::FilterType::Bandstop; ftypeSet = true; }
+    if (s == "low")      { flags.ftype = stem::signal::FilterType::Lowpass;  ftypeSet = true; return; }
+    if (s == "high")     { flags.ftype = stem::signal::FilterType::Highpass; ftypeSet = true; return; }
+    if (s == "bandpass") { flags.ftype = stem::signal::FilterType::Bandpass; ftypeSet = true; return; }
+    if (s == "stop")     { flags.ftype = stem::signal::FilterType::Bandstop; ftypeSet = true; return; }
+    throw Error(keel::format("{}: unrecognized option '{}'", fn, s),
+                0, 0, fn, "", keel::format("numkit:{}:invalidFlag", fn));
 }
 
-IirFlags resolveIirFlags(const Value &wn, const Value &f1, const Value &f2, const Value &f3)
+IirFlags resolveIirFlags(const Value &wn, const Value &f1, const Value &f2, const Value &f3, const char *fn)
 {
     IirFlags flags;
     bool ftypeSet = false;
-    consumeFlag(f1, flags, ftypeSet);
-    consumeFlag(f2, flags, ftypeSet);
-    consumeFlag(f3, flags, ftypeSet);
+    consumeFlag(f1, flags, ftypeSet, fn);
+    consumeFlag(f2, flags, ftypeSet, fn);
+    consumeFlag(f3, flags, ftypeSet, fn);
     if (!ftypeSet)
         flags.ftype = (wn.numel() == 2u) ? stem::signal::FilterType::Bandpass : stem::signal::FilterType::Lowpass;
     return flags;
@@ -83,20 +88,50 @@ void validateWnSize(stem::signal::FilterType ftype, keel::ArrayRef<keel::f64> wn
     if (!isBand && wn.size() != 1u) throw Error("lowpass/highpass requires scalar Wn");
 }
 
-void emitTfOrZpk(const keel::Result<stem::signal::TfResult> &tfRes,
-                 keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+template <class TfFn, class ZpkFn, class SsFn>
+void emitIirDesign(const char *fn, TfFn &&tfFn, ZpkFn &&zpkFn, SsFn &&ssFn,
+                     keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    Value b = tfRes.is_ok() ? Value::fromRow(tfRes->b.as_ref(), mr) : Value::fromRow<keel::f64>({}, mr);
-    Value a = tfRes.is_ok() ? Value::fromRow(tfRes->a.as_ref(), mr) : Value::fromRow<keel::f64>({}, mr);
-    if (outs.size() >= 3u) {
-        auto [z, p, k] = tf2zpk<3>(b, a, mr);
-        outs[0] = keel::move(z);
-        outs[1] = keel::move(p);
-        outs[2] = keel::move(k);
+    if (outs.size() >= 4u) {
+        const auto ssRes = ssFn();
+        if (!ssRes.is_ok())
+            throw Error(keel::format("{}: invalid filter specification", fn),
+                        0, 0, fn, "", keel::format("numkit:{}:invalidSpec", fn));
+        const keel::usize n = ssRes->order;
+        outs[0] = Value::fromBuffer(Dims{n, n}, ssRes->a.as_ref(), ValueType::DOUBLE, mr);
+        outs[1] = Value::fromBuffer(Dims{n, 1u}, ssRes->b.as_ref(), ValueType::DOUBLE, mr);
+        outs[2] = Value::fromBuffer(Dims{1u, n}, ssRes->c.as_ref(), ValueType::DOUBLE, mr);
+        outs[3] = Value::scalar(ssRes->d, mr);
         return;
     }
-    if (!outs.empty()) outs[0] = keel::move(b);
-    if (outs.size() > 1u) outs[1] = keel::move(a);
+    if (outs.size() == 3u) {
+        const auto zpkRes = zpkFn();
+        if (!zpkRes.is_ok())
+            throw Error(keel::format("{}: invalid filter specification", fn),
+                        0, 0, fn, "", keel::format("numkit:{}:invalidSpec", fn));
+        outs[0] = zpkRes->z.empty()
+            ? Value::matrix(0u, 1u, ValueType::DOUBLE, mr)
+            : detail::realColIfFlat(zpkRes->z.data(), zpkRes->z.size(), mr);
+        outs[1] = zpkRes->p.empty()
+            ? Value::matrix(0u, 1u, ValueType::DOUBLE, mr)
+            : detail::realColIfFlat(zpkRes->p.data(), zpkRes->p.size(), mr);
+        outs[2] = Value::scalar(zpkRes->k, mr);
+        return;
+    }
+    const auto tfRes = tfFn();
+    if (!tfRes.is_ok())
+        throw Error(keel::format("{}: invalid filter specification", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:invalidSpec", fn));
+    if (!outs.empty()) outs[0] = Value::fromRow(tfRes->b.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = Value::fromRow(tfRes->a.as_ref(), mr);
+}
+
+bool isCellOption(const Value &v)
+{
+    if (v.isUnset() || v.isEmpty() || !v.isText()) return false;
+    keel::String s = v.toString();
+    s.to_ascii_lower_in_place();
+    return s == "cell";
 }
 
 void emitOrderResult(const keel::Result<stem::signal::OrderResult> &res, const char *fn,
@@ -129,11 +164,15 @@ void butter(const Value &nArg, const Value &wnArg, const Value &ftypeArg,
             const Value &opt1, const Value &opt2, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     const keel::i32 n = extractIirOrder(nArg, "butter");
-    const IirFlags flags = resolveIirFlags(wnArg, ftypeArg, opt1, opt2);
+    const IirFlags flags = resolveIirFlags(wnArg, ftypeArg, opt1, opt2, "butter");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto wn = wnArg.viewDouble(scratch);
     validateWnSize(flags.ftype, wn);
-    emitTfOrZpk(stem::signal::butter(n, wn, flags.ftype, flags.analog, scratch.allocator()), outs, mr);
+    emitIirDesign("butter",
+                  [&] { return stem::signal::butter(n, wn, flags.ftype, flags.analog, scratch.allocator()); },
+                  [&] { return stem::signal::butter_zpk(n, wn, flags.ftype, flags.analog, scratch.allocator()); },
+                  [&] { return stem::signal::butter_ss(n, wn, flags.ftype, flags.analog, scratch.allocator()); },
+                  outs, mr);
 }
 
 void cheby1(const Value &nArg, const Value &rpArg, const Value &wnArg, const Value &ftypeArg,
@@ -141,11 +180,15 @@ void cheby1(const Value &nArg, const Value &rpArg, const Value &wnArg, const Val
 {
     const keel::i32 n = extractIirOrder(nArg, "cheby1");
     const keel::f64 rp = rpArg.toScalar();
-    const IirFlags flags = resolveIirFlags(wnArg, ftypeArg, opt1, opt2);
+    const IirFlags flags = resolveIirFlags(wnArg, ftypeArg, opt1, opt2, "cheby1");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto wn = wnArg.viewDouble(scratch);
     validateWnSize(flags.ftype, wn);
-    emitTfOrZpk(stem::signal::cheby1(n, rp, wn, flags.ftype, flags.analog, scratch.allocator()), outs, mr);
+    emitIirDesign("cheby1",
+                  [&] { return stem::signal::cheby1(n, rp, wn, flags.ftype, flags.analog, scratch.allocator()); },
+                  [&] { return stem::signal::cheby1_zpk(n, rp, wn, flags.ftype, flags.analog, scratch.allocator()); },
+                  [&] { return stem::signal::cheby1_ss(n, rp, wn, flags.ftype, flags.analog, scratch.allocator()); },
+                  outs, mr);
 }
 
 void cheby2(const Value &nArg, const Value &rsArg, const Value &wnArg, const Value &ftypeArg,
@@ -153,11 +196,15 @@ void cheby2(const Value &nArg, const Value &rsArg, const Value &wnArg, const Val
 {
     const keel::i32 n = extractIirOrder(nArg, "cheby2");
     const keel::f64 rs = rsArg.toScalar();
-    const IirFlags flags = resolveIirFlags(wnArg, ftypeArg, opt1, opt2);
+    const IirFlags flags = resolveIirFlags(wnArg, ftypeArg, opt1, opt2, "cheby2");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto wn = wnArg.viewDouble(scratch);
     validateWnSize(flags.ftype, wn);
-    emitTfOrZpk(stem::signal::cheby2(n, rs, wn, flags.ftype, flags.analog, scratch.allocator()), outs, mr);
+    emitIirDesign("cheby2",
+                  [&] { return stem::signal::cheby2(n, rs, wn, flags.ftype, flags.analog, scratch.allocator()); },
+                  [&] { return stem::signal::cheby2_zpk(n, rs, wn, flags.ftype, flags.analog, scratch.allocator()); },
+                  [&] { return stem::signal::cheby2_ss(n, rs, wn, flags.ftype, flags.analog, scratch.allocator()); },
+                  outs, mr);
 }
 
 void ellip(const Value &nArg, const Value &rpArg, const Value &rsArg, const Value &wnArg,
@@ -167,24 +214,30 @@ void ellip(const Value &nArg, const Value &rpArg, const Value &rsArg, const Valu
     const keel::i32 n = extractIirOrder(nArg, "ellip");
     const keel::f64 rp = rpArg.toScalar();
     const keel::f64 rs = rsArg.toScalar();
-    const IirFlags flags = resolveIirFlags(wnArg, ftypeArg, opt1, opt2);
+    const IirFlags flags = resolveIirFlags(wnArg, ftypeArg, opt1, opt2, "ellip");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto wn = wnArg.viewDouble(scratch);
     validateWnSize(flags.ftype, wn);
-    emitTfOrZpk(stem::signal::ellip(n, rp, rs, wn, flags.ftype, flags.analog, scratch.allocator()), outs, mr);
+    emitIirDesign("ellip",
+                  [&] { return stem::signal::ellip(n, rp, rs, wn, flags.ftype, flags.analog, scratch.allocator()); },
+                  [&] { return stem::signal::ellip_zpk(n, rp, rs, wn, flags.ftype, flags.analog, scratch.allocator()); },
+                  [&] { return stem::signal::ellip_ss(n, rp, rs, wn, flags.ftype, flags.analog, scratch.allocator()); },
+                  outs, mr);
 }
 
 void besself(const Value &nArg, const Value &woArg, const Value &ftypeArg,
              const Value &opt1, const Value &opt2, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     const keel::i32 n = extractIirOrder(nArg, "besself");
-    const IirFlags flags = resolveIirFlags(woArg, ftypeArg, opt1, opt2);
+    const IirFlags flags = resolveIirFlags(woArg, ftypeArg, opt1, opt2, "besself");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto wn = woArg.viewDouble(scratch);
     validateWnSize(flags.ftype, wn);
-    const auto tfRes = stem::signal::besself(n, wn, flags.ftype, true, scratch.allocator());
-    if (!outs.empty()) outs[0] = tfRes.is_ok() ? Value::fromRow(tfRes->b.as_ref(), mr) : Value::fromRow<keel::f64>({}, mr);
-    if (outs.size() > 1u) outs[1] = tfRes.is_ok() ? Value::fromRow(tfRes->a.as_ref(), mr) : Value::fromRow<keel::f64>({}, mr);
+    emitIirDesign("besself",
+                  [&] { return stem::signal::besself(n, wn, flags.ftype, true, scratch.allocator()); },
+                  [&] { return stem::signal::besself_zpk(n, wn, flags.ftype, true, stem::signal::BesselNorm::Phase, scratch.allocator()); },
+                  [&] { return stem::signal::besself_ss(n, wn, flags.ftype, true, stem::signal::BesselNorm::Phase, scratch.allocator()); },
+                  outs, mr);
 }
 
 void buttord(const Value &wpArg, const Value &wsArg, const Value &rpArg, const Value &rsArg,
@@ -244,8 +297,11 @@ void ellipord(const Value &wpArg, const Value &wsArg, const Value &rpArg, const 
 void kaiserord(const Value &fArg, const Value &aArg, const Value &devArg, const Value &fsArg,
                const Value &cellFlag, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    keel::unused(cellFlag);
-    const keel::f64 fs = (!fsArg.isUnset() && !fsArg.isEmpty() && !fsArg.isText()) ? fsArg.toScalar() : 2.0;
+    const bool cellInFs = isCellOption(fsArg);
+    const bool cellMode = cellInFs || isCellOption(cellFlag);
+    const keel::f64 fs = (!cellInFs && !fsArg.isUnset() && !fsArg.isEmpty() && !fsArg.isText())
+                             ? fsArg.toScalar()
+                             : 2.0;
     const keel::usize mf = fArg.numel(), nbands = aArg.numel(), ndevs = devArg.numel();
     if (nbands != ndevs)
         throw Error("kaiserord: A and DEV must have same length", 0, 0, "kaiserord", "", "numkit:kaiserord:InvalidDimensionsADEV");
@@ -267,6 +323,18 @@ void kaiserord(const Value &fArg, const Value &aArg, const Value &devArg, const 
     else if (r.ftype == stem::signal::KaiserBandType::Dc0) ft = "DC-0";
     else if (r.ftype == stem::signal::KaiserBandType::Dc1) ft = "DC-1";
 
+    if (cellMode) {
+        Value c = Value::cell(1u, 5u, mr);
+        c.cellAt(0u) = Value::scalar(keel::as<keel::f64>(r.order), mr);
+        c.cellAt(1u) = Value::fromRow(r.wn.as_ref(), mr);
+        c.cellAt(2u) = Value::fromString(ft, mr);
+        c.cellAt(3u) = kaiser(Value::scalar(keel::as<keel::f64>(r.order + 1), mr),
+                              Value::scalar(r.beta, mr), mr);
+        c.cellAt(4u) = Value::fromString("noscale", mr);
+        if (!outs.empty()) outs[0] = keel::move(c);
+        return;
+    }
+
     if (!outs.empty()) outs[0] = Value::scalar(keel::as<keel::f64>(r.order), mr);
     if (outs.size() > 1u) outs[1] = Value::fromRow(r.wn.as_ref(), mr);
     if (outs.size() > 2u) outs[2] = Value::scalar(r.beta, mr);
@@ -276,8 +344,11 @@ void kaiserord(const Value &fArg, const Value &aArg, const Value &devArg, const 
 void firpmord(const Value &fArg, const Value &aArg, const Value &devArg, const Value &fsArg,
               const Value &cellFlag, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    keel::unused(cellFlag);
-    const keel::f64 fs = (!fsArg.isUnset() && !fsArg.isEmpty() && !fsArg.isText()) ? fsArg.toScalar() : 2.0;
+    const bool cellInFs = isCellOption(fsArg);
+    const bool cellMode = cellInFs || isCellOption(cellFlag);
+    const keel::f64 fs = (!cellInFs && !fsArg.isUnset() && !fsArg.isEmpty() && !fsArg.isText())
+                             ? fsArg.toScalar()
+                             : 2.0;
     const keel::usize mf = fArg.numel(), nbands = aArg.numel(), ndevs = devArg.numel();
     if (nbands != ndevs)
         throw Error("firpmord: A and DEV must have same length", 0, 0, "firpmord", "", "numkit:firpmord:MismatchedVectorLength");
@@ -294,10 +365,20 @@ void firpmord(const Value &fArg, const Value &aArg, const Value &devArg, const V
     auto res = stem::signal::firpmord(fv, aArg.viewDouble(scratch), devArg.viewDouble(scratch), fs, scratch.allocator());
     const stem::signal::FirpmOrdResult r = res.is_ok() ? keel::move(*res) : stem::signal::FirpmOrdResult(scratch.allocator());
 
+    if (cellMode) {
+        Value c = Value::cell(1u, 4u, mr);
+        c.cellAt(0u) = Value::scalar(keel::as<keel::f64>(r.order), mr);
+        c.cellAt(1u) = Value::fromCol(r.f.as_ref(), mr);
+        c.cellAt(2u) = Value::fromCol(r.a.as_ref(), mr);
+        c.cellAt(3u) = Value::fromCol(r.w.as_ref(), mr);
+        if (!outs.empty()) outs[0] = keel::move(c);
+        return;
+    }
+
     if (!outs.empty()) outs[0] = Value::scalar(keel::as<keel::f64>(r.order), mr);
-    if (outs.size() > 1u) outs[1] = Value::fromRow(r.f.as_ref(), mr);
-    if (outs.size() > 2u) outs[2] = Value::fromRow(r.a.as_ref(), mr);
-    if (outs.size() > 3u) outs[3] = Value::fromRow(r.w.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = Value::fromCol(r.f.as_ref(), mr);
+    if (outs.size() > 2u) outs[2] = Value::fromCol(r.a.as_ref(), mr);
+    if (outs.size() > 3u) outs[3] = Value::fromCol(r.w.as_ref(), mr);
 }
 
 } // namespace numkit::signal
