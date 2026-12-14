@@ -3852,34 +3852,51 @@ NUMKIT_SIGNAL_API void tachorpm(const Value &x, const Value &fs, keel::ArrayRef<
 [[nodiscard]] inline Value tachorpm(const Value &x, const Value &fs, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value o; tachorpm(x, fs, opts, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
 /// @brief Typed multi-output @ref tachorpm.
-/// @tparam N            Number of outputs (`N == 2u`).
+/// @tparam N            Number of outputs (`N >= 2u && N <= 3u`).
 /// @param x            Tachometer pulse signal.
 /// @param fs           Sample rate in Hz.
 /// @param opts         Trailing optional positional or Name-Value arguments.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
-/// @return             Structured tuple `Output slice `[rpm[, t]]`.`.
-template <keel::usize N> requires (N == 2u) [[nodiscard]] inline ValueOut<N> tachorpm(const Value &x, const Value &fs, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; tachorpm(x, fs, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
+/// @return             Structured tuple `[rpm, t, tp]`.
+template <keel::usize N> requires (N >= 2u && N <= 3u) [[nodiscard]] inline ValueOut<N> tachorpm(const Value &x, const Value &fs, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; tachorpm(x, fs, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
-/// @brief Rainflow cycle counts for fatigue analysis (`rainflow(c[, fs[, opt]])`).
-/// @param c            Reversal time-history vector or matrix.
-/// @param fs           Optional sample rate.
-/// @param opt          Optional histogram type.
+/// @brief Rainflow cycle counts for fatigue analysis (`[c, rm, rmr, rmm, idx] = rainflow(c[, fs[, opt]])`).
+/// @param c            Reversal time-history vector.
+/// @param fs           Optional sample rate or time vector.
+/// @param opt          Optional `'ext'` flag.
+/// @param outs         Output slice `[c[, rm[, rmr[, rmm[, idx]]]]]`.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_SIGNAL_API void rainflow(const Value &c, const Value &fs, const Value &opt, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+
+/// @overload
+/// @param c            Reversal time-history vector.
+/// @param fs           Optional sample rate or time vector.
+/// @param opt          Optional `'ext'` flag.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             Rainflow count matrix `[count, range, mean, start, end]`.
-[[nodiscard]] NUMKIT_SIGNAL_API Value rainflow(const Value &c, const Value &fs = Value(), const Value &opt = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] inline Value rainflow(const Value &c, const Value &fs = Value(), const Value &opt = Value(), keel::Allocator *mr = nullptr) { Value o; rainflow(c, fs, opt, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
-/// @brief Time-synchronous averaging (`[ta, t] = tsa(x, fs, tpulse, ...)`).
+/// @brief Typed multi-output @ref rainflow.
+/// @tparam N            Number of outputs (`N >= 2u && N <= 5u`).
+/// @param c            Reversal time-history vector.
+/// @param fs           Optional sample rate or time vector.
+/// @param opt          Optional `'ext'` flag.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+/// @return             Structured tuple `[c, rm, rmr, rmm, idx]`.
+template <keel::usize N> requires (N >= 2u && N <= 5u) [[nodiscard]] inline ValueOut<N> rainflow(const Value &c, const Value &fs = Value(), const Value &opt = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; rainflow(c, fs, opt, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
+
+/// @brief Time-synchronous averaging (`[ta, t, p, rpm] = tsa(x, fs, tpulse, ...)`).
 /// @param x            Vibration signal.
-/// @param fs           Sample rate in Hz.
+/// @param fs           Sample rate in Hz or time vector.
 /// @param tpulse       Tachometer pulse timestamps.
 /// @param opts         Trailing optional positional or Name-Value arguments.
-/// @param outs         Output slice `[ta[, t]]`.
+/// @param outs         Output slice `[ta[, t[, p[, rpm]]]]`.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 NUMKIT_SIGNAL_API void tsa(const Value &x, const Value &fs, const Value &tpulse, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
 /// @overload
 /// @param x            Vibration signal.
-/// @param fs           Sample rate in Hz.
+/// @param fs           Sample rate in Hz or time vector.
 /// @param tpulse       Tachometer pulse timestamps.
 /// @param opts         Trailing optional positional or Name-Value arguments.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
@@ -3887,14 +3904,14 @@ NUMKIT_SIGNAL_API void tsa(const Value &x, const Value &fs, const Value &tpulse,
 [[nodiscard]] inline Value tsa(const Value &x, const Value &fs, const Value &tpulse, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value o; tsa(x, fs, tpulse, opts, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
 /// @brief Typed multi-output @ref tsa.
-/// @tparam N            Number of outputs (`N == 2u`).
+/// @tparam N            Number of outputs (`N >= 2u && N <= 4u`).
 /// @param x            Vibration signal.
-/// @param fs           Sample rate in Hz.
+/// @param fs           Sample rate in Hz or time vector.
 /// @param tpulse       Tachometer pulse timestamps.
 /// @param opts         Trailing optional positional or Name-Value arguments.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
-/// @return             Structured tuple `Output slice `[ta[, t]]`.`.
-template <keel::usize N> requires (N == 2u) [[nodiscard]] inline ValueOut<N> tsa(const Value &x, const Value &fs, const Value &tpulse, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; tsa(x, fs, tpulse, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
+/// @return             Structured tuple `[ta, t, p, rpm]`.
+template <keel::usize N> requires (N >= 2u && N <= 4u) [[nodiscard]] inline ValueOut<N> tsa(const Value &x, const Value &fs, const Value &tpulse, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; tsa(x, fs, tpulse, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 // ── DSP System Objects ────────────────────────────────────────────────────────
 

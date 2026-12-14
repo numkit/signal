@@ -45,20 +45,12 @@ keel::Array<stem::signal::SigRoi> readRois(const Value &roi, keel::ArenaTemp &sc
 Value roisToValue(keel::ArrayRef<stem::signal::SigRoi> rois, bool narrowSingle, keel::Allocator *mr)
 {
     const keel::usize m = rois.size();
-    Value out = Value::matrix(m, m == 0u ? 0u : 2u, ValueType::DOUBLE, mr);
+    Value out = Value::matrix(m, 2u, ValueType::DOUBLE, mr);
     if (m > 0u) {
         stem::signal::sigroi_to_col_pairs(
             rois, keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(out.doubleDataMut(), m * 2u), m, 2u));
     }
     return numkit::narrowDoubleToSingleIf(keel::move(out), narrowSingle, mr);
-}
-
-Value allocLogicalLike(const Value &x, keel::Allocator *mr)
-{
-    const keel::usize L = x.numel();
-    return (x.dims().rows() == 1u)
-        ? Value::matrix(1u, L, ValueType::LOGICAL, mr)
-        : Value::matrix(L, L == 0u ? 0u : 1u, ValueType::LOGICAL, mr);
 }
 
 struct ExtractRoiCellCtx {
@@ -89,6 +81,10 @@ void assignRoiCell(keel::usize idx, keel::usize start, keel::usize len, void *op
 
 Value binmask2sigroi(const Value &msk, keel::Allocator *mr)
 {
+    if (msk.isComplex())
+        throw Error("binmask2sigroi: msk must be a real logical or numeric vector",
+                    0, 0, "binmask2sigroi", "", "numkit:binmask2sigroi:inputType");
+    if (!msk.isEmpty()) argcheck::requireVector(msk, "binmask2sigroi", "msk", 1);
     const keel::usize L = msk.numel();
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     keel::Array<keel::u8> mask(L, keel::u8{0}, scratch.allocator());
@@ -103,14 +99,21 @@ Value sigroi2binmask(const Value &roi, const Value &siglen, keel::Allocator *mr)
         throw Error("sigroi2binmask: roi must be a real numeric Nx2 matrix",
                     0, 0, "sigroi2binmask", "", "numkit:sigroi2binmask:inputType");
     checkSigroiMat(roi, "sigroi2binmask");
-    const keel::i64 lenUser = (!siglen.isUnset() && !siglen.isEmpty())
-        ? sigroiInt(siglen, 2, "L", "sigroi2binmask") : -1;
-    if (lenUser == 0)
+    const bool hasLen = (!siglen.isUnset() && !siglen.isEmpty());
+    const keel::i64 lenUser = hasLen ? sigroiInt(siglen, 2, "L", "sigroi2binmask") : -1;
+    if (hasLen && lenUser <= 0)
         throw Error("sigroi2binmask: L must be positive", 0, 0, "sigroi2binmask", "", "numkit:sigroi2binmask:lenPositive");
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto rois = readRois(roi, scratch);
-    const auto res = stem::signal::sigroi2binmask(rois.as_ref(), lenUser, scratch.allocator());
+    const keel::usize m = roi.isEmpty() ? 0u : roi.dims().rows();
+    const auto roiRes = (m == 0u)
+        ? keel::Result<keel::Array<stem::signal::SigRoi>>(keel::Array<stem::signal::SigRoi>(scratch.allocator()))
+        : stem::signal::parse_validate_rois_1based(
+              keel::MatRef<keel::f64>(roi.viewDouble(scratch), m, 2u), true, scratch.allocator());
+    if (!roiRes.is_ok())
+        throw Error("sigroi2binmask: ROI indices must be positive integers with start <= end",
+                    0, 0, "sigroi2binmask", "", "numkit:sigroi2binmask:badRoi");
+    const auto res = stem::signal::sigroi2binmask(roiRes->as_ref(), lenUser, scratch.allocator());
     const keel::usize len = res.is_ok() ? res->size() : 0u;
     Value out = Value::matrix(len, len == 0u ? 0u : 1u, ValueType::LOGICAL, mr);
     if (len > 0u) keel::copy_n(res->data(), len, out.logicalDataMut());
@@ -137,6 +140,9 @@ Value shortensigroi(const Value &roi, const Value &left, const Value &right, kee
     checkSigroiMat(roi, "shortensigroi");
     const keel::i64 lpre = sigroiInt(left, 2, "Lpre", "shortensigroi");
     const keel::i64 lpost = sigroiInt(right, 3, "Lpost", "shortensigroi");
+    if (lpre < 0 || lpost < 0)
+        throw Error("shortensigroi: SL and SR must be nonnegative",
+                    0, 0, "shortensigroi", "", "numkit:shortensigroi:nonnegative");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto rois = readRois(roi, scratch);
     const auto res = stem::signal::shortensigroi(rois.as_ref(), lpre, lpost, scratch.allocator());
@@ -161,6 +167,8 @@ Value removesigroi(const Value &roi, const Value &dur, keel::Allocator *mr)
 {
     checkSigroiMat(roi, "removesigroi");
     const keel::i64 maxLen = sigroiInt(dur, 2, "maxLen", "removesigroi");
+    if (maxLen < 0)
+        throw Error("removesigroi: S must be nonnegative", 0, 0, "removesigroi", "", "numkit:removesigroi:nonnegative");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto rois = readRois(roi, scratch);
     const auto res = stem::signal::removesigroi(rois.as_ref(), maxLen, scratch.allocator());
@@ -211,21 +219,32 @@ Value extractsigroi(const Value &x, const Value &roi, const Value &concatArg, ke
 Value sigrangebinmask(const Value &x, const Value &bounds, keel::Allocator *mr)
 {
     if ((!bounds.isNumeric() && !bounds.isLogical()) || bounds.isComplex())
-        throw Error("sigrangebinmask: bound must be a real numeric scalar or 2-element vector",
+        throw Error("sigrangebinmask: bound must be a real numeric scalar or Mx2 bounds matrix",
                     0, 0, "sigrangebinmask", "", "numkit:sigrangebinmask:BadBound");
+    if (x.isComplex())
+        throw Error("sigrangebinmask: x must be real numeric",
+                    0, 0, "sigrangebinmask", "", "numkit:sigrangebinmask:inputType");
     const keel::usize L = x.numel();
-    Value out = allocLogicalLike(x, mr);
+    Value out = numkit::createForDims(x.dims(), ValueType::LOGICAL, mr);
     if (L == 0u) return out;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto xv = x.viewDouble(scratch);
     keel::MutArrayRef<keel::u8> dst(out.logicalDataMut(), L);
     if (bounds.numel() == 1u) {
-        stem::signal::sigrangebinmask_gt(xv, bounds.toScalar(), dst);
-    } else if (bounds.numel() == 2u) {
-        const auto bv = bounds.viewDouble(scratch);
-        stem::signal::sigrangebinmask_range(xv, bv[0], bv[1], dst);
+        const keel::f64 thr = bounds.toScalar();
+        if (keel::is_nan(thr))
+            throw Error("sigrangebinmask: bound must not be NaN",
+                        0, 0, "sigrangebinmask", "", "numkit:sigrangebinmask:BadBound");
+        stem::signal::sigrangebinmask_gt(xv, thr, dst);
+    } else if ((bounds.dims().ndim() == 2u && bounds.dims().cols() == 2u) || bounds.numel() == 2u) {
+        const keel::usize m = (bounds.dims().cols() == 2u) ? bounds.dims().rows() : 1u;
+        const keel::Error err = stem::signal::sigrangebinmask_bounds(
+            xv, keel::MatRef<keel::f64>(bounds.viewDouble(scratch), m, 2u), dst);
+        if (!err.is_ok())
+            throw Error("sigrangebinmask: bounds must satisfy lower <= upper without NaNs",
+                        0, 0, "sigrangebinmask", "", "numkit:sigrangebinmask:BadBound");
     } else {
-        throw Error("sigrangebinmask: bound must be scalar or 2-element vector",
+        throw Error("sigrangebinmask: bound must be scalar or Mx2 matrix",
                     0, 0, "sigrangebinmask", "", "numkit:sigrangebinmask:BadBound");
     }
     return out;

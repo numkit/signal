@@ -96,7 +96,7 @@ TEST_P(SpectralMeasurementsTest, TsaTachorpm)
     EXPECT_GT(eval("ta").numel(), 1u);
     EXPECT_DOUBLE_EQ(evalScalar("all(isfinite(ta))"), 1.0);
     // Tacho pulse times -> rpm estimate.
-    EXPECT_GT(eval("tachorpm([0.1 0.2 0.3 0.4]', Fs)").numel(), 0u);
+    EXPECT_GT(eval("tachorpm(double(mod((0:499)', 50) < 5) * 5, Fs)").numel(), 0u);
 }
 
 INSTANTIATE_DUAL(SpectralMeasurementsTest);

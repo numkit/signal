@@ -289,9 +289,9 @@ constexpr BuiltinEntry kSignalEntries[] = {
     entry<"peak2peak",       &peak2peak,      1u>(),
     entry<"peak2rms",        &peak2rms,       1u>(),
     entryMultiOpts<"envspectrum",   1u, 1u, 4u, &envspectrum>(),
-    entryMultiOpts<"tachorpm",      2u, 2u, 2u, &tachorpm>(),
-    entry<"rainflow",        &rainflow,       1u>(),
-    entryMultiOpts<"tsa",           3u, 3u, 2u, &tsa>(),
+    entryMultiOpts<"tachorpm",      2u, 2u, 3u, &tachorpm>(),
+    entryMulti<"rainflow",          1u, 3u, 5u, &rainflow>(),
+    entryMultiOpts<"tsa",           3u, 3u, 4u, &tsa>(),
 };
 
 constexpr BuiltinEntry kDspEntries[] = {
