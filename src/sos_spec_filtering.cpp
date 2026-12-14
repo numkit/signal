@@ -112,7 +112,7 @@ void parseBandSpec(const Value &fbandArg, keel::ArrayRef<Value> opts, keel::Stri
 
 Value sosfilt(const Value &sos, const Value &x, const Value &dim, keel::Allocator *mr)
 {
-    (void)dim;
+    keel::unused(dim);
     Value sosD;
     const auto sosMat = prepareSos(sos, sosD, "sosfilt", mr);
     if (!isFloatType(x.type())) {
@@ -146,13 +146,13 @@ Value sosfilt(const Value &sos, const Value &x, const Value &dim, keel::Allocato
     Value out = createLike(x, ValueType::DOUBLE, mr);
     if (xD.dims().isVector()) {
         const keel::usize n = xD.numel();
-        (void)stem::signal::sosfilt(sosMat, {xD.doubleData(), n}, {out.doubleDataMut(), n}, mr);
+        keel::discard(stem::signal::sosfilt(sosMat, {xD.doubleData(), n}, {out.doubleDataMut(), n}, mr));
         return numkit::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
     }
     const keel::usize r = xD.dims().rows(), c = xD.dims().cols();
-    (void)stem::signal::sosfilt_cols(
+    keel::discard(stem::signal::sosfilt_cols(
         sosMat, keel::MatRef<keel::f64>({xD.doubleData(), r * c}, r, c),
-        keel::MutMatRef<keel::f64>({out.doubleDataMut(), r * c}, r, c), mr);
+        keel::MutMatRef<keel::f64>({out.doubleDataMut(), r * c}, r, c), mr));
     return numkit::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
 }
 
@@ -174,13 +174,13 @@ Value sosfiltfilt(const Value &sos, const Value &x, keel::Allocator *mr)
     Value out = createLike(x, ValueType::DOUBLE, mr);
     if (xD.dims().isVector()) {
         const keel::usize n = xD.numel();
-        (void)stem::signal::sosfiltfilt(sosMat, {xD.doubleData(), n}, {out.doubleDataMut(), n}, mr);
+        keel::discard(stem::signal::sosfiltfilt(sosMat, {xD.doubleData(), n}, {out.doubleDataMut(), n}, mr));
         return numkit::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
     }
     const keel::usize r = xD.dims().rows(), c = xD.dims().cols();
-    (void)stem::signal::sosfiltfilt_cols(
+    keel::discard(stem::signal::sosfiltfilt_cols(
         sosMat, keel::MatRef<keel::f64>({xD.doubleData(), r * c}, r, c),
-        keel::MutMatRef<keel::f64>({out.doubleDataMut(), r * c}, r, c), mr);
+        keel::MutMatRef<keel::f64>({out.doubleDataMut(), r * c}, r, c), mr));
     return numkit::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
 }
 

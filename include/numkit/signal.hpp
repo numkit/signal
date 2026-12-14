@@ -3559,10 +3559,10 @@ NUMKIT_SIGNAL_API void cusum(const Value &x, const Value &climit, const Value &m
 template <keel::usize N> requires (N >= 2u && N <= 4u)
 [[nodiscard]] inline ValueOut<N> cusum(const Value &x, const Value &climit = Value(), const Value &mshift = Value(), const Value &tmean = Value(), const Value &tdev = Value(), const Value &opt6 = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; cusum(x, climit, mshift, tmean, tdev, opt6, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
-/// @brief Root-mean-square level (`rms(x[, dim[, nanflag]])`).
-/// @param x            Input array.
-/// @param dim          Optional dimension.
-/// @param nanflag      Optional missing-value flag.
+/// @brief Root-mean-square level (`rms(x[, dim|'all'[, nanflag]])`).
+/// @param x            Input array (real or complex).
+/// @param dim          Optional dimension scalar/vector, `'all'`, or missing flag.
+/// @param nanflag      Optional missing-value flag (`'omitnan'` or `'includenan'`).
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             Root-mean-square values.
 [[nodiscard]] NUMKIT_SIGNAL_API Value rms(const Value &x, const Value &dim = Value(), const Value &nanflag = Value(), keel::Allocator *mr = nullptr);

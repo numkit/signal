@@ -47,7 +47,7 @@ void tf2ss(const Value &b, const Value &a, keel::MutArrayRef<Value> outs, keel::
 void ss2tf(const Value &a, const Value &b, const Value &c, const Value &dArg,
            const Value &iu, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)iu;
+    keel::unused(iu);
     if (a.dims().rows() != a.dims().cols())
         throw Error("ss2tf: A must be square", 0, 0, "ss2tf", "", "numkit:ss2tf:badShape");
     const keel::usize N = a.dims().rows();

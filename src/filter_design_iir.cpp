@@ -244,7 +244,7 @@ void ellipord(const Value &wpArg, const Value &wsArg, const Value &rpArg, const 
 void kaiserord(const Value &fArg, const Value &aArg, const Value &devArg, const Value &fsArg,
                const Value &cellFlag, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)cellFlag;
+    keel::unused(cellFlag);
     const keel::f64 fs = (!fsArg.isUnset() && !fsArg.isEmpty() && !fsArg.isText()) ? fsArg.toScalar() : 2.0;
     const keel::usize mf = fArg.numel(), nbands = aArg.numel(), ndevs = devArg.numel();
     if (nbands != ndevs)
@@ -276,7 +276,7 @@ void kaiserord(const Value &fArg, const Value &aArg, const Value &devArg, const 
 void firpmord(const Value &fArg, const Value &aArg, const Value &devArg, const Value &fsArg,
               const Value &cellFlag, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)cellFlag;
+    keel::unused(cellFlag);
     const keel::f64 fs = (!fsArg.isUnset() && !fsArg.isEmpty() && !fsArg.isText()) ? fsArg.toScalar() : 2.0;
     const keel::usize mf = fArg.numel(), nbands = aArg.numel(), ndevs = devArg.numel();
     if (nbands != ndevs)

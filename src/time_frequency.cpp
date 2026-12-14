@@ -148,11 +148,11 @@ void spectrogram(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<V
         ? keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(S.complexDataMut(), nFreqs * nSegments),
                                      nFreqs, nSegments)
         : keel::MutMatRef<keel::c64>{};
-    (void)stem::signal::spectrogram(
+    keel::discard(stem::signal::spectrogram(
         xv, winRef, noverlap, nfft, sMat,
         keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nFreqs),
         keel::MutArrayRef<keel::f64>(T.doubleDataMut(), nSegments),
-        scratch.allocator());
+        scratch.allocator()));
 
     stem::signal::scale_freq_time_axes(
         keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nFreqs),
@@ -172,7 +172,7 @@ void spectrogram(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<V
         Value FC = Value::matrix(nFreqs, nSegments, ValueType::DOUBLE, mr);
         Value TC = Value::matrix(nFreqs, nSegments, ValueType::DOUBLE, mr);
         const keel::usize nfftEff = (nFreqs > 1u) ? ((nFreqs - 1u) * 2u) : 1u;
-        (void)stem::signal::spectrogram_reassigned(
+        keel::discard(stem::signal::spectrogram_reassigned(
             xv, winRef, noverlap, nfftEff, fs,
             keel::MatRef<keel::c64>(keel::ArrayRef<keel::c64>(S.complexData(), nFreqs * nSegments),
                                     nFreqs, nSegments),
@@ -182,7 +182,7 @@ void spectrogram(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<V
                                        nFreqs, nSegments),
             keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(TC.doubleDataMut(), nFreqs * nSegments),
                                        nFreqs, nSegments),
-            scratch.allocator());
+            scratch.allocator()));
         outs[4] = keel::move(FC);
         if (outs.size() > 5u) outs[5] = keel::move(TC);
     }
@@ -239,13 +239,13 @@ void stft(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> o
         : Value::complexMatrix(outRows, K, mr);
     keel::MutArrayRef<keel::c64> sRef(S.complexDataMut(), outRows * K * nCh);
     if (x.isComplex()) {
-        (void)stem::signal::stft_batch(
+        keel::discard(stem::signal::stft_batch(
             keel::MatRef<keel::c64>(x.viewComplex(scratch), N, nCh),
-            win.as_ref(), OL, NFFT, rng, sRef, scratch.allocator());
+            win.as_ref(), OL, NFFT, rng, sRef, scratch.allocator()));
     } else {
-        (void)stem::signal::stft_batch(
+        keel::discard(stem::signal::stft_batch(
             keel::MatRef<keel::f64>(x.viewDouble(scratch), N, nCh),
-            win.as_ref(), OL, NFFT, rng, sRef, scratch.allocator());
+            win.as_ref(), OL, NFFT, rng, sRef, scratch.allocator()));
     }
 
     const bool anySingle = (x.type() == ValueType::SINGLE) || (!window.isUnset() && window.type() == ValueType::SINGLE);
@@ -303,11 +303,11 @@ void istft(const Value &s, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> 
     const keel::usize hop = M - OL;
     const keel::usize Nout = (K - 1u) * hop + M;
     Value out = Value::matrix(Nout, 1u, ValueType::DOUBLE, mr);
-    (void)stem::signal::istft(
+    keel::discard(stem::signal::istft(
         keel::MatRef<keel::c64>(s.toComplexArray(scratch.allocator()).as_ref(), inRows, K),
         win.as_ref(), OL, NFFT, rng,
         keel::MutArrayRef<keel::f64>(out.doubleDataMut(), Nout),
-        scratch.allocator());
+        scratch.allocator()));
     outs[0] = keel::move(out);
     if (outs.size() > 1u) {
         const keel::f64 tscale = fsGiven ? fs : 1.0;

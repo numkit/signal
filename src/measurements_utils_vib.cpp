@@ -3,6 +3,7 @@
 #include "signal_internal.hpp"
 #include <numkit/signal.hpp>
 #include <numkit/value/reductions.hpp>
+#include <numkit/value/vecdim.hpp>
 
 #include <keel/algo.h>
 #include <keel/arena.h>
@@ -58,7 +59,7 @@ void cusum(const Value &x, const Value &climitVal, const Value &mshiftVal,
            const Value &tmeanVal, const Value &tdevVal, const Value &opt6,
            keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)opt6;
+    keel::unused(opt6);
     argcheck::checkNargout(outs.size(), 4u, "cusum");
     const keel::f64 climit = (!climitVal.isUnset() && !climitVal.isEmpty()) ? climitVal.toScalar() : 5.0;
     const keel::f64 mshift = (!mshiftVal.isUnset() && !mshiftVal.isEmpty()) ? mshiftVal.toScalar() : 1.0;
@@ -88,13 +89,83 @@ void cusum(const Value &x, const Value &climitVal, const Value &mshiftVal,
     if (outs.size() > 3u) outs[3] = keel::move(dn);
 }
 
+[[nodiscard]] bool parseRmsNanFlag(const Value &v, bool &omitNan)
+{
+    if (!v.isText()) return false;
+    keel::String s = v.toString();
+    s.to_ascii_lower_in_place();
+    if (s.as_ref() == "omitnan" || s.as_ref() == "omitmissing") { omitNan = true; return true; }
+    if (s.as_ref() == "includenan" || s.as_ref() == "includemissing") { omitNan = false; return true; }
+    return false;
+}
+
 Value rms(const Value &x, const Value &dim, const Value &nanflag, keel::Allocator *mr)
 {
-    (void)nanflag;
-    return numkit::applyAlongDim(x, parseSignalDim(dim, x, "rms"),
-        [](keel::usize, const keel::f64 *slice, keel::usize n) {
-            return stem::signal::slice_rms(keel::ArrayRef<keel::f64>(slice, n));
-        }, mr);
+    bool omitNan = false;
+    keel::i32 scalarDim = 0;
+    vecdim::DimSet vecdimSet;
+    bool hasDimArg = (!dim.isUnset() && !dim.isEmpty());
+    if (hasDimArg) {
+        if (dim.isText() && parseRmsNanFlag(dim, omitNan)) {
+            if (!nanflag.isUnset())
+                throw Error("rms: too many or duplicated nanflag arguments",
+                            0, 0, "rms", "", "numkit:rms:badFlag");
+        } else {
+            vecdim::parseDimSlot(x, dim, "rms", scalarDim, vecdimSet);
+        }
+    }
+    if (!nanflag.isUnset() && !nanflag.isEmpty()) {
+        if (!parseRmsNanFlag(nanflag, omitNan))
+            throw Error("rms: unknown missing-value flag (expected 'omitnan' or 'includenan')",
+                        0, 0, "rms", "", "numkit:rms:badFlag");
+    }
+
+    const bool isSingle = (x.type() == ValueType::SINGLE || x.type() == ValueType::COMPLEX_SINGLE);
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    Value work = x;
+    if (x.isComplex()) {
+        work = numkit::createForDimsUninit(x.dims(), ValueType::DOUBLE, scratch.allocator());
+        const auto zv = x.viewComplex(scratch);
+        keel::transform(zv, [](keel::c64 z) noexcept { return keel::abs(z); },
+                        keel::MutArrayRef<keel::f64>(work.doubleDataMut(), work.numel()));
+    }
+
+    auto reduceOne = [&](const Value &in, keel::i32 d, keel::Allocator *outMr) {
+        if (in.isEmpty())
+            return numkit::emptyReductionResult(in, d, ValueType::DOUBLE, keel::kNaN, outMr);
+        return numkit::applyAlongDim(in, numkit::resolveDim(in, d, "rms"),
+            [omitNan](keel::usize, keel::f64 *slice, keel::usize n) {
+                const keel::usize effN = omitNan ? numkit::compactNonNan(slice, n) : n;
+                return stem::signal::slice_rms(keel::ArrayRef<keel::f64>(slice, effN));
+            }, outMr);
+    };
+
+    Value out;
+    if (!vecdimSet.empty()) {
+        if (vecdim::coversAllDims(vecdimSet, work)) {
+            Value flat = (work.numel() == 0u) ? Value::matrix(1u, 0u, ValueType::DOUBLE, scratch.allocator())
+                                              : numkit::toDoubleArray(work, scratch.allocator()).orientVector(false, scratch.allocator());
+            out = reduceOne(flat, 2, mr);
+        } else if (work.isEmpty()) {
+            const keel::i32 rank = vecdim::realRank(work);
+            keel::Array<keel::usize> shape(keel::as<keel::usize>(rank), scratch.allocator());
+            keel::iota(shape.begin(), shape.end(), keel::usize{0u});
+            keel::transform(shape.as_ref(), [&](keel::usize i) noexcept {
+                const keel::i32 ax = keel::as<keel::i32>(i + 1u);
+                const bool listed = keel::any_of(vecdimSet.as_ref(), [ax](keel::i32 d) noexcept { return d == ax; });
+                return listed ? keel::usize{1u} : (i < keel::as<keel::usize>(work.dims().ndim()) ? work.dims().dim(keel::as<keel::i32>(i)) : keel::usize{1u});
+            }, shape.as_mut_ref());
+            out = numkit::createForDims(Dims(shape.data(), rank), ValueType::DOUBLE, mr);
+            keel::fill_n(out.doubleDataMut(), out.numel(), keel::kNaN);
+        } else {
+            Value collapsed = vecdim::collapseDims(work, vecdimSet, scratch.allocator());
+            out = vecdim::expandReduced(reduceOne(collapsed, collapsed.dims().ndim(), scratch.allocator()),
+                                        work, vecdimSet, mr);
+        }
+    } else {
+        out = reduceOne(work, scalarDim, mr);
+    }
+    return numkit::narrowDoubleToSingleIf(keel::move(out), isSingle, mr);
 }
 
 Value rssq(const Value &x, const Value &dim, keel::Allocator *mr)
@@ -163,8 +234,8 @@ void tachorpm(const Value &x, const Value &fsVal, keel::ArrayRef<Value> opts,
 
 Value rainflow(const Value &c, const Value &fs, const Value &opt, keel::Allocator *mr)
 {
-    (void)fs;
-    (void)opt;
+    keel::unused(fs);
+    keel::unused(opt);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto res = stem::signal::rainflow(c.viewDouble(scratch), scratch.allocator());
     const keel::usize rows = res.is_ok() ? res->size() : 0u;

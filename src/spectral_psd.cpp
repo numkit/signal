@@ -97,10 +97,10 @@ void runPseudospectrum(const Value &x, const Value &pVal, keel::ArrayRef<Value> 
     const auto xv = x.viewDouble(scratch);
     Value P = Value::matrix(nf, 1u, ValueType::DOUBLE, mr);
     Value F = Value::matrix(nf, 1u, ValueType::DOUBLE, mr);
-    (void)kernel(xv, p, nfft, fs,
+    keel::discard(kernel(xv, p, nfft, fs,
                  keel::MutArrayRef<keel::f64>(P.doubleDataMut(), nf),
                  keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nf),
-                 scratch.allocator());
+                 scratch.allocator()));
     outs[0] = keel::move(P);
     if (outs.size() > 1u) outs[1] = keel::move(F);
 }
@@ -122,17 +122,17 @@ void runArPsd(const Value &x, const Value &orderVal, keel::ArrayRef<Value> opts,
     const Value *nfftArg = ap.consumePositionalNonText();
     const Value *fsArg = ap.consumePositionalNonText();
     const keel::usize nfft = (nfftArg && !nfftArg->isEmpty()) ? checkPosIntOpt(*nfftArg, 3, "nfft", fn) : 256u;
-    (void)fsArg;
+    keel::unused(fsArg);
 
     const keel::usize nOut = nfft / 2u + 1u;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto xv = x.viewDouble(scratch);
     Value Pxx = Value::matrix(nOut, 1u, ValueType::DOUBLE, mr);
     Value F = Value::matrix(nOut, 1u, ValueType::DOUBLE, mr);
-    (void)kernel(xv, keel::as<keel::usize>(p), nfft,
+    keel::discard(kernel(xv, keel::as<keel::usize>(p), nfft,
                  keel::MutArrayRef<keel::f64>(Pxx.doubleDataMut(), nOut),
                  keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nOut),
-                 scratch.allocator());
+                 scratch.allocator()));
     outs[0] = keel::move(Pxx);
     if (outs.size() > 1u) outs[1] = keel::move(F);
 }
@@ -157,9 +157,9 @@ void parseWelchArgs(keel::ArrayRef<Value> opts, const char *fn, keel::usize firs
         argcheck::optFlag(cenFlag, "centered"),
         argcheck::optFlag(psdFlag, "psd"),
         argcheck::optFlag(pwrFlag, "power"));
-    (void)oneFlag;
-    (void)psdFlag;
-    (void)pwrFlag;
+    keel::unused(oneFlag);
+    keel::unused(psdFlag);
+    keel::unused(pwrFlag);
     if (twoFlag || cenFlag) twoSided = true;
 }
 
@@ -190,11 +190,11 @@ void periodogram(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<V
         argcheck::optFlag(fCen, "centered"),
         argcheck::optFlag(fPsd, "psd"),
         argcheck::optFlag(fPwr, "power"));
-    (void)fOne;
-    (void)fTwo;
-    (void)fCen;
-    (void)fPsd;
-    (void)fPwr;
+    keel::unused(fOne);
+    keel::unused(fTwo);
+    keel::unused(fCen);
+    keel::unused(fPsd);
+    keel::unused(fPwr);
 
     const keel::usize N = x.numel();
     const bool isCplx = x.isComplex();
@@ -211,20 +211,20 @@ void periodogram(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<V
     if (isCplx) {
         Pxx = Value::matrix(nfftEff, 1u, ValueType::DOUBLE, mr);
         F = Value::matrix(nfftEff, 1u, ValueType::DOUBLE, mr);
-        (void)stem::signal::periodogram(
+        keel::discard(stem::signal::periodogram(
             x.viewComplex(scratch), winRef, nfftEff, fs,
             keel::MutArrayRef<keel::f64>(Pxx.doubleDataMut(), nfftEff),
             keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nfftEff),
-            scratch.allocator());
+            scratch.allocator()));
     } else {
         const keel::usize nOut = nfftEff / 2u + 1u;
         Pxx = Value::matrix(nOut, 1u, ValueType::DOUBLE, mr);
         F = Value::matrix(nOut, 1u, ValueType::DOUBLE, mr);
-        (void)stem::signal::periodogram(
+        keel::discard(stem::signal::periodogram(
             x.viewDouble(scratch), winRef, nfftEff, fs,
             keel::MutArrayRef<keel::f64>(Pxx.doubleDataMut(), nOut),
             keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nOut),
-            scratch.allocator());
+            scratch.allocator()));
     }
 
     if (outs.size() > 2u) {
@@ -257,20 +257,20 @@ void pwelch(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value>
     if (x.isComplex()) {
         Pxx = Value::matrix(nfftEff, 1u, ValueType::DOUBLE, mr);
         F = Value::matrix(nfftEff, 1u, ValueType::DOUBLE, mr);
-        (void)stem::signal::pwelch(
+        keel::discard(stem::signal::pwelch(
             x.viewComplex(scratch), win.as_ref(), noverlap, nfftEff, fs,
             keel::MutArrayRef<keel::f64>(Pxx.doubleDataMut(), nfftEff),
             keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nfftEff),
-            scratch.allocator());
+            scratch.allocator()));
     } else {
         const keel::usize nOut = nfftEff / 2u + 1u;
         Pxx = Value::matrix(nOut, 1u, ValueType::DOUBLE, mr);
         F = Value::matrix(nOut, 1u, ValueType::DOUBLE, mr);
-        (void)stem::signal::pwelch(
+        keel::discard(stem::signal::pwelch(
             x.viewDouble(scratch), win.as_ref(), noverlap, nfftEff, fs,
             keel::MutArrayRef<keel::f64>(Pxx.doubleDataMut(), nOut),
             keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nOut),
-            scratch.allocator());
+            scratch.allocator()));
         if (twoSided && nOut > 1u) {
             const keel::usize fullN = (nfft > 0u) ? nfft : ((nOut - 1u) * 2u);
             auto P2 = Value::matrix(fullN, 1u, ValueType::DOUBLE, mr);
@@ -310,12 +310,12 @@ void cpsd(const Value &x, const Value &y, keel::ArrayRef<Value> opts,
 
     Value Pxy = Value::complexMatrix(nOut, 1u, mr);
     Value F = Value::matrix(nOut, 1u, ValueType::DOUBLE, mr);
-    (void)stem::signal::cpsd(
+    keel::discard(stem::signal::cpsd(
         x.viewDouble(scratch), y.viewDouble(scratch),
         win.as_ref(), noverlap, nfftEff, fs,
         keel::MutArrayRef<keel::c64>(Pxy.complexDataMut(), nOut),
         keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nOut),
-        scratch.allocator());
+        scratch.allocator()));
     outs[0] = keel::move(Pxy);
     if (outs.size() > 1u) outs[1] = keel::move(F);
 }
@@ -342,12 +342,12 @@ void mscohere(const Value &x, const Value &y, keel::ArrayRef<Value> opts,
 
     Value Cxy = Value::matrix(nOut, 1u, ValueType::DOUBLE, mr);
     Value F = Value::matrix(nOut, 1u, ValueType::DOUBLE, mr);
-    (void)stem::signal::mscohere(
+    keel::discard(stem::signal::mscohere(
         x.viewDouble(scratch), y.viewDouble(scratch),
         win.as_ref(), noverlap, nfftEff, fs,
         keel::MutArrayRef<keel::f64>(Cxy.doubleDataMut(), nOut),
         keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nOut),
-        scratch.allocator());
+        scratch.allocator()));
     outs[0] = keel::move(Cxy);
     if (outs.size() > 1u) outs[1] = keel::move(F);
 }
@@ -374,12 +374,12 @@ void tfestimate(const Value &x, const Value &y, keel::ArrayRef<Value> opts,
 
     Value Txy = Value::complexMatrix(nOut, 1u, mr);
     Value F = Value::matrix(nOut, 1u, ValueType::DOUBLE, mr);
-    (void)stem::signal::tfestimate(
+    keel::discard(stem::signal::tfestimate(
         x.viewDouble(scratch), y.viewDouble(scratch),
         win.as_ref(), noverlap, nfftEff, fs,
         keel::MutArrayRef<keel::c64>(Txy.complexDataMut(), nOut),
         keel::MutArrayRef<keel::f64>(F.doubleDataMut(), nOut),
-        scratch.allocator());
+        scratch.allocator()));
     outs[0] = keel::move(Txy);
     if (outs.size() > 1u) outs[1] = keel::move(F);
 }

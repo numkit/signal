@@ -68,11 +68,11 @@ void freqz(const Value &b, const Value &aArg, const Value &wOrN, const Value &fs
         if (n > 0u) keel::copy_n(wVec->doubleData(), n, W.doubleDataMut());
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         if (b.isComplex() || a.isComplex()) {
-            (void)stem::signal::freqz(b.viewComplex(scratch), a.viewComplex(scratch),
-                                      {wVec->doubleData(), n}, {H.complexDataMut(), n});
+            keel::discard(stem::signal::freqz(b.viewComplex(scratch), a.viewComplex(scratch),
+                                      {wVec->doubleData(), n}, {H.complexDataMut(), n}));
         } else {
-            (void)stem::signal::freqz({b.doubleData(), b.numel()}, {a.doubleData(), a.numel()},
-                                      {wVec->doubleData(), n}, {H.complexDataMut(), n});
+            keel::discard(stem::signal::freqz({b.doubleData(), b.numel()}, {a.doubleData(), a.numel()},
+                                      {wVec->doubleData(), n}, {H.complexDataMut(), n}));
         }
         if (!outs.empty()) outs[0] = keel::move(H);
         if (outs.size() > 1u) outs[1] = keel::move(W);
@@ -83,12 +83,12 @@ void freqz(const Value &b, const Value &aArg, const Value &wOrN, const Value &fs
     Value H = Value::complexMatrix(npts, 1u, mr);
     if (b.isComplex() || a.isComplex()) {
         keel::ArenaTemp scratch = keel::get_scratch(mr);
-        (void)stem::signal::freqz_grid(b.viewComplex(scratch), a.viewComplex(scratch), npts, whole, fs,
-                                       {H.complexDataMut(), npts}, {W.doubleDataMut(), npts});
+        keel::discard(stem::signal::freqz_grid(b.viewComplex(scratch), a.viewComplex(scratch), npts, whole, fs,
+                                       {H.complexDataMut(), npts}, {W.doubleDataMut(), npts}));
     } else {
-        (void)stem::signal::freqz_grid({b.doubleData(), b.numel()}, {a.doubleData(), a.numel()},
+        keel::discard(stem::signal::freqz_grid({b.doubleData(), b.numel()}, {a.doubleData(), a.numel()},
                                        npts, whole, fs,
-                                       {H.complexDataMut(), npts}, {W.doubleDataMut(), npts});
+                                       {H.complexDataMut(), npts}, {W.doubleDataMut(), npts}));
     }
     if (!outs.empty()) outs[0] = keel::move(H);
     if (outs.size() > 1u) outs[1] = keel::move(W);
@@ -113,11 +113,11 @@ void phasez(const Value &b, const Value &aArg, const Value &wOrN, const Value &f
     Value W = Value::matrix(npts, 1u, ValueType::DOUBLE, mr);
     if (b.isComplex() || a.isComplex()) {
         keel::ArenaTemp scratch = keel::get_scratch(mr);
-        (void)stem::signal::phasez(b.viewComplex(scratch), a.viewComplex(scratch), npts, fs,
-                                   {phi.doubleDataMut(), npts}, {W.doubleDataMut(), npts});
+        keel::discard(stem::signal::phasez(b.viewComplex(scratch), a.viewComplex(scratch), npts, fs,
+                                   {phi.doubleDataMut(), npts}, {W.doubleDataMut(), npts}));
     } else {
-        (void)stem::signal::phasez({b.doubleData(), b.numel()}, {a.doubleData(), a.numel()},
-                                   npts, fs, {phi.doubleDataMut(), npts}, {W.doubleDataMut(), npts});
+        keel::discard(stem::signal::phasez({b.doubleData(), b.numel()}, {a.doubleData(), a.numel()},
+                                   npts, fs, {phi.doubleDataMut(), npts}, {W.doubleDataMut(), npts}));
     }
     if (!outs.empty()) outs[0] = keel::move(phi);
     if (outs.size() > 1u) outs[1] = keel::move(W);
@@ -151,9 +151,9 @@ void grpdelay(const Value &b, const Value &aArg, const Value &wOrN, const Value 
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         const auto fv = fVec->viewDouble(scratch);
         if (nf > 0u) {
-            (void)stem::signal::grpdelay_fvec(
+            keel::discard(stem::signal::grpdelay_fvec(
                 b.viewDouble(scratch), a.viewDouble(scratch), fv, fs,
-                {gd.doubleDataMut(), nf}, scratch.allocator());
+                {gd.doubleDataMut(), nf}, scratch.allocator()));
         }
         if (!outs.empty()) outs[0] = keel::move(gd);
         if (outs.size() > 1u) {
@@ -165,9 +165,9 @@ void grpdelay(const Value &b, const Value &aArg, const Value &wOrN, const Value 
     Value W = Value::matrix(npts, 1u, ValueType::DOUBLE, mr);
     Value gd = Value::matrix(npts, 1u, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    (void)stem::signal::grpdelay(b.viewDouble(scratch), a.viewDouble(scratch), npts, fs,
+    keel::discard(stem::signal::grpdelay(b.viewDouble(scratch), a.viewDouble(scratch), npts, fs,
                                  {gd.doubleDataMut(), npts}, {W.doubleDataMut(), npts},
-                                 scratch.allocator());
+                                 scratch.allocator()));
     if (!outs.empty()) outs[0] = keel::move(gd);
     if (outs.size() > 1u) outs[1] = keel::move(W);
 }
@@ -175,8 +175,8 @@ void grpdelay(const Value &b, const Value &aArg, const Value &wOrN, const Value 
 Value impzlength(const Value &b, const Value &aArg, const Value &tol, const Value &opt,
                  keel::Allocator *mr)
 {
-    (void)tol;
-    (void)opt;
+    keel::unused(tol);
+    keel::unused(opt);
     const Value a = detail::defaultDen(aArg, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto res = stem::signal::impzlength(b.viewDouble(scratch), a.viewDouble(scratch),
@@ -187,8 +187,8 @@ Value impzlength(const Value &b, const Value &aArg, const Value &tol, const Valu
 void impz(const Value &b, const Value &aArg, const Value &nArg, const Value &fs,
           const Value &opt, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)fs;
-    (void)opt;
+    keel::unused(fs);
+    keel::unused(opt);
     const Value a = detail::defaultDen(aArg, mr);
     keel::usize n = (!nArg.isUnset() && !nArg.isEmpty())
         ? keel::as<keel::usize>(argcheck::expectedPositiveInteger(
@@ -201,8 +201,8 @@ void impz(const Value &b, const Value &aArg, const Value &nArg, const Value &fs,
     }
     Value h = Value::matrix(n, 1u, ValueType::DOUBLE, mr);
     Value t = Value::matrix(n, 1u, ValueType::DOUBLE, mr);
-    (void)stem::signal::impz(b.viewDouble(scratch), a.viewDouble(scratch), n,
-                             {h.doubleDataMut(), n}, {t.doubleDataMut(), n}, scratch.allocator());
+    keel::discard(stem::signal::impz(b.viewDouble(scratch), a.viewDouble(scratch), n,
+                             {h.doubleDataMut(), n}, {t.doubleDataMut(), n}, scratch.allocator()));
     if (!outs.empty()) outs[0] = keel::move(h);
     if (outs.size() > 1u) outs[1] = keel::move(t);
 }
@@ -210,8 +210,8 @@ void impz(const Value &b, const Value &aArg, const Value &nArg, const Value &fs,
 void stepz(const Value &b, const Value &aArg, const Value &nArg, const Value &fs,
            const Value &opt, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)fs;
-    (void)opt;
+    keel::unused(fs);
+    keel::unused(opt);
     const Value a = detail::defaultDen(aArg, mr);
     keel::usize n = (!nArg.isUnset() && !nArg.isEmpty())
         ? keel::as<keel::usize>(argcheck::expectedPositiveInteger(
@@ -224,8 +224,8 @@ void stepz(const Value &b, const Value &aArg, const Value &nArg, const Value &fs
     }
     Value s = Value::matrix(n, 1u, ValueType::DOUBLE, mr);
     Value t = Value::matrix(n, 1u, ValueType::DOUBLE, mr);
-    (void)stem::signal::stepz(b.viewDouble(scratch), a.viewDouble(scratch), n,
-                              {s.doubleDataMut(), n}, {t.doubleDataMut(), n}, scratch.allocator());
+    keel::discard(stem::signal::stepz(b.viewDouble(scratch), a.viewDouble(scratch), n,
+                              {s.doubleDataMut(), n}, {t.doubleDataMut(), n}, scratch.allocator()));
     if (!outs.empty()) outs[0] = keel::move(s);
     if (outs.size() > 1u) outs[1] = keel::move(t);
 }
@@ -233,8 +233,8 @@ void stepz(const Value &b, const Value &aArg, const Value &nArg, const Value &fs
 void phasedelay(const Value &b, const Value &aArg, const Value &wOrN, const Value &fs,
                 const Value &opt, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)fs;
-    (void)opt;
+    keel::unused(fs);
+    keel::unused(opt);
     const Value a = detail::defaultDen(aArg, mr);
     const keel::usize n = (!wOrN.isUnset() && !wOrN.isEmpty())
         ? keel::as<keel::usize>(argcheck::expectedPositiveInteger(
@@ -243,8 +243,8 @@ void phasedelay(const Value &b, const Value &aArg, const Value &wOrN, const Valu
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     Value pd = Value::matrix(n, 1u, ValueType::DOUBLE, mr);
     Value w = Value::matrix(n, 1u, ValueType::DOUBLE, mr);
-    (void)stem::signal::phasedelay(b.viewDouble(scratch), a.viewDouble(scratch), n,
-                                   {pd.doubleDataMut(), n}, {w.doubleDataMut(), n});
+    keel::discard(stem::signal::phasedelay(b.viewDouble(scratch), a.viewDouble(scratch), n,
+                                   {pd.doubleDataMut(), n}, {w.doubleDataMut(), n}));
     if (!outs.empty()) outs[0] = keel::move(pd);
     if (outs.size() > 1u) outs[1] = keel::move(w);
 }
@@ -252,9 +252,9 @@ void phasedelay(const Value &b, const Value &aArg, const Value &wOrN, const Valu
 void zerophase(const Value &b, const Value &aArg, const Value &wOrN, const Value &fs,
                const Value &opt1, const Value &opt2, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)fs;
-    (void)opt1;
-    (void)opt2;
+    keel::unused(fs);
+    keel::unused(opt1);
+    keel::unused(opt2);
     const Value a = detail::defaultDen(aArg, mr);
     const keel::usize n = (!wOrN.isUnset() && !wOrN.isEmpty())
         ? keel::as<keel::usize>(argcheck::expectedPositiveInteger(
@@ -263,8 +263,8 @@ void zerophase(const Value &b, const Value &aArg, const Value &wOrN, const Value
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     Value hr = Value::matrix(n, 1u, ValueType::DOUBLE, mr);
     Value w = Value::matrix(n, 1u, ValueType::DOUBLE, mr);
-    (void)stem::signal::zerophase(b.viewDouble(scratch), a.viewDouble(scratch), n,
-                                  {hr.doubleDataMut(), n}, {w.doubleDataMut(), n});
+    keel::discard(stem::signal::zerophase(b.viewDouble(scratch), a.viewDouble(scratch), n,
+                                  {hr.doubleDataMut(), n}, {w.doubleDataMut(), n}));
     if (!outs.empty()) outs[0] = keel::move(hr);
     if (outs.size() > 1u) outs[1] = keel::move(w);
 }

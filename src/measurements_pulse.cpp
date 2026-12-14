@@ -49,9 +49,9 @@ void evalPulseRiseFall(const Value &x, keel::ArrayRef<Value> opts, keel::MutArra
 Value statelevels(const Value &x, const Value &nbins, const Value &method, const Value &bounds,
                   keel::Allocator *mr)
 {
-    (void)nbins;
-    (void)method;
-    (void)bounds;
+    keel::unused(nbins);
+    keel::unused(method);
+    keel::unused(bounds);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto xv = x.viewDouble(scratch);
     const auto lh = stem::signal::statelevels(xv).value_or(stem::signal::StateLevels{});
@@ -87,7 +87,7 @@ Value slewrate(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
 
 Value overshoot(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
 {
-    (void)opts;
+    keel::unused(opts);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto xv = x.viewDouble(scratch);
     return colResult(stem::signal::overshoot(xv, scratch.allocator()), mr);
@@ -95,7 +95,7 @@ Value overshoot(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
 
 Value undershoot(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
 {
-    (void)opts;
+    keel::unused(opts);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto xv = x.viewDouble(scratch);
     return colResult(stem::signal::undershoot(xv, scratch.allocator()), mr);
@@ -136,7 +136,7 @@ Value pulsesep(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
 
 Value dutycycle(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
 {
-    (void)opts;
+    keel::unused(opts);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto xv = x.viewDouble(scratch);
     return colResult(stem::signal::dutycycle(xv, scratch.allocator()), mr);

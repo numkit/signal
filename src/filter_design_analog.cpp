@@ -137,7 +137,7 @@ void besselap(const Value &nArg, keel::MutArrayRef<Value> outs, keel::Allocator 
 void lp2lp(const Value &a, const Value &b, const Value &c, const Value &d, const Value &e,
            keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)e;
+    keel::unused(e);
     dispatchLp2x1(a, b, c, d, outs,
                   [](auto zv, auto pv, keel::f64 k, keel::f64 wo, keel::Allocator *al) {
                       return stem::signal::lp2lp(zv, pv, k, wo, al);
@@ -147,7 +147,7 @@ void lp2lp(const Value &a, const Value &b, const Value &c, const Value &d, const
 void lp2hp(const Value &a, const Value &b, const Value &c, const Value &d, const Value &e,
            keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)e;
+    keel::unused(e);
     dispatchLp2x1(a, b, c, d, outs,
                   [](auto zv, auto pv, keel::f64 k, keel::f64 wo, keel::Allocator *al) {
                       return stem::signal::lp2hp(zv, pv, k, wo, al);
@@ -157,7 +157,7 @@ void lp2hp(const Value &a, const Value &b, const Value &c, const Value &d, const
 void lp2bp(const Value &a, const Value &b, const Value &c, const Value &d, const Value &e, const Value &f,
            keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)f;
+    keel::unused(f);
     dispatchLp2x2("lp2bp", a, b, c, d, e, outs,
                   [](auto zv, auto pv, keel::f64 k, keel::f64 wo, keel::f64 bw, keel::Allocator *al) {
                       return stem::signal::lp2bp(zv, pv, k, wo, bw, al);
@@ -167,7 +167,7 @@ void lp2bp(const Value &a, const Value &b, const Value &c, const Value &d, const
 void lp2bs(const Value &a, const Value &b, const Value &c, const Value &d, const Value &e, const Value &f,
            keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)f;
+    keel::unused(f);
     dispatchLp2x2("lp2bs", a, b, c, d, e, outs,
                   [](auto zv, auto pv, keel::f64 k, keel::f64 wo, keel::f64 bw, keel::Allocator *al) {
                       return stem::signal::lp2bs(zv, pv, k, wo, bw, al);
@@ -177,8 +177,8 @@ void lp2bs(const Value &a, const Value &b, const Value &c, const Value &d, const
 void bilinear(const Value &b, const Value &a, const Value &fsArg, const Value &fpArg,
               const Value &p5, const Value &p6, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)p5;
-    (void)p6;
+    keel::unused(p5);
+    keel::unused(p6);
     const keel::f64 fs = fsArg.toScalar();
     const keel::f64 fp = (!fpArg.isUnset() && !fpArg.isEmpty()) ? fpArg.toScalar() : 0.0;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
@@ -190,7 +190,7 @@ void bilinear(const Value &b, const Value &a, const Value &fsArg, const Value &f
 void impinvar(const Value &b, const Value &a, const Value &fsArg, const Value &tolArg,
               keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)tolArg;
+    keel::unused(tolArg);
     if (a.numel() < 2u) throw Error("impinvar: a must have degree >= 1");
     if (b.numel() >= a.numel()) throw Error("impinvar: numerator degree must be less than denominator");
     const keel::f64 fs = (!fsArg.isUnset() && !fsArg.isEmpty()) ? fsArg.toScalar() : 1.0;
@@ -224,7 +224,7 @@ void freqs(const Value &b, const Value &a, const Value &wArg,
     const keel::usize r = (wVal.dims().rows() == 1u && wVal.dims().cols() == wv.size()) ? 1u : wv.size();
     const keel::usize c = (r == 1u) ? wv.size() : 1u;
     Value h = Value::complexMatrix(r, c, mr);
-    (void)stem::signal::freqs(b.viewDouble(scratch), a.viewDouble(scratch), wv, {h.complexDataMut(), wv.size()});
+    keel::discard(stem::signal::freqs(b.viewDouble(scratch), a.viewDouble(scratch), wv, {h.complexDataMut(), wv.size()}));
     if (!outs.empty()) outs[0] = keel::move(h);
     if (outs.size() > 1u) outs[1] = keel::move(wVal);
 }

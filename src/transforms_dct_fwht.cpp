@@ -60,8 +60,8 @@ Value runDctCommon(const Value &x, keel::ArrayRef<Value> opts, bool inverse,
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         const auto xv = x.viewDouble(scratch);
         keel::MutArrayRef<keel::f64> dst(out.doubleDataMut(), out.numel());
-        if (inverse) (void)stem::signal::idct(xv, dst, scratch.allocator());
-        else         (void)stem::signal::dct(xv, dst, scratch.allocator());
+        if (inverse) keel::discard(stem::signal::idct(xv, dst, scratch.allocator()));
+        else         keel::discard(stem::signal::dct(xv, dst, scratch.allocator()));
         return out;
     }
 
@@ -75,10 +75,10 @@ Value runDctCommon(const Value &x, keel::ArrayRef<Value> opts, bool inverse,
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto xv = x.viewDouble(scratch);
-    (void)stem::signal::dct_batch(
+    keel::discard(stem::signal::dct_batch(
         keel::MatRef<keel::f64>(xv, R, C), nOut, effDim, dtype, inverse,
         keel::MutMatRef<keel::f64>({out.doubleDataMut(), out.numel()}, out.dims().rows(), out.dims().cols()),
-        scratch.allocator());
+        scratch.allocator()));
     return out;
 }
 
@@ -113,8 +113,8 @@ Value runFwhtCommon(const Value &x, const Value &nArg, const Value &orderingArg,
         x, N, mr,
         [&](keel::usize /*c*/, keel::ArrayRef<keel::f64> srcCol,
             keel::MutArrayRef<keel::f64> dstCol, keel::Allocator *sa) {
-            if (forward) (void)stem::signal::fwht(srcCol, ord, dstCol, sa);
-            else         (void)stem::signal::ifwht(srcCol, ord, dstCol, sa);
+            if (forward) keel::discard(stem::signal::fwht(srcCol, ord, dstCol, sa));
+            else         keel::discard(stem::signal::ifwht(srcCol, ord, dstCol, sa));
         });
 }
 

@@ -63,9 +63,9 @@ Value downsample(const Value &x, const Value &nArg, const Value &phaseArg, keel:
     return Value::transformByElemWidthToDims(
         x, outDims, mr,
         [&]<class Elem>(keel::ArrayRef<Elem> in, keel::MutArrayRef<Elem> out) {
-            (void)stem::signal::downsample_cols(
+            keel::discard(stem::signal::downsample_cols(
                 keel::MatRef<Elem>(in, gs.rows, gs.cols), n, phase,
-                keel::MutMatRef<Elem>(out, outRows, gs.cols));
+                keel::MutMatRef<Elem>(out, outRows, gs.cols)));
         });
 }
 
@@ -88,16 +88,16 @@ Value upsample(const Value &x, const Value &nArg, const Value &phaseArg, keel::A
     return Value::transformByElemWidthToDims(
         x, outDims, mr,
         [&]<class Elem>(keel::ArrayRef<Elem> in, keel::MutArrayRef<Elem> out) {
-            (void)stem::signal::upsample_cols(
+            keel::discard(stem::signal::upsample_cols(
                 keel::MatRef<Elem>(in, gs.rows, gs.cols), n, phase,
-                keel::MutMatRef<Elem>(out, outRows, gs.cols));
+                keel::MutMatRef<Elem>(out, outRows, gs.cols)));
         });
 }
 
 Value decimate(const Value &x, const Value &rArg, const Value &nArg, const Value &ftype, keel::Allocator *mr)
 {
-    (void)nArg;
-    (void)ftype;
+    keel::unused(nArg);
+    keel::unused(ftype);
     argcheck::requireFloat(x, "decimate");
     const keel::usize r = keel::as<keel::usize>(argcheck::expectedPositiveInteger(
         argcheck::expectedReal(rArg, 2, "q", "decimate"), 2, "q", "decimate"));
@@ -185,12 +185,25 @@ Value upfirdn(const Value &x, const Value &h, const Value &pArg, const Value &qA
     if (p < 1u || q < 1u) throw Error("upfirdn: p and q must be >= 1", 0, 0, "upfirdn", "", "numkit:upfirdn:badPQ");
 
     const keel::usize lx = x.numel(), lh = h.numel();
-    if (lx == 0u || lh == 0u) return sameOrient(x, 0u, ValueType::DOUBLE, mr);
+    const bool isCplx = x.isComplex() || h.isComplex();
+    if (lx == 0u || lh == 0u) return sameOrient(x, 0u, isCplx ? ValueType::COMPLEX : ValueType::DOUBLE, mr);
     const keel::usize outLen = stem::signal::upfirdn_length(lx, lh, p, q);
-    Value out = sameOrient(x, outLen, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    (void)stem::signal::upfirdn(x.viewDouble(scratch), h.viewDouble(scratch), p, q,
-                                {out.doubleDataMut(), outLen}, scratch.allocator());
+    if (isCplx) {
+        Value out = sameOrient(x, outLen, ValueType::COMPLEX, mr);
+        keel::MutArrayRef<keel::c64> od(out.complexDataMut(), outLen);
+        if (h.isComplex()) {
+            keel::discard(stem::signal::upfirdn(x.viewComplex(scratch), h.viewComplex(scratch), p, q,
+                                                od, scratch.allocator()));
+        } else {
+            keel::discard(stem::signal::upfirdn(x.viewComplex(scratch), h.viewDouble(scratch), p, q,
+                                                od, scratch.allocator()));
+        }
+        return out;
+    }
+    Value out = sameOrient(x, outLen, ValueType::DOUBLE, mr);
+    keel::discard(stem::signal::upfirdn(x.viewDouble(scratch), h.viewDouble(scratch), p, q,
+                                {out.doubleDataMut(), outLen}, scratch.allocator()));
     return out;
 }
 
@@ -207,7 +220,7 @@ Value intfilt(const Value &rArg, const Value &lArg, const Value &alphaArg, keel:
     const keel::i32 order = keel::as<keel::i32>(2u * n * r) - 2;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     keel::Array<keel::f64> f2(scratch.allocator()), m(scratch.allocator());
-    (void)stem::signal::intfilt_band_spec(r, n, alpha, f2, m, scratch.allocator());
+    keel::discard(stem::signal::intfilt_band_spec(r, n, alpha, f2, m, scratch.allocator()));
     return firls(Value::scalar(order, mr),
                  Value::fromBuffer(Dims{1u, f2.size()}, f2.as_ref(), ValueType::DOUBLE, mr),
                  Value::fromBuffer(Dims{1u, m.size()}, m.as_ref(), ValueType::DOUBLE, mr),
@@ -257,14 +270,14 @@ Value fftfilt(const Value &b, const Value &x, const Value &nfftArg, keel::Alloca
     if (b.isComplex() || x.isComplex()) {
         const bool isRow = (x.dims().rows() == 1u && x.dims().cols() >= 1u);
         Value out = Value::complexMatrix(isRow ? 1u : nx, isRow ? nx : 1u, mr);
-        (void)stem::signal::fftfilt(b.viewComplex(scratch), x.viewComplex(scratch), nfft,
-                                    {out.complexDataMut(), nx}, scratch.allocator());
+        keel::discard(stem::signal::fftfilt(b.viewComplex(scratch), x.viewComplex(scratch), nfft,
+                                    {out.complexDataMut(), nx}, scratch.allocator()));
         return out;
     }
 
     Value out = sameOrient(x, nx, ValueType::DOUBLE, mr);
-    (void)stem::signal::fftfilt(b.viewDouble(scratch), x.viewDouble(scratch), nfft,
-                                {out.doubleDataMut(), nx}, scratch.allocator());
+    keel::discard(stem::signal::fftfilt(b.viewDouble(scratch), x.viewDouble(scratch), nfft,
+                                {out.doubleDataMut(), nx}, scratch.allocator()));
     return out;
 }
 

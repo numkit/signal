@@ -39,8 +39,8 @@ Value vcoImpl(const Value &x, keel::f64 fc, keel::f64 range1, keel::f64 fs, keel
     const bool rowVec = (x.dims().rows() == 1u && x.dims().cols() > 1u);
     const keel::usize r = rowVec ? x.dims().cols() : x.dims().rows();
     const keel::usize c = rowVec ? 1u : x.dims().cols();
-    (void)stem::signal::vco(keel::MatRef<keel::f64>(xv, r, c), fc, range1, fs,
-                            keel::MutMatRef<keel::f64>({out.doubleDataMut(), r * c}, r, c));
+    keel::discard(stem::signal::vco(keel::MatRef<keel::f64>(xv, r, c), fc, range1, fs,
+                            keel::MutMatRef<keel::f64>({out.doubleDataMut(), r * c}, r, c)));
     return out;
 }
 
@@ -130,7 +130,7 @@ Value chirp(const Value &t, keel::ArrayRef<Value> opts, keel::Allocator *mr)
     Value out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto tv = t.viewDouble(scratch);
-    (void)stem::signal::chirp(tv, f0, t1, f1, mode, phi, qshape, {out.doubleDataMut(), tv.size()});
+    keel::discard(stem::signal::chirp(tv, f0, t1, f1, mode, phi, qshape, {out.doubleDataMut(), tv.size()}));
     return out;
 }
 
@@ -177,10 +177,10 @@ Value modulate(const Value &x, const Value &fcArg, const Value &fsArg,
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const keel::Optional<keel::f64> optScalar =
         (opt.isUnset() || opt.isEmpty()) ? keel::kNullOpt : keel::Optional<keel::f64>(opt.toScalar());
-    (void)stem::signal::modulate(keel::MatRef<keel::f64>(x.viewDouble(scratch), len, cols),
+    keel::discard(stem::signal::modulate(keel::MatRef<keel::f64>(x.viewDouble(scratch), len, cols),
                                  fc, fs, km, optScalar,
                                  keel::MutMatRef<keel::f64>({out.doubleDataMut(), len * cols}, len, cols),
-                                 scratch.allocator());
+                                 scratch.allocator()));
     return numkit::narrowDoubleToSingleIf(keel::move(out), xSingle, mr);
 }
 
@@ -203,10 +203,10 @@ Value demod(const Value &y, const Value &fcArg, const Value &fsArg,
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const keel::Optional<keel::f64> optScalar =
         (opt.isUnset() || opt.isEmpty()) ? keel::kNullOpt : keel::Optional<keel::f64>(opt.toScalar());
-    (void)stem::signal::demod(keel::MatRef<keel::f64>(y.viewDouble(scratch), len, cols),
+    keel::discard(stem::signal::demod(keel::MatRef<keel::f64>(y.viewDouble(scratch), len, cols),
                               fc, fs, km, optScalar,
                               keel::MutMatRef<keel::f64>({out.doubleDataMut(), len * cols}, len, cols),
-                              scratch.allocator());
+                              scratch.allocator()));
     return numkit::narrowDoubleToSingleIf(keel::move(out), ySingle, mr);
 }
 
@@ -217,27 +217,27 @@ Value rectpuls(const Value &t, const Value &wArg, keel::Allocator *mr)
     Value out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto tv = t.viewDouble(scratch);
-    (void)stem::signal::rectpuls(tv, w, {out.doubleDataMut(), tv.size()});
+    keel::discard(stem::signal::rectpuls(tv, w, {out.doubleDataMut(), tv.size()}));
     return out;
 }
 
 Value tripuls(const Value &t, const Value &wArg, const Value &sArg, keel::Allocator *mr)
 {
-    (void)sArg;
+    keel::unused(sArg);
     const keel::f64 w = (!wArg.isUnset() && !wArg.isEmpty()) ? wArg.toScalar() : 1.0;
     if (w <= 0.0) throw Error("tripuls: width w must be positive", 0, 0, "tripuls", "", "numkit:tripuls:badWidth");
     Value out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto tv = t.viewDouble(scratch);
-    (void)stem::signal::tripuls(tv, w, {out.doubleDataMut(), tv.size()});
+    keel::discard(stem::signal::tripuls(tv, w, {out.doubleDataMut(), tv.size()}));
     return out;
 }
 
 Value gauspuls(const Value &t, const Value &fcArg, const Value &bwArg,
                const Value &bwr, const Value &tpe, keel::Allocator *mr)
 {
-    (void)bwr;
-    (void)tpe;
+    keel::unused(bwr);
+    keel::unused(tpe);
     const keel::f64 fc = (!fcArg.isUnset() && !fcArg.isEmpty()) ? fcArg.toScalar() : 1000.0;
     const keel::f64 bw = (!bwArg.isUnset() && !bwArg.isEmpty()) ? bwArg.toScalar() : 0.5;
     if (fc <= 0.0 || bw <= 0.0)
@@ -245,7 +245,7 @@ Value gauspuls(const Value &t, const Value &fcArg, const Value &bwArg,
     Value out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto tv = t.viewDouble(scratch);
-    (void)stem::signal::gauspuls(tv, fc, bw, {out.doubleDataMut(), tv.size()});
+    keel::discard(stem::signal::gauspuls(tv, fc, bw, {out.doubleDataMut(), tv.size()}));
     return out;
 }
 
@@ -264,8 +264,8 @@ Value pulstran(const Value &t, const Value &d, const Value &func,
         Value out = isRow ? Value::matrix(1u, tv.size(), ValueType::DOUBLE, mr)
                           : Value::matrix(tv.size(), 1u, ValueType::DOUBLE, mr);
         PulstranCtx pc{ctx, &func, mr};
-        (void)stem::signal::pulstran_eval(tv, dv, &pulstranHandleCb, &pc,
-                                          {out.doubleDataMut(), tv.size()}, scratch.allocator());
+        keel::discard(stem::signal::pulstran_eval(tv, dv, &pulstranHandleCb, &pc,
+                                          {out.doubleDataMut(), tv.size()}, scratch.allocator()));
         return out;
     }
 
@@ -286,8 +286,8 @@ Value pulstran(const Value &t, const Value &d, const Value &func,
     const keel::f64 bw = (opts.size() >= 2u && !opts[1].isEmpty()) ? opts[1].toScalar() : 0.5;
     Value out = createLike(t, ValueType::DOUBLE, mr);
     const auto tv = t.viewDouble(scratch);
-    (void)stem::signal::pulstran_builtin(tv, d.viewDouble(scratch), kind, fcOrW, bw,
-                                         {out.doubleDataMut(), tv.size()});
+    keel::discard(stem::signal::pulstran_builtin(tv, d.viewDouble(scratch), kind, fcOrW, bw,
+                                         {out.doubleDataMut(), tv.size()}));
     return out;
 }
 
@@ -298,7 +298,7 @@ Value square(const Value &t, const Value &dutyArg, keel::Allocator *mr)
     Value out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto tv = t.viewDouble(scratch);
-    (void)stem::signal::square(tv, duty, {out.doubleDataMut(), tv.size()});
+    keel::discard(stem::signal::square(tv, duty, {out.doubleDataMut(), tv.size()}));
     return out;
 }
 
@@ -309,7 +309,7 @@ Value sawtooth(const Value &t, const Value &xmaxArg, keel::Allocator *mr)
     Value out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto tv = t.viewDouble(scratch);
-    (void)stem::signal::sawtooth(tv, xmax, {out.doubleDataMut(), tv.size()});
+    keel::discard(stem::signal::sawtooth(tv, xmax, {out.doubleDataMut(), tv.size()}));
     return out;
 }
 
@@ -318,7 +318,7 @@ Value sinc(const Value &x, keel::Allocator *mr)
     Value out = createLike(x, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto xv = x.viewDouble(scratch);
-    (void)stem::signal::sinc(xv, {out.doubleDataMut(), xv.size()});
+    keel::discard(stem::signal::sinc(xv, {out.doubleDataMut(), xv.size()}));
     return out;
 }
 
@@ -329,7 +329,7 @@ Value gmonopuls(const Value &t, const Value &fcArg, keel::Allocator *mr)
     Value out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto tv = t.viewDouble(scratch);
-    (void)stem::signal::gmonopuls(tv, fc, {out.doubleDataMut(), tv.size()});
+    keel::discard(stem::signal::gmonopuls(tv, fc, {out.doubleDataMut(), tv.size()}));
     return out;
 }
 
@@ -340,7 +340,7 @@ Value diric(const Value &x, const Value &nArg, keel::Allocator *mr)
     Value out = createLike(x, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto xv = x.viewDouble(scratch);
-    (void)stem::signal::diric(xv, n, {out.doubleDataMut(), xv.size()});
+    keel::discard(stem::signal::diric(xv, n, {out.doubleDataMut(), xv.size()}));
     return out;
 }
 

@@ -23,7 +23,7 @@ Value mapParamVector(const Value &in, Fn &&kernel, keel::Allocator *mr)
     const auto v = in.viewDouble(scratch);
     Value out = Value::matrix(v.size(), 1u, ValueType::DOUBLE, mr);
     if (!v.empty())
-        (void)kernel(v, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), v.size()));
+        keel::discard(kernel(v, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), v.size())));
     return out;
 }
 
@@ -98,7 +98,7 @@ void runStmcbCore(const Value &y, const Value &x, keel::i32 nb, keel::i32 na,
     const auto xv = hasX ? y.toDoubleArray(scratch.allocator()) : keel::Array<keel::f64>(scratch.allocator());
     keel::Array<keel::f64> xReal(scratch.allocator());
     if (hasX) xReal = x.toDoubleArray(scratch.allocator());
-    (void)xv;
+    keel::unused(xv);
     auto tfOpt = stem::signal::stmcb(
         yv, hasX ? xReal.as_ref() : keel::ArrayRef<keel::f64>{}, nb, na, niter, aiv.as_ref(),
         scratch.allocator());
@@ -187,7 +187,7 @@ void stmcb(const Value &x, const Value &qOrU, const Value &p, const Value &arg4,
 
 Value corrmtx(const Value &x, const Value &mVal, const Value &method, keel::Allocator *mr)
 {
-    (void)method;
+    keel::unused(method);
     const keel::i32 m = argcheck::expectedPositiveInteger(
         argcheck::expectedReal(mVal, 2, "m", "corrmtx"), 2, "m", "corrmtx");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
@@ -196,8 +196,8 @@ Value corrmtx(const Value &x, const Value &mVal, const Value &method, keel::Allo
     const keel::usize cols = keel::as<keel::usize>(m + 1);
     Value X = Value::matrix(rows, cols, ValueType::DOUBLE, mr);
     if (rows > 0u && cols > 0u) {
-        (void)stem::signal::corrmtx(
-            xv, m, keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(X.doubleDataMut(), rows * cols), rows, cols));
+        keel::discard(stem::signal::corrmtx(
+            xv, m, keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(X.doubleDataMut(), rows * cols), rows, cols)));
     }
     return X;
 }
@@ -209,8 +209,8 @@ Value poly2lsf(const Value &a, keel::Allocator *mr)
     const keel::usize lsfLen = (av.size() > 1u) ? (av.size() - 1u) : 0u;
     Value out = Value::matrix(lsfLen, 1u, ValueType::DOUBLE, mr);
     if (lsfLen > 0u) {
-        (void)stem::signal::poly2lsf(
-            av, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), lsfLen), scratch.allocator());
+        keel::discard(stem::signal::poly2lsf(
+            av, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), lsfLen), scratch.allocator()));
     }
     return out;
 }
@@ -221,22 +221,22 @@ Value lsf2poly(const Value &lsf, keel::Allocator *mr)
     const auto lv = lsf.viewDouble(scratch);
     const keel::usize aLen = lv.size() + 1u;
     Value out = Value::matrix(1u, aLen, ValueType::DOUBLE, mr);
-    (void)stem::signal::lsf2poly(
-        lv, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), aLen), scratch.allocator());
+    keel::discard(stem::signal::lsf2poly(
+        lv, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), aLen), scratch.allocator()));
     return out;
 }
 
 void invfreqs(const Value &h, const Value &w, const Value &nb, const Value &na,
               keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)opts;
+    keel::unused(opts);
     runInvFreq(h, w, nb, na, outs, "invfreqs", stem::signal::invfreqs, mr);
 }
 
 void invfreqz(const Value &h, const Value &w, const Value &nb, const Value &na,
               keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)opts;
+    keel::unused(opts);
     runInvFreq(h, w, nb, na, outs, "invfreqz", stem::signal::invfreqz, mr);
 }
 

@@ -45,8 +45,8 @@ Value hilbert(const Value &xr, const Value &nArg, keel::Allocator *mr)
     } else {
         xr.copyAsDouble(realAll.as_mut_ref());
     }
-    (void)stem::signal::hilbert_slices(realAll.as_ref(), L, N, nSlices,
-                                       {out.complexDataMut(), out.numel()}, scratch.allocator());
+    keel::discard(stem::signal::hilbert_slices(realAll.as_ref(), L, N, nSlices,
+                                       {out.complexDataMut(), out.numel()}, scratch.allocator()));
     return out;
 }
 
@@ -81,10 +81,10 @@ void envelope(const Value &x, const Value &flArg, const Value &methodArg,
             const auto v = x.viewDouble(scratch);
             keel::MutArrayRef<keel::f64> uRef(yupper.doubleDataMut(), N);
             keel::MutArrayRef<keel::f64> lEmpty;
-            if (mode == 3)      (void)stem::signal::envelope_peak(v, n, uRef, lEmpty, scratch.allocator());
-            else if (mode == 2) (void)stem::signal::envelope_rms(v, n, uRef, lEmpty);
-            else if (mode == 1) (void)stem::signal::envelope_fir(v, n, uRef, lEmpty, scratch.allocator());
-            else                (void)stem::signal::envelope_analytic(v, uRef, lEmpty, scratch.allocator());
+            if (mode == 3)      keel::discard(stem::signal::envelope_peak(v, n, uRef, lEmpty, scratch.allocator()));
+            else if (mode == 2) keel::discard(stem::signal::envelope_rms(v, n, uRef, lEmpty));
+            else if (mode == 1) keel::discard(stem::signal::envelope_fir(v, n, uRef, lEmpty, scratch.allocator()));
+            else                keel::discard(stem::signal::envelope_analytic(v, uRef, lEmpty, scratch.allocator()));
         }
         if (!outs.empty()) outs[0] = keel::move(yupper);
         return;
@@ -95,10 +95,10 @@ void envelope(const Value &x, const Value &flArg, const Value &methodArg,
         const auto v = x.viewDouble(scratch);
         keel::MutArrayRef<keel::f64> uRef(yupper.doubleDataMut(), N);
         keel::MutArrayRef<keel::f64> lRef(ylower.doubleDataMut(), N);
-        if (mode == 3)      (void)stem::signal::envelope_peak(v, n, uRef, lRef, scratch.allocator());
-        else if (mode == 2) (void)stem::signal::envelope_rms(v, n, uRef, lRef);
-        else if (mode == 1) (void)stem::signal::envelope_fir(v, n, uRef, lRef, scratch.allocator());
-        else                (void)stem::signal::envelope_analytic(v, uRef, lRef, scratch.allocator());
+        if (mode == 3)      keel::discard(stem::signal::envelope_peak(v, n, uRef, lRef, scratch.allocator()));
+        else if (mode == 2) keel::discard(stem::signal::envelope_rms(v, n, uRef, lRef));
+        else if (mode == 1) keel::discard(stem::signal::envelope_fir(v, n, uRef, lRef, scratch.allocator()));
+        else                keel::discard(stem::signal::envelope_analytic(v, uRef, lRef, scratch.allocator()));
     }
     outs[0] = keel::move(yupper);
     outs[1] = keel::move(ylower);
@@ -106,7 +106,7 @@ void envelope(const Value &x, const Value &flArg, const Value &methodArg,
 
 Value goertzel(const Value &x, const Value &indArg, const Value &dimArg, keel::Allocator *mr)
 {
-    (void)dimArg;
+    keel::unused(dimArg);
     argcheck::requireFloat(x, "goertzel");
     const keel::usize n = x.numel();
     keel::ArenaTemp scratch = keel::get_scratch(mr);
@@ -127,9 +127,9 @@ Value goertzel(const Value &x, const Value &indArg, const Value &dimArg, keel::A
     auto id = ind.viewDouble(scratch);
     keel::MutArrayRef<keel::c64> od(r.complexDataMut(), m);
     if (x.isComplex()) {
-        (void)stem::signal::goertzel(x.viewComplex(scratch), id, od);
+        keel::discard(stem::signal::goertzel(x.viewComplex(scratch), id, od));
     } else {
-        (void)stem::signal::goertzel(x.viewDouble(scratch), id, od);
+        keel::discard(stem::signal::goertzel(x.viewDouble(scratch), id, od));
     }
     return r;
 }

@@ -44,9 +44,9 @@ Value cconv(const Value &a, const Value &b, const Value &n, keel::Allocator *mr)
     if (nEff == 0u) return out;
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    (void)stem::signal::cconv(a.viewDouble(scratch), b.viewDouble(scratch), nEff,
+    keel::discard(stem::signal::cconv(a.viewDouble(scratch), b.viewDouble(scratch), nEff,
                               keel::MutArrayRef<keel::f64>(out.doubleDataMut(), nEff),
-                              scratch.allocator());
+                              scratch.allocator()));
     return out;
 }
 
@@ -67,7 +67,7 @@ Value convmtx(const Value &h, const Value &nArg, keel::Allocator *mr)
     return Value::transformByElemWidthToDims(
         h, Dims(outRows, outCols), mr,
         [&]<class Elem>(keel::ArrayRef<Elem> in, keel::MutArrayRef<Elem> out) {
-            (void)stem::signal::convmtx(in, n, hIsCol, keel::MutMatRef<Elem>(out, outRows, outCols));
+            keel::discard(stem::signal::convmtx(in, n, hIsCol, keel::MutMatRef<Elem>(out, outRows, outCols)));
         });
 }
 
@@ -92,19 +92,19 @@ Value xcorr2(const Value &a, const Value &bArg, keel::Allocator *mr)
 
     if (anyCplx) {
         auto outC = Value::matrix(rOut, cOut, ValueType::COMPLEX, mr);
-        (void)stem::signal::xcorr2(
+        keel::discard(stem::signal::xcorr2(
             keel::MatRef<keel::c64>(a.viewComplex(scratch), rA, cA),
             keel::MatRef<keel::c64>(b.viewComplex(scratch), rB, cB),
-            keel::MutMatRef<keel::c64>({outC.complexDataMut(), rOut * cOut}, rOut, cOut));
+            keel::MutMatRef<keel::c64>({outC.complexDataMut(), rOut * cOut}, rOut, cOut)));
         return outC;
     }
 
     auto out = Value::matrix(rOut, cOut, ValueType::DOUBLE, mr);
-    (void)stem::signal::xcorr2(
+    keel::discard(stem::signal::xcorr2(
         keel::MatRef<keel::f64>(a.viewDouble(scratch), rA, cA),
         keel::MatRef<keel::f64>(b.viewDouble(scratch), rB, cB),
         keel::MutMatRef<keel::f64>({out.doubleDataMut(), rOut * cOut}, rOut, cOut),
-        scratch.allocator());
+        scratch.allocator()));
     return numkit::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
 }
 

@@ -117,7 +117,7 @@ void shiftdata(const Value &x, const Value &dimArg, keel::MutArrayRef<Value> out
     const keel::usize nd = keel::as<keel::usize>(x.dims().ndim());
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     keel::Array<keel::i32> perm(scratch.allocator());
-    (void)stem::signal::shiftdata_perm(keel::as<keel::usize>(dim), nd, perm, scratch.allocator());
+    keel::discard(stem::signal::shiftdata_perm(keel::as<keel::usize>(dim), nd, perm, scratch.allocator()));
 
     Value shifted = x.permute(perm.as_ref(), mr);
     if (!outs.empty()) outs[0] = keel::move(shifted);

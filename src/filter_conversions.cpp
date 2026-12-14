@@ -166,13 +166,13 @@ Value scaleFilterSections(const Value &num, const Value &sv, keel::Allocator *mr
     Value out = Value::matrix(K, Q, resComplex ? ValueType::COMPLEX : ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (resComplex) {
-        (void)stem::signal::scale_filter_sections(
+        keel::discard(stem::signal::scale_filter_sections(
             keel::MatRef<keel::c64>(num.viewComplex(scratch), K, Q), sv.viewComplex(scratch),
-            keel::MutMatRef<keel::c64>({out.complexDataMut(), K * Q}, K, Q));
+            keel::MutMatRef<keel::c64>({out.complexDataMut(), K * Q}, K, Q)));
     } else {
-        (void)stem::signal::scale_filter_sections(
+        keel::discard(stem::signal::scale_filter_sections(
             keel::MatRef<keel::f64>(num.viewDouble(scratch), K, Q), sv.viewDouble(scratch),
-            keel::MutMatRef<keel::f64>({out.doubleDataMut(), K * Q}, K, Q));
+            keel::MutMatRef<keel::f64>({out.doubleDataMut(), K * Q}, K, Q)));
     }
     return out;
 }
@@ -180,8 +180,8 @@ Value scaleFilterSections(const Value &num, const Value &sv, keel::Allocator *mr
 void tf2sos(const Value &b, const Value &a, const Value &order, const Value &scale,
             keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)order;
-    (void)scale;
+    keel::unused(order);
+    keel::unused(scale);
     const bool anySingle = (b.type() == ValueType::SINGLE) || (a.type() == ValueType::SINGLE);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto bv = readTfCoeffs(b, scratch.allocator());
@@ -209,8 +209,8 @@ void tf2sos(const Value &b, const Value &a, const Value &order, const Value &sca
 void zp2sos(const Value &z, const Value &p, const Value &kArg, const Value &order,
             const Value &scale, const Value &zeroflag, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)order;
-    (void)scale;
+    keel::unused(order);
+    keel::unused(scale);
     const keel::f64 gain = (!kArg.isUnset() && !kArg.isEmpty() && !kArg.isText()) ? kArg.toScalar() : 1.0;
     const bool surplusAtOrigin = !((!zeroflag.isUnset() && zeroflag.isText())
                                    || (!scale.isUnset() && scale.isText() && scale.toString().equals_ignore_ascii_case("none")));

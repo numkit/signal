@@ -107,20 +107,20 @@ Value polyscale(const Value &p, const Value &scale, keel::Allocator *mr)
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (p.isComplex() || scale.isComplex()) {
         Value out = Value::matrix(m, n, ValueType::COMPLEX, mr);
-        (void)stem::signal::polyscale(
+        keel::discard(stem::signal::polyscale(
             keel::MatRef<keel::c64>(p.viewComplex(scratch), m, n),
             scale.viewComplex(scratch),
             keel::MutMatRef<keel::c64>({out.complexDataMut(), total}, m, n),
-            scratch.allocator());
+            scratch.allocator()));
         return out;
     }
 
     Value out = Value::matrix(m, n, ValueType::DOUBLE, mr);
-    (void)stem::signal::polyscale(
+    keel::discard(stem::signal::polyscale(
         keel::MatRef<keel::f64>(p.viewDouble(scratch), m, n),
         scale.viewDouble(scratch),
         keel::MutMatRef<keel::f64>({out.doubleDataMut(), total}, m, n),
-        scratch.allocator());
+        scratch.allocator()));
     return numkit::narrowDoubleToSingleIf(keel::move(out), pSingle, mr);
 }
 
@@ -137,12 +137,12 @@ Value polystab(const Value &a, keel::Allocator *mr)
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (a.isComplex()) {
         keel::Array<keel::c64> res(scratch.allocator());
-        (void)stem::signal::polystab_trim(a.viewComplex(scratch), res, scratch.allocator());
+        keel::discard(stem::signal::polystab_trim(a.viewComplex(scratch), res, scratch.allocator()));
         return Value::fromRow(res.as_ref(), mr);
     }
 
     keel::Array<keel::f64> res(scratch.allocator());
-    (void)stem::signal::polystab_trim(a.viewDouble(scratch), res, scratch.allocator());
+    keel::discard(stem::signal::polystab_trim(a.viewDouble(scratch), res, scratch.allocator()));
     return numkit::narrowDoubleToSingleIf(Value::fromRow(res.as_ref(), mr), aSingle, mr);
 }
 

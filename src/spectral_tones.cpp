@@ -96,11 +96,11 @@ void runInstBatch(const Value &x, const stem::signal::PspectrumOptions &kopts,
     keel::Array<keel::f64> tArr(scratch.allocator());
     keel::usize nT = 0u;
     if (x.isComplex()) {
-        (void)fnCplx(keel::MatRef<keel::c64>(x.viewComplex(scratch), N, nCh),
-                     kopts, flat, tArr, &nT, scratch.allocator());
+        keel::discard(fnCplx(keel::MatRef<keel::c64>(x.viewComplex(scratch), N, nCh),
+                     kopts, flat, tArr, &nT, scratch.allocator()));
     } else {
         const auto xv = x.viewDouble(scratch);
-        (void)fnReal(keel::MatRef<keel::f64>(xv, N, nCh), kopts, flat, tArr, &nT, scratch.allocator());
+        keel::discard(fnReal(keel::MatRef<keel::f64>(xv, N, nCh), kopts, flat, tArr, &nT, scratch.allocator()));
     }
     Value mat = Value::matrix(nT, nCh, ValueType::DOUBLE, mr);
     if (!flat.empty()) keel::copy_n(flat.data(), flat.size(), mat.doubleDataMut());
@@ -141,7 +141,7 @@ void pspectrum(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Val
         {"spectrogram", stem::signal::PspectrumMode::Spectrogram},
     };
     auto mode = stem::signal::PspectrumMode::Power;
-    (void)ap.tryPositionalEnum(mode, kModes, "type", false);
+    keel::discard(ap.tryPositionalEnum(mode, kModes, "type", false));
 
     keel::f64 leakage = 0.5, overlapPct = -1.0, timeRes = -1.0;
     keel::f64 fmin = keel::Limits<keel::f64>::quiet_nan();
@@ -232,11 +232,11 @@ void instfreq(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Valu
         const keel::f64 effFs = kopts.is_norm_freq ? 1.0 : kopts.fs;
         Value out = Value::matrix(n - 1u, 1u, ValueType::DOUBLE, mr);
         Value tOut = Value::matrix(n - 1u, 1u, ValueType::DOUBLE, mr);
-        (void)stem::signal::instfreq_hilbert(
+        keel::discard(stem::signal::instfreq_hilbert(
             x.viewDouble(scratch), effFs, tStart,
             keel::MutArrayRef<keel::f64>(out.doubleDataMut(), n - 1u),
             keel::MutArrayRef<keel::f64>(tOut.doubleDataMut(), n - 1u),
-            scratch.allocator());
+            scratch.allocator()));
         outs[0] = keel::move(out);
         if (outs.size() > 1u) outs[1] = keel::move(tOut);
         return;

@@ -46,7 +46,7 @@ struct VarFracDelayPayload final : public NativePayload {
         auto *a = alloc ? alloc : keel::default_allocator();
         auto p = keel::make_arc_in<VarFracDelayPayload>(a, a);
         p->interpMethod = interpMethod.clone();
-        (void)bank.clone_into(p->bank, a);
+        keel::discard(bank.clone_into(p->bank, a));
         return p;
     }
 };
@@ -92,15 +92,15 @@ void vfdStepImpl(Value &self, keel::ArrayRef<Value> args,
     const auto dRef = dVal.viewDouble(scratch);
     if (outComplex) {
         const auto xc = x.viewComplex(scratch);
-        (void)p.bank.step_complex(
+        keel::discard(p.bank.step_complex(
             keel::MatRef<keel::c64>(xc, nRows, nCols), dRef,
             keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(y.complexDataMut(), nRows * nCols), nRows, nCols),
-            mr);
+            mr));
     } else {
-        (void)p.bank.step_real(
+        keel::discard(p.bank.step_real(
             keel::MatRef<keel::f64>(x.viewDouble(scratch), nRows, nCols), dRef,
             keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(y.doubleDataMut(), nRows * nCols), nRows, nCols),
-            mr);
+            mr));
     }
     outs[0] = keel::move(y);
 }

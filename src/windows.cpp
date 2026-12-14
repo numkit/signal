@@ -312,7 +312,7 @@ void dpss(const Value &nVal, const Value &nwVal, const Value &kVal, const Value 
         }
     }
     checkMethod(methodVal);
-    (void)traceOnly;
+    keel::unused(traceOnly);
 
     const keel::usize kOut = kEnd - kStart + 1u;
     if (N == 0u) {

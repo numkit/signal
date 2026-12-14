@@ -31,8 +31,8 @@ Value dftmtx(const Value &nArg, keel::Allocator *mr)
     if (n == 0u)
         throw Error("dftmtx: N must be positive", 0, 0, "dftmtx", "", "numkit:dftmtx:badN");
     auto out = Value::complexMatrix(n, n, mr);
-    (void)stem::signal::dftmtx(
-        keel::MutMatRef<keel::c64>({out.complexDataMut(), n * n}, n, n));
+    keel::discard(stem::signal::dftmtx(
+        keel::MutMatRef<keel::c64>({out.complexDataMut(), n * n}, n, n)));
     return out;
 }
 
@@ -48,37 +48,37 @@ void bitrevorder(const Value &x, keel::MutArrayRef<Value> outs, keel::Allocator 
     const Dims outDims(isRow ? 1u : n, isRow ? n : 1u);
     Value y = Value::transformByElemWidthToDims(
         x, outDims, mr, []<class Elem>(keel::ArrayRef<Elem> in, keel::MutArrayRef<Elem> out) {
-            (void)stem::signal::bitrevorder_elems(in, out);
+            keel::discard(stem::signal::bitrevorder_elems(in, out));
         });
 
     if (!outs.empty()) outs[0] = keel::move(y);
     if (outs.size() > 1u) {
         Value idx = isRow ? Value::matrix(1u, n, ValueType::DOUBLE, mr)
                           : Value::matrix(n, 1u, ValueType::DOUBLE, mr);
-        (void)stem::signal::bitrev_indices_1based({idx.doubleDataMut(), n});
+        keel::discard(stem::signal::bitrev_indices_1based({idx.doubleDataMut(), n}));
         outs[1] = keel::move(idx);
     }
 }
 
 Value dst(const Value &x, const Value &nArg, keel::Allocator *mr)
 {
-    (void)nArg;
+    keel::unused(nArg);
     const keel::usize n = x.numel();
     auto out = Value::matrix(n, 1u, ValueType::DOUBLE, mr);
     if (n == 0u) return out;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    (void)stem::signal::dst(x.viewDouble(scratch), {out.doubleDataMut(), n});
+    keel::discard(stem::signal::dst(x.viewDouble(scratch), {out.doubleDataMut(), n}));
     return out;
 }
 
 Value idst(const Value &y, const Value &nArg, keel::Allocator *mr)
 {
-    (void)nArg;
+    keel::unused(nArg);
     const keel::usize n = y.numel();
     auto out = Value::matrix(n, 1u, ValueType::DOUBLE, mr);
     if (n == 0u) return out;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    (void)stem::signal::idst(y.viewDouble(scratch), {out.doubleDataMut(), n});
+    keel::discard(stem::signal::idst(y.viewDouble(scratch), {out.doubleDataMut(), n}));
     return out;
 }
 
@@ -90,9 +90,9 @@ void rceps(const Value &x, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
         Value ym = cepRealLike(x, n, mr);
         if (n > 0u) {
             keel::ArenaTemp scratch = keel::get_scratch(mr);
-            (void)stem::signal::rceps_minphase(
+            keel::discard(stem::signal::rceps_minphase(
                 x.viewDouble(scratch), {y.doubleDataMut(), n},
-                {ym.doubleDataMut(), n}, scratch.allocator());
+                {ym.doubleDataMut(), n}, scratch.allocator()));
         }
         outs[0] = keel::move(y);
         outs[1] = keel::move(ym);
@@ -100,15 +100,15 @@ void rceps(const Value &x, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
     }
     if (n > 0u) {
         keel::ArenaTemp scratch = keel::get_scratch(mr);
-        (void)stem::signal::rceps(x.viewDouble(scratch), {y.doubleDataMut(), n},
-                                  scratch.allocator());
+        keel::discard(stem::signal::rceps(x.viewDouble(scratch), {y.doubleDataMut(), n},
+                                  scratch.allocator()));
     }
     if (!outs.empty()) outs[0] = keel::move(y);
 }
 
 void cceps(const Value &x, const Value &ndArg, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)ndArg;
+    keel::unused(ndArg);
     const keel::usize n = x.numel();
     keel::f64 nd = 0.0;
     Value out = cepRealLike(x, n, mr);
@@ -124,13 +124,13 @@ void cceps(const Value &x, const Value &ndArg, keel::MutArrayRef<Value> outs, ke
 
 Value icceps(const Value &xhat, const Value &nd, keel::Allocator *mr)
 {
-    (void)nd;
+    keel::unused(nd);
     const keel::usize n = xhat.numel();
     auto out = cepRealLike(xhat, n, mr);
     if (n == 0u) return out;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    (void)stem::signal::icceps(xhat.viewDouble(scratch), {out.doubleDataMut(), n},
-                               scratch.allocator());
+    keel::discard(stem::signal::icceps(xhat.viewDouble(scratch), {out.doubleDataMut(), n},
+                               scratch.allocator()));
     return out;
 }
 

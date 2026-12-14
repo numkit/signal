@@ -47,7 +47,7 @@ struct IirFilterPayload final : public NativePayload {
         p->structure = structure.clone();
         p->num = num.clone(a);
         p->den = den.clone(a);
-        (void)bank.clone_into(p->bank, a);
+        keel::discard(bank.clone_into(p->bank, a));
         return p;
     }
 };
@@ -101,17 +101,17 @@ void iirStepImpl(Value &self, keel::ArrayRef<Value> args,
 
     if (outComplex) {
         const auto xc = x.viewComplex(scratch);
-        (void)p.bank.step_complex(
+        keel::discard(p.bank.step_complex(
             p.num.as_ref(), p.den.as_ref(),
             keel::MatRef<keel::c64>(xc, nRows, nCols),
             keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(y.complexDataMut(), nRows * nCols), nRows, nCols),
-            mr);
+            mr));
     } else {
-        (void)p.bank.step_real(
+        keel::discard(p.bank.step_real(
             p.num.as_ref(), p.den.as_ref(),
             keel::MatRef<keel::f64>(x.viewDouble(scratch), nRows, nCols),
             keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(y.doubleDataMut(), nRows * nCols), nRows, nCols),
-            mr);
+            mr));
     }
     outs[0] = keel::move(y);
 }
@@ -130,7 +130,7 @@ struct FirInterpPayload final : public NativePayload {
     {
         auto *a = alloc ? alloc : keel::default_allocator();
         auto p = keel::make_arc_in<FirInterpPayload>(a, a);
-        (void)bank.clone_into(p->bank, a);
+        keel::discard(bank.clone_into(p->bank, a));
         return p;
     }
 };
@@ -176,15 +176,15 @@ void firInterpStepImpl(Value &self, keel::ArrayRef<Value> args,
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (outComplex) {
         const auto xc = x.viewComplex(scratch);
-        (void)p.bank.step_complex(
+        keel::discard(p.bank.step_complex(
             keel::MatRef<keel::c64>(xc, nRows, nCols),
             keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(y.complexDataMut(), outRows * nCols), outRows, nCols),
-            mr);
+            mr));
     } else {
-        (void)p.bank.step_real(
+        keel::discard(p.bank.step_real(
             keel::MatRef<keel::f64>(x.viewDouble(scratch), nRows, nCols),
             keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(y.doubleDataMut(), outRows * nCols), outRows, nCols),
-            mr);
+            mr));
     }
     outs[0] = keel::move(y);
 }

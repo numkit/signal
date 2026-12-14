@@ -130,7 +130,7 @@ Value fir1(const Value &nArg, const Value &wnArg, const Value &ftypeArg, const V
     if (nw == 1u && window.isEmpty() && scale && (tLower == "low" || tLower == "high")) {
         const keel::usize filtLen = keel::as<keel::usize>(n + 1);
         Value bv = Value::matrix(1u, filtLen, ValueType::DOUBLE, mr);
-        (void)stem::signal::fir1_single(n, w[0], tLower == "high", {bv.doubleDataMut(), filtLen});
+        keel::discard(stem::signal::fir1_single(n, w[0], tLower == "high", {bv.doubleDataMut(), filtLen}));
         return bv;
     }
 
@@ -145,8 +145,8 @@ Value fir1(const Value &nArg, const Value &wnArg, const Value &ftypeArg, const V
     }
 
     Value bv = Value::matrix(1u, filtLen, ValueType::DOUBLE, mr);
-    (void)stem::signal::fir1_multiband(n, w, firstBandPass, winVec, scale,
-                                       {bv.doubleDataMut(), filtLen}, scratch.allocator());
+    keel::discard(stem::signal::fir1_multiband(n, w, firstBandPass, winVec, scale,
+                                       {bv.doubleDataMut(), filtLen}, scratch.allocator()));
     return bv;
 }
 
@@ -248,7 +248,7 @@ Value fir2(const Value &nArg, const Value &fArg, const Value &mArg,
 void firpm(const Value &nArg, const Value &fArg, const Value &aArg, const Value &wArg,
            const Value &ftypeArg, const Value &opt6, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)opt6;
+    keel::unused(opt6);
     const keel::i32 n = argcheck::expectedPositiveInteger(
         argcheck::expectedReal(nArg, 1, "N", "firpm"), 1, "N", "firpm");
     if (n < 3)

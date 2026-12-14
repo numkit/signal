@@ -95,7 +95,7 @@ void findpeaks(const Value &y, keel::ArrayRef<Value> opts, keel::MutArrayRef<Val
         argcheck::optReal(kopt.min_width, "MinPeakWidth").track(kopt.use_width_filter),
         argcheck::optReal(kopt.max_width, "MaxPeakWidth").track(kopt.use_width_filter),
         argcheck::optEnum(annotateDummy, "Annotate", kAnnotateChoices));
-    (void)annotateDummy;
+    keel::unused(annotateDummy);
 
     const auto xRef = y.viewDouble(scratch);
     auto resOpt = stem::signal::findpeaks(xRef, locRef, kopt, scratch.allocator());

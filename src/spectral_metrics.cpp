@@ -125,9 +125,9 @@ Value bandpower(const Value &x, const Value &arg2, const Value &arg3, const Valu
         const keel::f64 effFs = (fsv > 0.0) ? fsv : keel::kTau;
         keel::Array<keel::f64> pxx(n, 0.0, scratch.allocator());
         keel::Array<keel::f64> fv(n, 0.0, scratch.allocator());
-        (void)stem::signal::periodogram(
+        keel::discard(stem::signal::periodogram(
             x.viewComplex(scratch), {}, n, effFs,
-            pxx.as_mut_ref(), fv.as_mut_ref(), scratch.allocator());
+            pxx.as_mut_ref(), fv.as_mut_ref(), scratch.allocator()));
         pwr = stem::signal::bandpower_psd(pxx.as_ref(), fv.as_ref(), fLo, fHi).value_or(0.0);
     } else {
         pwr = stem::signal::bandpower_time(x.viewDouble(scratch), fsv, fLo, fHi,
@@ -139,16 +139,16 @@ Value bandpower(const Value &x, const Value &arg2, const Value &arg3, const Valu
 Value meanfreq(const Value &x, const Value &arg2, const Value &arg3, const Value &arg4,
                keel::Allocator *mr)
 {
-    (void)arg3;
-    (void)arg4;
+    keel::unused(arg3);
+    keel::unused(arg4);
     return evalSpectralMetricScalar(x, arg2, 0.0, stem::signal::meanfreq_time, mr);
 }
 
 Value medfreq(const Value &x, const Value &arg2, const Value &arg3, const Value &arg4,
               keel::Allocator *mr)
 {
-    (void)arg3;
-    (void)arg4;
+    keel::unused(arg3);
+    keel::unused(arg4);
     return evalSpectralMetricScalar(x, arg2, 0.0, stem::signal::medfreq_time, mr);
 }
 
@@ -181,9 +181,9 @@ void obw(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> ou
 Value powerbw(const Value &x, const Value &arg2, const Value &arg3, const Value &arg4,
               const Value &arg5, keel::Allocator *mr)
 {
-    (void)arg3;
-    (void)arg4;
-    (void)arg5;
+    keel::unused(arg3);
+    keel::unused(arg4);
+    keel::unused(arg5);
     return evalSpectralMetricScalar(x, arg2, 0.0, stem::signal::powerbw_time, mr);
 }
 
@@ -215,36 +215,36 @@ Value spectralskewness(const Value &x, keel::ArrayRef<Value> opts, keel::Allocat
 Value snr(const Value &x, const Value &fs, const Value &n, const Value &opt4,
           const Value &opt5, const Value &opt6, keel::Allocator *mr)
 {
-    (void)n;
-    (void)opt4;
-    (void)opt5;
-    (void)opt6;
+    keel::unused(n);
+    keel::unused(opt4);
+    keel::unused(opt5);
+    keel::unused(opt6);
     return evalSpectralMetricScalar(x, fs, 0.0, stem::signal::snr_time, mr);
 }
 
 Value sinad(const Value &x, const Value &fs, const Value &arg3, const Value &arg4,
             keel::Allocator *mr)
 {
-    (void)arg3;
-    (void)arg4;
+    keel::unused(arg3);
+    keel::unused(arg4);
     return evalSpectralMetricScalar(x, fs, 0.0, stem::signal::sinad_time, mr);
 }
 
 Value thd(const Value &x, const Value &fs, const Value &n, const Value &opt4,
           const Value &opt5, const Value &opt6, keel::Allocator *mr)
 {
-    (void)n;
-    (void)opt4;
-    (void)opt5;
-    (void)opt6;
+    keel::unused(n);
+    keel::unused(opt4);
+    keel::unused(opt5);
+    keel::unused(opt6);
     return evalSpectralMetricScalar(x, fs, 0.0, stem::signal::thd_time, mr);
 }
 
 void sfdr(const Value &x, const Value &fs, const Value &msd, const Value &rbh,
           keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)msd;
-    (void)rbh;
+    keel::unused(msd);
+    keel::unused(rbh);
     argcheck::checkNargout(outs.size(), 3u, "sfdr");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto xv = x.viewDouble(scratch);

@@ -135,8 +135,8 @@ Value schurrc(const Value &r, keel::Allocator *mr)
     const keel::usize kLen = (rv.size() > 1u) ? (rv.size() - 1u) : 0u;
     Value out = Value::matrix(kLen, 1u, ValueType::DOUBLE, mr);
     if (kLen > 0u) {
-        (void)stem::signal::schurrc(
-            rv, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), kLen), scratch.allocator());
+        keel::discard(stem::signal::schurrc(
+            rv, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), kLen), scratch.allocator()));
     }
     return out;
 }
@@ -149,8 +149,8 @@ Value rc2ac(const Value &k, const Value &r0Val, keel::Allocator *mr)
     const auto kv = k.viewDouble(scratch);
     const keel::usize rLen = kv.size() + 1u;
     Value out = Value::matrix(1u, rLen, ValueType::DOUBLE, mr);
-    (void)stem::signal::rc2ac(
-        kv, r0, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), rLen), scratch.allocator());
+    keel::discard(stem::signal::rc2ac(
+        kv, r0, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), rLen), scratch.allocator()));
     return out;
 }
 

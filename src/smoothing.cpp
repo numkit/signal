@@ -73,13 +73,13 @@ Value medfilt1(const Value &x, const Value &nArg, const Value &blksz, const Valu
     const keel::usize total = x.numel();
     const keel::usize R = keel::as<keel::usize>(x.dims().dim(0));
     if (R <= 1u || x.dims().isVector()) {
-        (void)stem::signal::medfilt1(xv, k, zeropad, {r.doubleDataMut(), total}, scratch.allocator());
+        keel::discard(stem::signal::medfilt1(xv, k, zeropad, {r.doubleDataMut(), total}, scratch.allocator()));
     } else {
         const keel::usize ncols = total / R;
-        (void)stem::signal::medfilt1_cols(
+        keel::discard(stem::signal::medfilt1_cols(
             keel::MatRef<keel::f64>(xv, R, ncols), k, zeropad,
             keel::MutMatRef<keel::f64>({r.doubleDataMut(), total}, R, ncols),
-            scratch.allocator());
+            scratch.allocator()));
     }
     return numkit::narrowDoubleToSingleIf(keel::move(r), xSingle, mr);
 }
@@ -130,26 +130,26 @@ Value fillgaps(const Value &x, const Value &maxlenArg, const Value &orderArg, ke
 
     if (x.isComplex()) {
         Value r = createLike(x, ValueType::COMPLEX, mr);
-        (void)stem::signal::fillgaps_cols(
+        keel::discard(stem::signal::fillgaps_cols(
             keel::MatRef<keel::c64>(x.viewComplex(scratch), nrows, ncols), maxlen, order,
             keel::MutMatRef<keel::c64>({r.complexDataMut(), total}, nrows, ncols),
-            scratch.allocator());
+            scratch.allocator()));
         return numkit::narrowDoubleToSingleIf(keel::move(r), x.type() == ValueType::COMPLEX_SINGLE, mr);
     }
 
     const bool xSingle = (x.type() == ValueType::SINGLE);
     Value r = createLike(x, ValueType::DOUBLE, mr);
-    (void)stem::signal::fillgaps_cols(
+    keel::discard(stem::signal::fillgaps_cols(
         keel::MatRef<keel::f64>(x.viewDouble(scratch), nrows, ncols), maxlen, order,
         keel::MutMatRef<keel::f64>({r.doubleDataMut(), total}, nrows, ncols),
-        scratch.allocator());
+        scratch.allocator()));
     return numkit::narrowDoubleToSingleIf(keel::move(r), xSingle, mr);
 }
 
 void sgolay(const Value &orderArg, const Value &framelenArg, const Value &weightsArg,
             keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    (void)weightsArg;
+    keel::unused(weightsArg);
     const keel::i32 order = argcheck::expectedInteger(
         argcheck::expectedReal(orderArg, 1, "order", "sgolay"), 1, "order", "sgolay");
     const keel::i32 framelen = argcheck::expectedPositiveInteger(
