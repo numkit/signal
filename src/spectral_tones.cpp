@@ -126,6 +126,43 @@ void parseFreqLimitsVal(const Value &val, const char *caller, keel::f64 &fmin, k
     fmax = fv[1];
 }
 
+template <typename TfdFn>
+void runTfdInst(const Value &p, const Value &fArg, const Value &tArg, keel::f64 fmin, keel::f64 fmax,
+                const char *fn, TfdFn &&kernel, keel::MutArrayRef<Value> outs,
+                keel::ArenaTemp &scratch, keel::Allocator *mr)
+{
+    argcheck::requireRealFloat(p, fn, "p", 1);
+    argcheck::requireRealFloat(fArg, fn, "f", 2);
+    argcheck::requireRealFloat(tArg, fn, "t", 3);
+    if (p.dims().ndim() != 2u || fArg.numel() != p.dims().rows() || tArg.numel() != p.dims().cols())
+        throw Error(keel::format("{}: P dimensions must match F and T", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:badTfdDims", fn));
+    const auto pv = p.viewDouble(scratch);
+    const auto fv = fArg.viewDouble(scratch);
+    const keel::usize nf = p.dims().rows(), nt = p.dims().cols();
+    Value out = Value::matrix(nt, 1u, ValueType::DOUBLE, mr);
+    if (!keel::is_nan(fmin) && !keel::is_nan(fmax)) {
+        if (fmin >= fmax)
+            throw Error(keel::format("{}: 'FrequencyLimits' must be strictly increasing", fn),
+                        0, 0, fn, "", keel::format("numkit:{}:invalidFrequencyLimits", fn));
+        keel::Array<keel::f64> pSub(scratch.allocator()), fSub(scratch.allocator());
+        stem::signal::filter_tfd_freq_limits(
+            keel::MatRef<keel::f64>(pv, nf, nt), fv, fmin, fmax, pSub, fSub, scratch.allocator());
+        keel::discard(kernel(keel::MatRef<keel::f64>(pSub.as_ref(), fSub.size(), nt),
+                             fSub.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), nt)));
+    } else {
+        keel::discard(kernel(keel::MatRef<keel::f64>(pv, nf, nt),
+                             fv, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), nt)));
+    }
+    outs[0] = keel::move(out);
+    if (outs.size() > 1u) {
+        const auto tv = tArg.viewDouble(scratch);
+        Value tOut = Value::matrix(nt, 1u, ValueType::DOUBLE, mr);
+        keel::copy_n(tv.data(), nt, tOut.doubleDataMut());
+        outs[1] = keel::move(tOut);
+    }
+}
+
 } // namespace
 
 void pspectrum(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs,
@@ -202,8 +239,9 @@ void instfreq(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Valu
 {
     argcheck::checkNargout(outs.size(), 2u, "instfreq");
     argcheck::ArgParser ap(opts, "instfreq", 2u);
-    Value fsOrT;
+    Value fsOrT, thirdArg;
     if (const Value *a = ap.consumePositionalNonText(); a) fsOrT = *a;
+    if (const Value *b = ap.consumePositionalNonText(); b) thirdArg = *b;
 
     keel::f64 leakage = 0.5, overlapPct = -1.0, timeRes = -1.0;
     keel::f64 fmin = keel::Limits<keel::f64>::quiet_nan();
@@ -223,12 +261,22 @@ void instfreq(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Valu
     method.to_ascii_lower_in_place();
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
+    if (!fsOrT.isUnset() && !fsOrT.isEmpty() && !thirdArg.isUnset() && !thirdArg.isEmpty()) {
+        if (method == "hilbert")
+            throw Error("instfreq: 'hilbert' method is not valid for time-frequency distribution input",
+                        0, 0, "instfreq", "", "numkit:instfreq:method");
+        runTfdInst(x, fsOrT, thirdArg, fmin, fmax, "instfreq", stem::signal::instfreq_from_spec,
+                   outs, scratch, mr);
+        return;
+    }
+
     if (method == "hilbert") {
         const auto kopts = validateAndBuildPspecOpts(
             x, fsOrT, stem::signal::PspectrumMode::Spectrogram,
             leakage, overlapPct, timeRes, fmin, fmax, hasTwoSided, twoSided, "instfreq", scratch);
         const keel::usize n = x.numel();
-        const keel::f64 tStart = kopts.is_norm_freq ? 0.0 : (kopts.t0 + 0.5 / kopts.fs);
+        const bool isTimeVec = !kopts.is_norm_freq && fsOrT.numel() > 1u;
+        const keel::f64 tStart = isTimeVec ? (kopts.t0 + 0.5 / kopts.fs) : 0.0;
         const keel::f64 effFs = kopts.is_norm_freq ? 1.0 : kopts.fs;
         Value out = Value::matrix(n - 1u, 1u, ValueType::DOUBLE, mr);
         Value tOut = Value::matrix(n - 1u, 1u, ValueType::DOUBLE, mr);
@@ -269,10 +317,12 @@ void instbw(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value>
 {
     argcheck::checkNargout(outs.size(), 2u, "instbw");
     argcheck::ArgParser ap(opts, "instbw", 2u);
-    Value fsOrT;
+    Value fsOrT, thirdArg;
     if (const Value *a = ap.consumePositionalNonText(); a) fsOrT = *a;
+    if (const Value *b = ap.consumePositionalNonText(); b) thirdArg = *b;
 
-    keel::f64 leakage = 0.5, overlapPct = -1.0, timeRes = -1.0;
+    const keel::f64 defScale = 2.0 * keel::sqrt(keel::kPi);
+    keel::f64 leakage = 0.5, overlapPct = -1.0, timeRes = -1.0, scaleFactor = defScale;
     keel::f64 fmin = keel::Limits<keel::f64>::quiet_nan();
     keel::f64 fmax = keel::Limits<keel::f64>::quiet_nan();
     bool hasTwoSided = false, twoSided = false;
@@ -281,29 +331,80 @@ void instbw(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value>
         argcheck::optReal(leakage, "Leakage"),
         argcheck::optReal(overlapPct, "OverlapPercent"),
         argcheck::optReal(timeRes, "TimeResolution"),
+        argcheck::optReal(scaleFactor, "ScaleFactor"),
         argcheck::optCustom("FrequencyLimits", [&](const Value &v, keel::i32, keel::StringRef) {
             parseFreqLimitsVal(v, "instbw", fmin, fmax);
         }),
         argcheck::optBool(twoSided, "TwoSided").track(hasTwoSided));
+    if (!keel::is_finite(scaleFactor) || !(scaleFactor > 0.0))
+        throw Error("instbw: 'ScaleFactor' must be positive and finite",
+                    0, 0, "instbw", "", "numkit:instbw:badScaleFactor");
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    Value effFs = (fsOrT.isUnset() || fsOrT.isEmpty()) ? Value::scalar(1.0, mr) : fsOrT;
-    auto kopts = validateAndBuildPspecOpts(
-        x, effFs, stem::signal::PspectrumMode::Spectrogram,
-        leakage, overlapPct, timeRes, fmin, fmax, hasTwoSided, twoSided, "instbw", scratch);
-    kopts.is_norm_freq = false;
+    if (!fsOrT.isUnset() && !fsOrT.isEmpty() && !thirdArg.isUnset() && !thirdArg.isEmpty()) {
+        runTfdInst(x, fsOrT, thirdArg, fmin, fmax, "instbw", stem::signal::instbw_from_spec,
+                   outs, scratch, mr);
+    } else {
+        Value effFs = (fsOrT.isUnset() || fsOrT.isEmpty()) ? Value::scalar(1.0, mr) : fsOrT;
+        auto kopts = validateAndBuildPspecOpts(
+            x, effFs, stem::signal::PspectrumMode::Spectrogram,
+            leakage, overlapPct, timeRes, fmin, fmax, hasTwoSided, twoSided, "instbw", scratch);
+        kopts.is_norm_freq = false;
 
-    runInstBatch(
-        x, kopts, outs,
-        [](keel::MatRef<keel::f64> xm, const stem::signal::PspectrumOptions &o,
-           keel::Array<keel::f64> &f, keel::Array<keel::f64> &t, keel::usize *nt, keel::Allocator *a) {
-            return stem::signal::instbw_batch(xm, o, f, t, nt, a);
-        },
-        [](keel::MatRef<keel::c64> xm, const stem::signal::PspectrumOptions &o,
-           keel::Array<keel::f64> &f, keel::Array<keel::f64> &t, keel::usize *nt, keel::Allocator *a) {
-            return stem::signal::instbw_batch(xm, o, f, t, nt, a);
-        },
-        mr, scratch);
+        runInstBatch(
+            x, kopts, outs,
+            [](keel::MatRef<keel::f64> xm, const stem::signal::PspectrumOptions &o,
+               keel::Array<keel::f64> &f, keel::Array<keel::f64> &t, keel::usize *nt, keel::Allocator *a) {
+                return stem::signal::instbw_batch(xm, o, f, t, nt, a);
+            },
+            [](keel::MatRef<keel::c64> xm, const stem::signal::PspectrumOptions &o,
+               keel::Array<keel::f64> &f, keel::Array<keel::f64> &t, keel::usize *nt, keel::Allocator *a) {
+                return stem::signal::instbw_batch(xm, o, f, t, nt, a);
+            },
+            mr, scratch);
+    }
+    if (scaleFactor != defScale) {
+        stem::signal::scale_inplace(
+            keel::MutArrayRef<keel::f64>(outs[0].doubleDataMut(), outs[0].numel()),
+            scaleFactor / defScale);
+    }
+}
+
+template <typename TfdFn>
+void runTfdInst(const Value &p, const Value &fArg, const Value &tArg, keel::f64 fmin, keel::f64 fmax,
+                const char *fn, TfdFn &&kernel, keel::MutArrayRef<Value> outs,
+                keel::ArenaTemp &scratch, keel::Allocator *mr)
+{
+    argcheck::requireRealFloat(p, fn, "p", 1);
+    argcheck::requireRealFloat(fArg, fn, "f", 2);
+    argcheck::requireRealFloat(tArg, fn, "t", 3);
+    if (p.dims().ndim() != 2u || fArg.numel() != p.dims().rows() || tArg.numel() != p.dims().cols())
+        throw Error(keel::format("{}: P dimensions must match F and T", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:badTfdDims", fn));
+    const auto pv = p.viewDouble(scratch);
+    const auto fv = fArg.viewDouble(scratch);
+    const keel::usize nf = p.dims().rows(), nt = p.dims().cols();
+    Value out = Value::matrix(nt, 1u, ValueType::DOUBLE, mr);
+    if (!keel::is_nan(fmin) && !keel::is_nan(fmax)) {
+        if (fmin >= fmax)
+            throw Error(keel::format("{}: 'FrequencyLimits' must be strictly increasing", fn),
+                        0, 0, fn, "", keel::format("numkit:{}:invalidFrequencyLimits", fn));
+        keel::Array<keel::f64> pSub(scratch.allocator()), fSub(scratch.allocator());
+        stem::signal::filter_tfd_freq_limits(
+            keel::MatRef<keel::f64>(pv, nf, nt), fv, fmin, fmax, pSub, fSub, scratch.allocator());
+        keel::discard(kernel(keel::MatRef<keel::f64>(pSub.as_ref(), fSub.size(), nt),
+                             fSub.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), nt)));
+    } else {
+        keel::discard(kernel(keel::MatRef<keel::f64>(pv, nf, nt),
+                             fv, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), nt)));
+    }
+    outs[0] = keel::move(out);
+    if (outs.size() > 1u) {
+        const auto tv = tArg.viewDouble(scratch);
+        Value tOut = Value::matrix(nt, 1u, ValueType::DOUBLE, mr);
+        keel::copy_n(tv.data(), nt, tOut.doubleDataMut());
+        outs[1] = keel::move(tOut);
+    }
 }
 
 } // namespace numkit::signal

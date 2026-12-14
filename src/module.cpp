@@ -88,7 +88,7 @@ constexpr BuiltinEntry kSignalEntries[] = {
     entry<"impzlength",      &impzlength, 1u>(),
     entryMulti<"stepz",      1u, 5u, 2u, &stepz>(),
     entryMulti<"phasedelay", 1u, 5u, 2u, &phasedelay>(),
-    entryMulti<"zerophase",  1u, 6u, 2u, &zerophase>(),
+    entryMulti<"zerophase",  1u, 6u, 3u, &zerophase>(),
     entry<"isfir",       &isfir,       1u>(),
     entry<"isstable",    &isstable,    1u>(),
     entry<"isminphase",  &isminphase,  1u>(),

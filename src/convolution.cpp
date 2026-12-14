@@ -130,31 +130,69 @@ Value xcorr2(const Value &a, const Value &bArg, keel::Allocator *mr)
 
 Value finddelay(const Value &x, const Value &y, const Value &maxlagArg, keel::Allocator *mr)
 {
-    const keel::i64 maxLag = (!maxlagArg.isUnset() && !maxlagArg.isEmpty())
-        ? argcheck::expectedInteger(
-              argcheck::expectedReal(maxlagArg, 3, "maxlag", "finddelay"), 3, "maxlag", "finddelay")
-        : 0;
+    if (x.dims().ndim() > 2u || y.dims().ndim() > 2u)
+        throw Error("finddelay: inputs must be at most 2-D", 0, 0, "finddelay", "", "numkit:finddelay:expected2D");
+    const bool hasMaxlag = !maxlagArg.isUnset() && !maxlagArg.isEmpty();
+    keel::i64 maxLag = 0;
+    if (hasMaxlag) {
+        const keel::f64 mv = argcheck::expectedReal(maxlagArg, 3, "maxlag", "finddelay");
+        argcheck::expectedNonNegative(mv, 3, "maxlag", "finddelay");
+        maxLag = argcheck::expectedInteger(mv, 3, "maxlag", "finddelay");
+    }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto res = stem::signal::finddelay(x.viewDouble(scratch), y.viewDouble(scratch),
-                                             maxLag, scratch.allocator());
-    return Value::scalar(keel::as<keel::f64>(res.value_or(0)), mr);
+    if (x.dims().isVector() && y.dims().isVector()) {
+        if (hasMaxlag && maxLag == 0) return Value::scalar(0.0, mr);
+        const auto res = stem::signal::finddelay(x.viewDouble(scratch), y.viewDouble(scratch),
+                                                 maxLag, scratch.allocator());
+        return Value::scalar(keel::as<keel::f64>(res.value_or(0)), mr);
+    }
+    const keel::usize rx = x.dims().isVector() ? x.numel() : x.dims().rows();
+    const keel::usize cx = x.dims().isVector() ? 1u : x.dims().cols();
+    const keel::usize ry = y.dims().isVector() ? y.numel() : y.dims().rows();
+    const keel::usize cy = y.dims().isVector() ? 1u : y.dims().cols();
+    if (cx != cy && cx != 1u && cy != 1u)
+        throw Error("finddelay: matrix inputs must have the same number of columns",
+                    0, 0, "finddelay", "", "numkit:finddelay:colMismatch");
+    const keel::usize nCols = keel::max(cx, cy);
+    Value out = Value::matrix(1u, nCols, ValueType::DOUBLE, mr);
+    const keel::Error err = stem::signal::finddelay_cols(
+        keel::MatRef<keel::f64>(x.viewDouble(scratch), rx, cx),
+        keel::MatRef<keel::f64>(y.viewDouble(scratch), ry, cy),
+        maxLag, hasMaxlag, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), nCols), scratch.allocator());
+    if (!err.is_ok())
+        throw Error("finddelay: column delay estimation failed", 0, 0, "finddelay", "", "numkit:finddelay:failed");
+    return out;
 }
 
 void alignsignals(const Value &x, const Value &y, keel::ArrayRef<Value> opts,
                   keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    const keel::i64 maxLag = (!opts.empty() && !opts[0].isEmpty() && !opts[0].isText())
-        ? argcheck::expectedInteger(
-              argcheck::expectedReal(opts[0], 3, "maxlag", "alignsignals"), 3, "maxlag", "alignsignals")
-        : 0;
+    argcheck::checkNargout(outs.size(), 3u, "alignsignals");
+    argcheck::ArgParser ap(opts, "alignsignals", 3u);
+    bool hasMaxlag = false;
+    keel::i64 maxLag = 0;
+    if (const Value *a = ap.consumePositionalNonText(); a && !a->isEmpty()) {
+        const keel::f64 mv = argcheck::expectedReal(*a, 3, "maxlag", "alignsignals");
+        argcheck::expectedNonNegative(mv, 3, "maxlag", "alignsignals");
+        maxLag = argcheck::expectedInteger(mv, 3, "maxlag", "alignsignals");
+        hasMaxlag = true;
+    }
+    bool truncFlag = false, truncNv = false;
+    ap.parse(argcheck::optFlag(truncFlag, "truncate"), argcheck::optBool(truncNv, "Truncate"));
+    const bool truncate = truncFlag || truncNv;
+
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const keel::i64 d = stem::signal::finddelay(x.viewDouble(scratch), y.viewDouble(scratch),
-                                                maxLag, scratch.allocator()).value_or(0);
+    const keel::i64 d = (hasMaxlag && maxLag == 0)
+        ? 0
+        : stem::signal::finddelay(x.viewDouble(scratch), y.viewDouble(scratch),
+                                  maxLag, scratch.allocator()).value_or(0);
     const keel::usize padX = (d > 0) ? keel::as<keel::usize>(d) : 0u;
     const keel::usize padY = (d < 0) ? keel::as<keel::usize>(-d) : 0u;
-    const keel::usize finalLen = keel::max(x.numel() + padX, y.numel() + padY);
-    if (!outs.empty()) outs[0] = alignPadSignal(x, padX, finalLen, mr);
-    if (outs.size() > 1u) outs[1] = alignPadSignal(y, padY, finalLen, mr);
+    const keel::usize lenX = (d > 0 && !truncate) ? (x.numel() + padX) : x.numel();
+    const keel::usize lenY = (d < 0 && !truncate) ? (y.numel() + padY) : y.numel();
+    if (!outs.empty()) outs[0] = alignPadSignal(x, padX, lenX, mr);
+    if (outs.size() > 1u) outs[1] = alignPadSignal(y, padY, lenY, mr);
+    if (outs.size() > 2u) outs[2] = Value::scalar(keel::as<keel::f64>(d), mr);
 }
 
 } // namespace numkit::signal

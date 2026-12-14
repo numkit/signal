@@ -243,11 +243,11 @@ template <keel::usize N> requires (N == 2u)
 /// @return             Estimated integer sample delay.
 [[nodiscard]] NUMKIT_SIGNAL_API Value finddelay(const Value &x, const Value &y, const Value &maxlag = Value(), keel::Allocator *mr = nullptr);
 
-/// @brief Align two signals by delaying earliest (`[xa, ya] = alignsignals(x, y[, maxlag[, method]])`).
+/// @brief Align two signals by delaying earliest (`[xa, ya, d] = alignsignals(x, y[, maxlag[, method]])`).
 /// @param x            First signal.
 /// @param y            Second signal.
 /// @param opts         Trailing optional positional or Name-Value arguments.
-/// @param outs         Output slice `[xa[, ya]]`.
+/// @param outs         Output slice `[xa[, ya[, d]]]`.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 NUMKIT_SIGNAL_API void alignsignals(const Value &x, const Value &y, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
@@ -260,13 +260,13 @@ NUMKIT_SIGNAL_API void alignsignals(const Value &x, const Value &y, keel::ArrayR
 [[nodiscard]] inline Value alignsignals(const Value &x, const Value &y, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value o; alignsignals(x, y, opts, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
 /// @brief Typed multi-output @ref alignsignals.
-/// @tparam N            Number of outputs (`N == 2u`).
+/// @tparam N            Number of outputs (`N >= 2u && N <= 3u`).
 /// @param x            First signal.
 /// @param y            Second signal.
 /// @param opts         Trailing optional positional or Name-Value arguments.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
-/// @return             Structured tuple `Output slice `[xa[, ya]]`.`.
-template <keel::usize N> requires (N == 2u)
+/// @return             Structured tuple `Output slice `[xa[, ya[, d]]]`.`.
+template <keel::usize N> requires (N >= 2u && N <= 3u)
 [[nodiscard]] inline ValueOut<N> alignsignals(const Value &x, const Value &y, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; alignsignals(x, y, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 // ── Digital Filtering & Smoothing ─────────────────────────────────────────────
@@ -637,14 +637,14 @@ NUMKIT_SIGNAL_API void phasedelay(const Value &b, const Value &a, const Value &w
 template <keel::usize N> requires (N == 2u)
 [[nodiscard]] inline ValueOut<N> phasedelay(const Value &b, const Value &a = Value(), const Value &wOrN = Value(), const Value &fs = Value(), const Value &opt = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; phasedelay(b, a, wOrN, fs, opt, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
-/// @brief Zero-phase response of real filter (`[hr, w] = zerophase(b[, a[, n[, fs]]])`).
+/// @brief Zero-phase response of real filter (`[hr, w, phi] = zerophase(b[, a[, n[, fs]]])`).
 /// @param b            Numerator coefficients.
 /// @param a            Denominator (`1` default).
 /// @param wOrN         Point count or frequency vector.
 /// @param fs           Optional sample rate.
 /// @param opt1         Optional `'whole'` flag.
 /// @param opt2         Optional trailing option.
-/// @param outs         Output slice `[hr[, w]]`.
+/// @param outs         Output slice `[hr[, w[, phi]]]`.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 NUMKIT_SIGNAL_API void zerophase(const Value &b, const Value &a, const Value &wOrN, const Value &fs, const Value &opt1, const Value &opt2, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
@@ -660,7 +660,7 @@ NUMKIT_SIGNAL_API void zerophase(const Value &b, const Value &a, const Value &wO
 [[nodiscard]] inline Value zerophase(const Value &b, const Value &a = Value(), const Value &wOrN = Value(), const Value &fs = Value(), const Value &opt1 = Value(), const Value &opt2 = Value(), keel::Allocator *mr = nullptr) { Value o; zerophase(b, a, wOrN, fs, opt1, opt2, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
 /// @brief Typed multi-output @ref zerophase.
-/// @tparam N            Number of outputs (`N == 2u`).
+/// @tparam N            Number of outputs (`N >= 2u && N <= 3u`).
 /// @param b            Numerator coefficients.
 /// @param a            Denominator (`1` default).
 /// @param wOrN         Point count or frequency vector.
@@ -668,8 +668,8 @@ NUMKIT_SIGNAL_API void zerophase(const Value &b, const Value &a, const Value &wO
 /// @param opt1         Optional `'whole'` flag.
 /// @param opt2         Optional trailing option.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
-/// @return             Structured tuple `Output slice `[hr[, w]]`.`.
-template <keel::usize N> requires (N == 2u)
+/// @return             Structured tuple `Output slice `[hr[, w[, phi]]]`.`.
+template <keel::usize N> requires (N >= 2u && N <= 3u)
 [[nodiscard]] inline ValueOut<N> zerophase(const Value &b, const Value &a = Value(), const Value &wOrN = Value(), const Value &fs = Value(), const Value &opt1 = Value(), const Value &opt2 = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; zerophase(b, a, wOrN, fs, opt1, opt2, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief Determine whether filter is FIR (`isfir(b[, a])`).

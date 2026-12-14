@@ -274,15 +274,18 @@ void freqs(const Value &b, const Value &a, const Value &wArg,
            keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const bool isCplx = b.isComplex() || a.isComplex();
     Value wVal = Value();
-    if (wArg.isUnset()) {
-        const auto g = stem::signal::freqs_auto_grid(b.viewDouble(scratch), a.viewDouble(scratch), 200, scratch.allocator());
-        wVal = g.is_ok() ? Value::fromBuffer(Dims{g->size(), 1u}, g->as_ref(), ValueType::DOUBLE, mr)
-                         : Value::matrix(200u, 1u, ValueType::DOUBLE, mr);
-    } else if (wArg.isScalar()) {
-        const keel::i32 npts = keel::max(2, argcheck::expectedPositiveInteger(
-            argcheck::expectedReal(wArg, 3, "n", "freqs"), 3, "n", "freqs"));
-        const auto g = stem::signal::freqs_auto_grid(b.viewDouble(scratch), a.viewDouble(scratch), npts, scratch.allocator());
+    if (wArg.isUnset() || wArg.isEmpty() || wArg.isScalar()) {
+        const keel::i32 npts = (wArg.isUnset() || wArg.isEmpty())
+            ? 200
+            : keel::max(2, argcheck::expectedPositiveInteger(
+                  argcheck::expectedReal(wArg, 3, "n", "freqs"), 3, "n", "freqs"));
+        const auto g = isCplx
+            ? stem::signal::freqs_auto_grid(b.viewComplex(scratch), a.viewComplex(scratch), npts,
+                                            scratch.allocator())
+            : stem::signal::freqs_auto_grid(b.viewDouble(scratch), a.viewDouble(scratch), npts,
+                                            scratch.allocator());
         wVal = g.is_ok() ? Value::fromBuffer(Dims{g->size(), 1u}, g->as_ref(), ValueType::DOUBLE, mr)
                          : Value::matrix(keel::as<keel::usize>(npts), 1u, ValueType::DOUBLE, mr);
     } else {
@@ -293,7 +296,13 @@ void freqs(const Value &b, const Value &a, const Value &wArg,
     const keel::usize r = (wVal.dims().rows() == 1u && wVal.dims().cols() == wv.size()) ? 1u : wv.size();
     const keel::usize c = (r == 1u) ? wv.size() : 1u;
     Value h = Value::complexMatrix(r, c, mr);
-    keel::discard(stem::signal::freqs(b.viewDouble(scratch), a.viewDouble(scratch), wv, {h.complexDataMut(), wv.size()}));
+    if (isCplx) {
+        keel::discard(stem::signal::freqs(
+            b.viewComplex(scratch), a.viewComplex(scratch), wv, {h.complexDataMut(), wv.size()}));
+    } else {
+        keel::discard(stem::signal::freqs(
+            b.viewDouble(scratch), a.viewDouble(scratch), wv, {h.complexDataMut(), wv.size()}));
+    }
     if (!outs.empty()) outs[0] = keel::move(h);
     if (outs.size() > 1u) outs[1] = keel::move(wVal);
 }
