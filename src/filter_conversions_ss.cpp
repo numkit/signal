@@ -4,6 +4,7 @@
 #include <numkit/signal.hpp>
 
 #include <keel/arena.h>
+#include <keel/array.h>
 #include <keel/core.h>
 #include <keel/math.h>
 #include <keel/memory.h>
@@ -12,10 +13,29 @@
 
 namespace numkit::signal {
 
+namespace {
+
+Value rightPadPolyRow(const Value &v, keel::usize targetLen, keel::Allocator *mr)
+{
+    if (v.numel() >= targetLen) return v;
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    keel::Array<keel::f64> buf(targetLen, 0.0, scratch.allocator());
+    if (v.numel() > 0u) {
+        v.copyAsDouble(keel::MutArrayRef<keel::f64>(buf.data(), v.numel()));
+    }
+    return Value::fromRow(buf.as_ref(), mr);
+}
+
+} // namespace
+
 void tf2zpk(const Value &b, const Value &aArg, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     const Value a = detail::defaultDen(aArg, mr);
-    auto [z, p, k] = detail::polyTf2Zp(b, a, mr);
+    const keel::usize maxLen = keel::max(b.numel(), a.numel());
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const Value bPad = rightPadPolyRow(b, maxLen, scratch.allocator());
+    const Value aPad = rightPadPolyRow(a, maxLen, scratch.allocator());
+    auto [z, p, k] = detail::polyTf2Zp(bPad, aPad, mr);
     if (!outs.empty()) outs[0] = keel::move(z);
     if (outs.size() > 1u) outs[1] = keel::move(p);
     if (outs.size() > 2u) outs[2] = Value::scalar((k.numel() == 0u) ? 0.0 : k.toScalar(), mr);
@@ -34,9 +54,24 @@ void tf2ss(const Value &b, const Value &a, keel::MutArrayRef<Value> outs, keel::
     if (keel::abs(av[0]) < 1e-15)
         throw Error("tf2ss: a(1) must be non-zero", 0, 0, "tf2ss", "", "numkit:tf2ss:badArg");
 
+    if (b.dims().ndim() == 2u && b.dims().rows() > 1u && b.dims().cols() > 1u) {
+        const keel::usize M = b.dims().rows();
+        const keel::usize nb = b.dims().cols();
+        const auto simo = stem::signal::tf2ss_simo(keel::MatRef<keel::f64>(bv, M, nb), av, scratch.allocator());
+        if (!simo.is_ok())
+            throw Error("tf2ss: transfer function is improper or invalid", 0, 0, "tf2ss", "", "numkit:tf2ss:badArg");
+        const keel::usize N = simo->order;
+        if (!outs.empty()) outs[0] = Value::fromBuffer(Dims{N, N}, simo->a.as_ref(), ValueType::DOUBLE, mr);
+        if (outs.size() > 1u) outs[1] = Value::fromBuffer(Dims{N, 1u}, simo->b.as_ref(), ValueType::DOUBLE, mr);
+        if (outs.size() > 2u) outs[2] = Value::fromBuffer(Dims{M, N}, simo->c.as_ref(), ValueType::DOUBLE, mr);
+        if (outs.size() > 3u) outs[3] = Value::fromBuffer(Dims{M, 1u}, simo->d.as_ref(), ValueType::DOUBLE, mr);
+        return;
+    }
+
     auto ssOpt = stem::signal::tf2ss(bv, av, scratch.allocator());
-    const stem::signal::StateSpaceResult ss =
-        ssOpt.is_ok() ? keel::move(*ssOpt) : stem::signal::StateSpaceResult(scratch.allocator());
+    if (!ssOpt.is_ok())
+        throw Error("tf2ss: transfer function is improper or invalid", 0, 0, "tf2ss", "", "numkit:tf2ss:badArg");
+    const stem::signal::StateSpaceResult &ss = *ssOpt;
     const keel::usize N = ss.order;
     if (!outs.empty()) outs[0] = Value::fromBuffer(Dims{N, N}, ss.a.as_ref(), ValueType::DOUBLE, mr);
     if (outs.size() > 1u) outs[1] = Value::fromBuffer(Dims{N, 1u}, ss.b.as_ref(), ValueType::DOUBLE, mr);
@@ -83,8 +118,18 @@ void ss2zp(const Value &a, const Value &b, const Value &c, const Value &d,
 void zp2ss(const Value &z, const Value &p, const Value &kArg,
            keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    auto [b, a] = detail::polyZp2Tf(z, p, kArg.toScalar(), mr);
-    tf2ss(b, a, outs, mr);
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const auto zv = detail::readVecAsComplex(z, "zp2ss", scratch.allocator());
+    const auto pv = detail::readVecAsComplex(p, "zp2ss", scratch.allocator());
+    const keel::f64 k = kArg.toScalar();
+    const auto res = stem::signal::zp2ss_cascade(zv.as_ref(), pv.as_ref(), k, scratch.allocator());
+    if (!res.is_ok())
+        throw Error("zp2ss: invalid zero-pole-gain specification", 0, 0, "zp2ss", "", "numkit:zp2ss:badArg");
+    const keel::usize N = res->order;
+    if (!outs.empty()) outs[0] = Value::fromBuffer(Dims{N, N}, res->a.as_ref(), ValueType::DOUBLE, mr);
+    if (outs.size() > 1u) outs[1] = Value::fromBuffer(Dims{N, 1u}, res->b.as_ref(), ValueType::DOUBLE, mr);
+    if (outs.size() > 2u) outs[2] = Value::fromBuffer(Dims{1u, N}, res->c.as_ref(), ValueType::DOUBLE, mr);
+    if (outs.size() > 3u) outs[3] = Value::scalar(res->d, mr);
 }
 
 void sos2ss(const Value &sos, const Value &g, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
@@ -93,15 +138,21 @@ void sos2ss(const Value &sos, const Value &g, keel::MutArrayRef<Value> outs, kee
     tf2ss(b, a, outs, mr);
 }
 
-Value ss2sos(const Value &a, const Value &b, const Value &c, const Value &dArg,
-             const Value &iu, const Value &order, const Value &scale, keel::Allocator *mr)
+void ss2sos(const Value &a, const Value &b, const Value &c, const Value &dArg,
+            const Value &iu, const Value &order, const Value &scale,
+            keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
+    argcheck::checkNargout(outs.size(), 2u, "ss2sos");
     const Value d = dArg.isEmpty() ? Value::scalar(0.0, mr) : dArg;
     if (!d.isNumeric() || d.isComplex())
         throw Error("ss2sos: D must be a real numeric scalar or matrix",
                     0, 0, "ss2sos", "", "numkit:ss2sos:invalidD");
-    auto [num, den] = ss2tf<2>(a, b, c, d, iu, mr);
-    return tf2sos(num, den, order, scale, mr);
+    const bool iuIsOpt = !iu.isUnset() && iu.isText();
+    const Value &effIu = iuIsOpt ? Value() : iu;
+    const Value &effOrder = iuIsOpt ? iu : order;
+    const Value &effScale = iuIsOpt ? order : scale;
+    auto [num, den] = ss2tf<2>(a, b, c, d, effIu, mr);
+    tf2sos(num, den, effOrder, effScale, outs, mr);
 }
 
 } // namespace numkit::signal

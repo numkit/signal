@@ -2,6 +2,7 @@
 
 #include "signal_internal.hpp"
 #include <numkit/signal.hpp>
+#include <numkit/value/reductions.hpp>
 
 #include <keel/arena.h>
 #include <keel/complex.h>
@@ -112,13 +113,17 @@ void parseBandSpec(const Value &fbandArg, keel::ArrayRef<Value> opts, keel::Stri
 
 Value sosfilt(const Value &sos, const Value &x, const Value &dim, keel::Allocator *mr)
 {
-    keel::unused(dim);
     Value sosD;
     const auto sosMat = prepareSos(sos, sosD, "sosfilt", mr);
     if (!isFloatType(x.type())) {
         throw Error(keel::format("sosfilt: signal x must have floating point precision (got a {} {} array)",
                                  x.shapeString(), mtypeName(x.type())),
                     0, 0, "sosfilt", "", "numkit:sosfilt:xType");
+    }
+
+    keel::i32 dimVal = 0;
+    if (!dim.isUnset() && !dim.isEmpty()) {
+        dimVal = argcheck::dimArg(dim, "sosfilt");
     }
 
     const bool anySingle = (sos.type() == ValueType::SINGLE) || (x.type() == ValueType::SINGLE)
@@ -131,8 +136,8 @@ Value sosfilt(const Value &sos, const Value &x, const Value &dim, keel::Allocato
         Value xi = createLike(x, ValueType::DOUBLE, scratch.allocator());
         stem::signal::deinterleave_complex(
             x.viewComplex(scratch), {xr.doubleDataMut(), n}, {xi.doubleDataMut(), n});
-        Value yr = sosfilt(sosD, xr, Value(), scratch.allocator());
-        Value yi = sosfilt(sosD, xi, Value(), scratch.allocator());
+        Value yr = sosfilt(sosD, xr, dim, scratch.allocator());
+        Value yi = sosfilt(sosD, xi, dim, scratch.allocator());
         Value out = createLike(x, ValueType::COMPLEX, mr);
         stem::signal::interleave_complex(
             {yr.doubleData(), n}, {yi.doubleData(), n}, {out.complexDataMut(), n});
@@ -144,15 +149,11 @@ Value sosfilt(const Value &sos, const Value &x, const Value &dim, keel::Allocato
 
     Value xD = numkit::widenSingleToDouble(x, mr);
     Value out = createLike(x, ValueType::DOUBLE, mr);
-    if (xD.dims().isVector()) {
-        const keel::usize n = xD.numel();
-        keel::discard(stem::signal::sosfilt(sosMat, {xD.doubleData(), n}, {out.doubleDataMut(), n}, mr));
-        return numkit::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
-    }
-    const keel::usize r = xD.dims().rows(), c = xD.dims().cols();
-    keel::discard(stem::signal::sosfilt_cols(
-        sosMat, keel::MatRef<keel::f64>({xD.doubleData(), r * c}, r, c),
-        keel::MutMatRef<keel::f64>({out.doubleDataMut(), r * c}, r, c), mr));
+    const keel::i32 opDim = (dimVal > 0) ? dimVal : xD.dims().firstNonSingletonDim();
+    const numkit::BnoExtent bno = numkit::bnoExtentForDim(xD.dims(), opDim);
+    keel::discard(stem::signal::sosfilt_bno(
+        sosMat, {xD.doubleData(), xD.numel()}, bno.B, bno.N, bno.O,
+        {out.doubleDataMut(), out.numel()}, mr));
     return numkit::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
 }
 

@@ -31,15 +31,35 @@ Value isfir(const Value &b, const Value &aArg, keel::Allocator *mr)
 Value isstable(const Value &b, const Value &aArg, const Value &tolArg,
                PluginContext *ctx, keel::Allocator *mr)
 {
-    keel::unused(tolArg);
     if (b.isStruct() || b.isObject()) {
         if (ctx) {
             return ctx->callFunctionHandle(Value::funcHandle("control.isstable", mr),
                                            keel::ArrayRef<Value>(&b, 1u));
         }
     }
-    if (aArg.isUnset() || aArg.isEmpty()) return Value::logicalScalar(true, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
+    if (!tolArg.isUnset() && !tolArg.isEmpty() && tolArg.isText()) {
+        keel::String s = tolArg.toString();
+        s.to_ascii_lower_in_place();
+        if (s != "ctf")
+            throw Error("isstable: unrecognized flag", 0, 0, "isstable", "", "numkit:isstable:badFlag");
+        if (aArg.isUnset() || aArg.isEmpty())
+            throw Error("isstable: ctf form requires numerator and denominator matrices",
+                        0, 0, "isstable", "", "numkit:isstable:badArg");
+        const auto res = stem::signal::is_stable_ctf(
+            keel::MatRef<keel::f64>(aArg.viewDouble(scratch), aArg.dims().rows(), aArg.dims().cols()),
+            scratch.allocator());
+        return Value::logicalScalar(res.is_ok() ? *res : false, mr);
+    }
+    if (aArg.isUnset() || aArg.isEmpty()) {
+        if (b.dims().ndim() == 2u && b.dims().cols() == 6u && b.dims().rows() > 1u) {
+            const auto res = stem::signal::is_stable_sos(
+                keel::MatRef<keel::f64>(b.viewDouble(scratch), b.dims().rows(), 6u),
+                scratch.allocator());
+            return Value::logicalScalar(res.is_ok() ? *res : false, mr);
+        }
+        return Value::logicalScalar(true, mr);
+    }
     const auto av = aArg.viewDouble(scratch);
     const auto res = stem::signal::is_stable_den(av, scratch.allocator());
     return Value::logicalScalar(res.is_ok() ? *res : true, mr);
@@ -82,19 +102,44 @@ Value islinphase(const Value &b, const Value &aArg, const Value &tol, const Valu
     return Value::logicalScalar(stem::signal::is_linphase_coeffs(b.viewDouble(scratch), kTol), mr);
 }
 
-Value isallpass(const Value &b, const Value &aArg, const Value &tol, keel::Allocator *mr)
+Value isallpass(const Value &b, const Value &aArg, const Value &tolArg, keel::Allocator *mr)
 {
-    keel::unused(tol);
+    const keel::f64 tol = (!tolArg.isUnset() && !tolArg.isEmpty())
+        ? argcheck::expectedReal(tolArg, 3, "tol", "isallpass")
+        : 1e-9;
     const Value a = detail::defaultDen(aArg, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
+    if (b.isComplex() || a.isComplex()) {
+        return Value::logicalScalar(
+            stem::signal::is_allpass_coeffs(b.viewComplex(scratch), a.viewComplex(scratch), tol), mr);
+    }
     return Value::logicalScalar(
-        stem::signal::is_allpass_coeffs(b.viewDouble(scratch), a.viewDouble(scratch), 1e-9), mr);
+        stem::signal::is_allpass_coeffs(b.viewDouble(scratch), a.viewDouble(scratch), tol), mr);
 }
 
 Value filtord(const Value &b, const Value &aArg, const Value &dim, keel::Allocator *mr)
 {
-    keel::unused(dim);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
+    if (!dim.isUnset() && !dim.isEmpty() && dim.isText()) {
+        keel::String s = dim.toString();
+        s.to_ascii_lower_in_place();
+        if (s != "ctf")
+            throw Error("filtord: unrecognized flag", 0, 0, "filtord", "", "numkit:filtord:badFlag");
+        if (aArg.isUnset() || aArg.isEmpty())
+            throw Error("filtord: ctf form requires numerator and denominator matrices",
+                        0, 0, "filtord", "", "numkit:filtord:badArg");
+        const keel::usize ord = stem::signal::filtord_ctf(
+            keel::MatRef<keel::f64>(b.viewDouble(scratch), b.dims().rows(), b.dims().cols()),
+            keel::MatRef<keel::f64>(aArg.viewDouble(scratch), aArg.dims().rows(), aArg.dims().cols()),
+            kTol);
+        return Value::scalar(keel::as<keel::f64>(ord), mr);
+    }
+    if ((aArg.isUnset() || aArg.isEmpty()) && b.dims().ndim() == 2u
+        && b.dims().cols() == 6u && b.dims().rows() > 1u) {
+        const keel::usize ord = stem::signal::filtord_sos(
+            keel::MatRef<keel::f64>(b.viewDouble(scratch), b.dims().rows(), 6u), kTol);
+        return Value::scalar(keel::as<keel::f64>(ord), mr);
+    }
     keel::Array<keel::f64> bv(scratch.allocator());
     keel::discard(stem::signal::trim_trailing_zeros(b.viewDouble(scratch), kTol, bv, scratch.allocator()));
     keel::usize n = bv.size();
@@ -122,13 +167,19 @@ Value firtype(const Value &b, keel::Allocator *mr)
     return Value::scalar(keel::as<keel::f64>(*res), mr);
 }
 
-Value filternorm(const Value &b, const Value &a, const Value &pArg, const Value &tol,
+Value filternorm(const Value &b, const Value &a, const Value &pArg, const Value &tolArg,
                  keel::Allocator *mr)
 {
-    keel::unused(tol);
+    if (!tolArg.isUnset() && !tolArg.isEmpty()) {
+        const keel::f64 tol = argcheck::expectedReal(tolArg, 4, "tol", "filternorm");
+        if (!keel::is_finite(tol) || tol <= 0.0)
+            throw Error("filternorm: tol must be a positive scalar",
+                        0, 0, "filternorm", "", "numkit:filternorm:badTol");
+    }
     const keel::f64 pnorm = (!pArg.isUnset() && !pArg.isEmpty()) ? pArg.toScalar() : 2.0;
     constexpr keel::usize kNpts = 8192u;
-    auto [H, W] = freqz<2>(b, a, Value::scalar(keel::as<keel::f64>(kNpts), mr), Value(), Value(), mr);
+    auto [H, W] = freqz<2>(b, a, Value::scalar(keel::as<keel::f64>(kNpts), mr),
+                           Value::fromString("whole", mr), Value(), mr);
     keel::unused(W);
     const auto res = stem::signal::filternorm_eval({H.complexData(), H.numel()}, pnorm);
     if (res.is_err())

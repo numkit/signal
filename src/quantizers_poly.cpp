@@ -95,6 +95,31 @@ Value polyscale(const Value &p, const Value &scale, keel::Allocator *mr)
     if (p.isEmpty())
         return Value::matrix(0u, 0u, pSingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
 
+    const bool pIsColVec = (p.dims().ndim() == 2u && p.dims().rows() > 1u && p.dims().cols() == 1u);
+    if (pIsColVec) {
+        const keel::usize m = p.dims().rows();
+        const keel::usize scaleN = scale.numel();
+        if (scaleN != 1u && scaleN != m)
+            throw Error("polyscale: scale must be a scalar or a vector matching the polynomial length",
+                        0, 0, "polyscale", "", "numkit:polyscale:BadScale");
+        const keel::usize total = m * m;
+        keel::ArenaTemp scratch = keel::get_scratch(mr);
+        if (p.isComplex() || scale.isComplex()) {
+            Value out = Value::matrix(m, m, ValueType::COMPLEX, mr);
+            keel::discard(stem::signal::polyscale_outer(
+                p.viewComplex(scratch), scale.viewComplex(scratch),
+                keel::MutMatRef<keel::c64>({out.complexDataMut(), total}, m, m),
+                scratch.allocator()));
+            return out;
+        }
+        Value out = Value::matrix(m, m, ValueType::DOUBLE, mr);
+        keel::discard(stem::signal::polyscale_outer(
+            p.viewDouble(scratch), scale.viewDouble(scratch),
+            keel::MutMatRef<keel::f64>({out.doubleDataMut(), total}, m, m),
+            scratch.allocator()));
+        return numkit::narrowDoubleToSingleIf(keel::move(out), pSingle, mr);
+    }
+
     const bool pIsVec = p.dims().isVector();
     const keel::usize n = pIsVec ? p.numel() : p.dims().cols();
     const keel::usize scaleN = scale.numel();

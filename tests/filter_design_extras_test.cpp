@@ -45,7 +45,7 @@ TEST_P(FilterDesignExtrasTest, FreqTransforms)
 
 TEST_P(FilterDesignExtrasTest, NormOrderType)
 {
-    EXPECT_NEAR(evalScalar("filternorm([1 1], [1 0.5])"), 1.154771, 1e-5);   // L2 norm
+    EXPECT_NEAR(evalScalar("filternorm([1 1], [1 0.5])"), 1.1547005383792515, 1e-6);   // L2 norm = sqrt(4/3)
     EXPECT_DOUBLE_EQ(evalScalar("filtord([1 2 1], [1 0.5 0.2])"), 2.0);
     EXPECT_DOUBLE_EQ(evalScalar("firtype([1 2 3 2 1])"), 1.0);   // symmetric, odd length
     EXPECT_DOUBLE_EQ(evalScalar("firtype([1 0 -1])"), 3.0);      // antisymmetric, odd length

@@ -77,7 +77,7 @@ void dispatchLp2x1(const char *fnName, const Value &a, const Value &b, const Val
     }
     if (d.isUnset() || d.isEmpty()) {
         const keel::f64 wo = c.toScalar();
-        auto [z0, p0, k0] = tf2zpk<3>(a, b, scratch.allocator());
+        auto [z0, p0, k0] = detail::polyTf2Zp(a, b, scratch.allocator());
         const auto res = fn(z0.viewComplex(scratch), p0.viewComplex(scratch),
                             k0.toScalar(), wo, scratch.allocator());
         if (!res.is_ok())
@@ -115,7 +115,7 @@ void dispatchLp2x2(const char *fnName, const Value &a, const Value &b, const Val
             throw Error(keel::format("{}: requires (z, p, k, Wo, Bw) or (b, a, Wo, Bw)", fnName),
                         0, 0, fnName, "", keel::format("numkit:{}:nargin", fnName));
         const keel::f64 wo = c.toScalar(), bw = d.toScalar();
-        auto [z0, p0, k0] = tf2zpk<3>(a, b, scratch.allocator());
+        auto [z0, p0, k0] = detail::polyTf2Zp(a, b, scratch.allocator());
         const auto res = fn(z0.viewComplex(scratch), p0.viewComplex(scratch),
                             k0.toScalar(), wo, bw, scratch.allocator());
         if (!res.is_ok())

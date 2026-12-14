@@ -42,25 +42,88 @@ void runArCovMethod(const Value &x, const Value &pVal, keel::MutArrayRef<Value> 
     if (outs.size() > 1u) outs[1] = Value::scalar(res.e, mr);
 }
 
-template <typename Fn>
+template <typename RealFn, typename ComplexFn>
 void runInvFreq(const Value &H, const Value &w, const Value &nbVal, const Value &naVal,
-                keel::MutArrayRef<Value> outs, const char *fn, Fn &&kernel, keel::Allocator *mr)
+                keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, const char *fn,
+                RealFn &&realKernel, ComplexFn &&cplxKernel, keel::Allocator *mr)
 {
     argcheck::checkNargout(outs.size(), 2u, fn);
-    const keel::i32 nb = argcheck::expectedInteger(argcheck::expectedReal(nbVal, 3, "nb", fn), 3, "nb", fn);
-    const keel::i32 na = argcheck::expectedInteger(argcheck::expectedReal(naVal, 4, "na", fn), 4, "na", fn);
+
+    bool complexMode = false;
+    const Value *effNbVal = &nbVal;
+    const Value *effNaVal = &naVal;
+    keel::ArrayRef<Value> rest = opts;
+    keel::i32 nbArgIdx = 3, naArgIdx = 4;
+
+    if (nbVal.isText()) {
+        keel::String s = nbVal.toString();
+        s.to_ascii_lower_in_place();
+        if (s != "complex")
+            throw Error(keel::format("{}: unrecognized option '{}'", fn, s),
+                        0, 0, fn, "", keel::format("numkit:{}:invalidOption", fn));
+        complexMode = true;
+        effNbVal = &naVal;
+        if (opts.empty())
+            throw Error(keel::format("{}: not enough input arguments", fn),
+                        0, 0, fn, "", keel::format("numkit:{}:notEnoughInputs", fn));
+        effNaVal = &opts[0];
+        rest = opts.slice(1u);
+        nbArgIdx = 4;
+        naArgIdx = 5;
+    }
+
+    const keel::i32 nb = argcheck::expectedInteger(argcheck::expectedReal(*effNbVal, nbArgIdx, "nb", fn), nbArgIdx, "nb", fn);
+    const keel::i32 na = argcheck::expectedInteger(argcheck::expectedReal(*effNaVal, naArgIdx, "na", fn), naArgIdx, "na", fn);
     if (H.numel() != w.numel())
         throw Error(keel::format("{}: H and w must be the same length", fn),
                     0, 0, fn, "", keel::format("numkit:{}:lengthMismatch", fn));
+
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    keel::ArrayRef<keel::f64> wtRef{};
+    keel::i32 iter = 0;
+    keel::f64 tol = 0.01;
+    keel::i32 numSlot = 0;
+    keel::for_each(rest, [&](const Value &v) {
+        if (v.isUnset()) return;
+        if (v.isText()) {
+            keel::String s = v.toString();
+            s.to_ascii_lower_in_place();
+            if (s != "complex")
+                throw Error(keel::format("{}: unrecognized option '{}'", fn, s),
+                            0, 0, fn, "", keel::format("numkit:{}:invalidOption", fn));
+            complexMode = true;
+            return;
+        }
+        const keel::i32 slot = numSlot++;
+        if (v.isEmpty()) return;
+        if (slot == 0) {
+            wtRef = v.viewDouble(scratch);
+        } else if (slot == 1) {
+            iter = argcheck::expectedPositiveInteger(argcheck::expectedReal(v, 6, "iter", fn), 6, "iter", fn);
+        } else if (slot == 2) {
+            tol = argcheck::expectedReal(v, 7, "tol", fn);
+        }
+    });
+
     const keel::i32 K = keel::as<keel::i32>(H.numel());
-    if (K * 2 < nb + 1 + na)
+    const keel::i32 minPts = complexMode ? (nb + 1 + na) : ((nb + 1 + na + 1) / 2);
+    if (K < minPts)
         throw Error(keel::format("{}: not enough frequency points to fit (nb, na)", fn),
                     0, 0, fn, "", keel::format("numkit:{}:underdetermined", fn));
 
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto Hv = H.toComplexArray(scratch.allocator());
     const auto wv = w.viewDouble(scratch);
-    auto tfOpt = kernel(Hv.as_ref(), wv, nb, na, scratch.allocator());
+    if (complexMode) {
+        auto tfOpt = cplxKernel(Hv.as_ref(), wv, nb, na, wtRef, iter, tol, scratch.allocator());
+        if (!tfOpt.is_ok())
+            throw Error(keel::format("{}: invalid fit arguments", fn),
+                        0, 0, fn, "", keel::format("numkit:{}:invalidArgs", fn));
+        outs[0] = Value::fromRow(tfOpt->b.as_ref(), mr);
+        if (outs.size() > 1u) outs[1] = Value::fromRow(tfOpt->a.as_ref(), mr);
+        return;
+    }
+
+    auto tfOpt = realKernel(Hv.as_ref(), wv, nb, na, wtRef, iter, tol, scratch.allocator());
     const stem::signal::TfResult tf =
         tfOpt.is_ok() ? keel::move(*tfOpt) : stem::signal::TfResult(scratch.allocator());
     outs[0] = Value::fromRow(tf.b.as_ref(), mr);
@@ -95,10 +158,8 @@ void runStmcbCore(const Value &y, const Value &x, keel::i32 nb, keel::i32 na,
     }
 
     const auto yv = y.viewDouble(scratch);
-    const auto xv = hasX ? y.toDoubleArray(scratch.allocator()) : keel::Array<keel::f64>(scratch.allocator());
     keel::Array<keel::f64> xReal(scratch.allocator());
     if (hasX) xReal = x.toDoubleArray(scratch.allocator());
-    keel::unused(xv);
     auto tfOpt = stem::signal::stmcb(
         yv, hasX ? xReal.as_ref() : keel::ArrayRef<keel::f64>{}, nb, na, niter, aiv.as_ref(),
         scratch.allocator());
@@ -150,10 +211,12 @@ void prony(const Value &h, const Value &nbVal, const Value &naVal,
            keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     argcheck::checkNargout(outs.size(), 2u, "prony");
+    if (naVal.isUnset())
+        throw Error("prony: not enough input arguments", 0, 0, "prony", "", "numkit:prony:notEnoughInputs");
     const keel::i32 nb = argcheck::expectedInteger(argcheck::expectedReal(nbVal, 2, "nb", "prony"), 2, "nb", "prony");
-    const keel::i32 na = (!naVal.isUnset() && !naVal.isEmpty())
-        ? argcheck::expectedInteger(argcheck::expectedReal(naVal, 3, "na", "prony"), 3, "na", "prony")
-        : nb;
+    const keel::i32 na = naVal.isEmpty()
+        ? 0
+        : argcheck::expectedInteger(argcheck::expectedReal(naVal, 3, "na", "prony"), 3, "na", "prony");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto hv = h.viewDouble(scratch);
     auto tfOpt = stem::signal::prony(hv, nb, na, scratch.allocator());
@@ -229,15 +292,17 @@ Value lsf2poly(const Value &lsf, keel::Allocator *mr)
 void invfreqs(const Value &h, const Value &w, const Value &nb, const Value &na,
               keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    keel::unused(opts);
-    runInvFreq(h, w, nb, na, outs, "invfreqs", stem::signal::invfreqs, mr);
+    using RealFn = keel::Result<stem::signal::TfResult>(*)(keel::ArrayRef<keel::c64>, keel::ArrayRef<keel::f64>, keel::i32, keel::i32, keel::ArrayRef<keel::f64>, keel::i32, keel::f64, keel::Allocator *);
+    runInvFreq(h, w, nb, na, opts, outs, "invfreqs",
+               static_cast<RealFn>(stem::signal::invfreqs), stem::signal::invfreqs_complex, mr);
 }
 
 void invfreqz(const Value &h, const Value &w, const Value &nb, const Value &na,
               keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    keel::unused(opts);
-    runInvFreq(h, w, nb, na, outs, "invfreqz", stem::signal::invfreqz, mr);
+    using RealFn = keel::Result<stem::signal::TfResult>(*)(keel::ArrayRef<keel::c64>, keel::ArrayRef<keel::f64>, keel::i32, keel::i32, keel::ArrayRef<keel::f64>, keel::i32, keel::f64, keel::Allocator *);
+    runInvFreq(h, w, nb, na, opts, outs, "invfreqz",
+               static_cast<RealFn>(stem::signal::invfreqz), stem::signal::invfreqz_complex, mr);
 }
 
 } // namespace numkit::signal

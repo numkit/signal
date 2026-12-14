@@ -67,6 +67,35 @@ Value complexColOrReal(keel::ArrayRef<keel::c64> v, keel::Allocator *mr)
     return out;
 }
 
+stem::signal::SosOrder parseSosOrder(const Value &v, const char *fn)
+{
+    if (v.isUnset() || v.isEmpty()) return stem::signal::SosOrder::Up;
+    if (!v.isText())
+        throw Error(keel::format("{}: order must be 'up' or 'down'", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:invalidOrder", fn));
+    keel::String s = v.toString();
+    s.to_ascii_lower_in_place();
+    if (s == "up") return stem::signal::SosOrder::Up;
+    if (s == "down") return stem::signal::SosOrder::Down;
+    throw Error(keel::format("{}: order must be 'up' or 'down'", fn),
+                0, 0, fn, "", keel::format("numkit:{}:invalidOrder", fn));
+}
+
+stem::signal::SosScale parseSosScale(const Value &v, const char *fn)
+{
+    if (v.isUnset() || v.isEmpty()) return stem::signal::SosScale::None;
+    if (!v.isText())
+        throw Error(keel::format("{}: scale must be 'none', 'inf', or 'two'", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:invalidScale", fn));
+    keel::String s = v.toString();
+    s.to_ascii_lower_in_place();
+    if (s == "none") return stem::signal::SosScale::None;
+    if (s == "inf")  return stem::signal::SosScale::Inf;
+    if (s == "two")  return stem::signal::SosScale::Two;
+    throw Error(keel::format("{}: scale must be 'none', 'inf', or 'two'", fn),
+                0, 0, fn, "", keel::format("numkit:{}:invalidScale", fn));
+}
+
 } // namespace
 
 void cell2sos(const Value &c, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
@@ -112,9 +141,10 @@ void cell2sos(const Value &c, keel::MutArrayRef<Value> outs, keel::Allocator *mr
     if (outs.size() > 1u) outs[1] = Value::scalar(g, mr);
 }
 
-void ctf2zp(const Value &num, const Value &den, const Value &svArg,
+void ctf2zp(const Value &num, const Value &denArg, const Value &svArg,
             keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
+    const Value den = (denArg.isUnset() || denArg.isEmpty()) ? Value::scalar(1.0, mr) : denArg;
     const keel::usize kNum = (num.dims().rows() == 1u && num.dims().cols() > 1u) ? 1u : num.dims().rows();
     const keel::usize kDen = (den.dims().rows() == 1u && den.dims().cols() > 1u) ? 1u : den.dims().rows();
     const keel::usize K = keel::max(kNum, kDen);
@@ -146,10 +176,10 @@ void ctf2zp(const Value &num, const Value &den, const Value &svArg,
 
     const keel::usize nz = res.is_ok() ? res->z.size() : 0u;
     const keel::usize np = res.is_ok() ? res->p.size() : 0u;
-    Value Z = (nz == 0u) ? Value::matrix(0u, 0u, ValueType::COMPLEX, mr)
-                         : Value::fromBuffer(Dims{nz, 1u}, res->z.as_ref(), ValueType::COMPLEX, mr);
-    Value P = (np == 0u) ? Value::matrix(0u, 0u, ValueType::COMPLEX, mr)
-                         : Value::fromBuffer(Dims{np, 1u}, res->p.as_ref(), ValueType::COMPLEX, mr);
+    Value Z = (nz == 0u) ? Value::matrix(0u, 1u, ValueType::DOUBLE, mr)
+                         : complexColOrReal(res->z.as_ref(), mr);
+    Value P = (np == 0u) ? Value::matrix(0u, 1u, ValueType::DOUBLE, mr)
+                         : complexColOrReal(res->p.as_ref(), mr);
     if (!outs.empty()) outs[0] = keel::move(Z);
     if (outs.size() > 1u) outs[1] = keel::move(P);
     if (outs.size() > 2u) outs[2] = Value::scalar(res.is_ok() ? res->k : 1.0, mr);
@@ -180,8 +210,8 @@ Value scaleFilterSections(const Value &num, const Value &sv, keel::Allocator *mr
 void tf2sos(const Value &b, const Value &a, const Value &order, const Value &scale,
             keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    keel::unused(order);
-    keel::unused(scale);
+    const auto sosOrder = parseSosOrder(order, "tf2sos");
+    const auto sosScale = parseSosScale(scale, "tf2sos");
     const bool anySingle = (b.type() == ValueType::SINGLE) || (a.type() == ValueType::SINGLE);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto bv = readTfCoeffs(b, scratch.allocator());
@@ -191,7 +221,8 @@ void tf2sos(const Value &b, const Value &a, const Value &order, const Value &sca
     if (bv.empty())
         throw Error("tf2sos: b is empty", 0, 0, "tf2sos", "", "numkit:tf2sos:emptyB");
 
-    const auto res = stem::signal::tf2sos(bv.as_ref(), av.as_ref(), scratch.allocator());
+    const auto res = stem::signal::tf2sos(bv.as_ref(), av.as_ref(), sosOrder, sosScale,
+                                          scratch.allocator());
     if (!res.is_ok())
         throw Error("zp2sos: complex root has no conjugate in input", 0, 0, "zp2sos", "", "numkit:zp2sos:noConj");
 
@@ -209,11 +240,10 @@ void tf2sos(const Value &b, const Value &a, const Value &order, const Value &sca
 void zp2sos(const Value &z, const Value &p, const Value &kArg, const Value &order,
             const Value &scale, const Value &zeroflag, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    keel::unused(order);
-    keel::unused(scale);
+    const auto sosOrder = parseSosOrder(order, "zp2sos");
+    const auto sosScale = parseSosScale(scale, "zp2sos");
     const keel::f64 gain = (!kArg.isUnset() && !kArg.isEmpty() && !kArg.isText()) ? kArg.toScalar() : 1.0;
-    const bool surplusAtOrigin = !((!zeroflag.isUnset() && zeroflag.isText())
-                                   || (!scale.isUnset() && scale.isText() && scale.toString().equals_ignore_ascii_case("none")));
+    const bool surplusAtOrigin = !(!zeroflag.isUnset() && zeroflag.isText());
     if (p.isEmpty())
         throw Error("zp2sos: at least one pole is required", 0, 0, "zp2sos", "", "numkit:zp2sos:noPoles");
 
@@ -224,7 +254,8 @@ void zp2sos(const Value &z, const Value &p, const Value &kArg, const Value &orde
     if (zeros.size() > poles.size())
         throw Error("zp2sos: more zeros than poles is not supported", 0, 0, "zp2sos", "", "numkit:zp2sos:moreZeros");
 
-    const auto res = stem::signal::zp2sos(zeros.as_ref(), poles.as_ref(), gain, surplusAtOrigin, scratch.allocator());
+    const auto res = stem::signal::zp2sos(zeros.as_ref(), poles.as_ref(), gain, sosOrder, sosScale,
+                                          surplusAtOrigin, scratch.allocator());
     if (!res.is_ok())
         throw Error("zp2sos: complex root has no conjugate in input", 0, 0, "zp2sos", "", "numkit:zp2sos:noConj");
 
@@ -260,6 +291,35 @@ void sos2zp(const Value &sos, const Value &gArg, keel::MutArrayRef<Value> outs, 
     if (!outs.empty()) outs[0] = res.is_ok() ? complexColOrReal(res->z.as_ref(), mr) : Value::matrix(0u, 1u, ValueType::DOUBLE, mr);
     if (outs.size() > 1u) outs[1] = res.is_ok() ? complexColOrReal(res->p.as_ref(), mr) : Value::matrix(0u, 1u, ValueType::DOUBLE, mr);
     if (outs.size() > 2u) outs[2] = Value::scalar(res.is_ok() ? res->k : 1.0, mr);
+}
+
+stem::signal::SosOrder parseSosOrder(const Value &v, const char *fn)
+{
+    if (v.isUnset() || v.isEmpty()) return stem::signal::SosOrder::Up;
+    if (!v.isText())
+        throw Error(keel::format("{}: order must be 'up' or 'down'", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:invalidOrder", fn));
+    keel::String s = v.toString();
+    s.to_ascii_lower_in_place();
+    if (s == "up") return stem::signal::SosOrder::Up;
+    if (s == "down") return stem::signal::SosOrder::Down;
+    throw Error(keel::format("{}: order must be 'up' or 'down'", fn),
+                0, 0, fn, "", keel::format("numkit:{}:invalidOrder", fn));
+}
+
+stem::signal::SosScale parseSosScale(const Value &v, const char *fn)
+{
+    if (v.isUnset() || v.isEmpty()) return stem::signal::SosScale::None;
+    if (!v.isText())
+        throw Error(keel::format("{}: scale must be 'none', 'inf', or 'two'", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:invalidScale", fn));
+    keel::String s = v.toString();
+    s.to_ascii_lower_in_place();
+    if (s == "none") return stem::signal::SosScale::None;
+    if (s == "inf")  return stem::signal::SosScale::Inf;
+    if (s == "two")  return stem::signal::SosScale::Two;
+    throw Error(keel::format("{}: scale must be 'none', 'inf', or 'two'", fn),
+                0, 0, fn, "", keel::format("numkit:{}:invalidScale", fn));
 }
 
 } // namespace numkit::signal

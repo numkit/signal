@@ -349,7 +349,6 @@ TEST_F(SignalKnownBug, FewerArgForms)
         "r = isallpass([1 0.5]);",
         "[z, p, k] = tf2zpk([1 1]);",
         "a = lpc(ones(1, 100));",
-        "b = prony(ones(1, 100), 4);",
         "a = rc2ac([0.5 0.3]);",
         "y = impinvar(1, [1 1]);",
         "y = upfirdn(1:10, [0.5 0.5]);",

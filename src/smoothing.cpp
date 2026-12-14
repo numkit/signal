@@ -2,7 +2,9 @@
 
 #include "signal_internal.hpp"
 #include <numkit/signal.hpp>
+#include <numkit/value/reductions.hpp>
 
+#include <keel/algo.h>
 #include <keel/arena.h>
 #include <keel/array.h>
 #include <keel/complex.h>
@@ -17,14 +19,43 @@ namespace numkit::signal {
 
 namespace {
 
-bool resolvePadOption(const Value &v, bool fallback)
+struct Medfilt1Parsed {
+    keel::usize k = 3u;
+    bool zeropad = true;
+    bool omitnan = false;
+    keel::i32 dimVal = 0;
+    keel::i32 numSlot = 0;
+};
+
+void parseMedfilt1Slot(const Value &v, Medfilt1Parsed &st)
 {
-    if (v.isUnset() || v.isEmpty() || !v.isText()) return fallback;
-    keel::String s = v.toString();
-    s.to_ascii_lower_in_place();
-    if (s == "truncate") return false;
-    if (s == "zeropad")  return true;
-    return fallback;
+    if (v.isUnset()) return;
+    if (v.isText()) {
+        keel::String s = v.toString();
+        s.to_ascii_lower_in_place();
+        if (s == "truncate")        { st.zeropad = false; return; }
+        if (s == "zeropad")         { st.zeropad = true;  return; }
+        if (s == "omitnan")         { st.omitnan = true;  return; }
+        if (s == "includenan")      { st.omitnan = false; return; }
+        throw Error(keel::format("medfilt1: unrecognized option '{}'", s),
+                    0, 0, "medfilt1", "", "numkit:medfilt1:badOption");
+    }
+    const keel::i32 slot = st.numSlot++;
+    if (v.isEmpty()) return;
+    if (slot == 0) {
+        const keel::i64 kv = argcheck::expectedInteger(
+            argcheck::expectedReal(v, 2, "k", "medfilt1"), 2, "k", "medfilt1");
+        if (kv < 0)
+            throw Error("medfilt1: window length must be nonnegative", 0, 0, "medfilt1", "", "numkit:medfilt1:badK");
+        st.k = keel::as<keel::usize>(kv);
+    } else if (slot == 1) {
+        const keel::f64 bs = argcheck::expectedReal(v, 3, "blksz", "medfilt1");
+        if (!keel::is_inf(bs) || bs <= 0.0) {
+            keel::discard(argcheck::expectedPositiveInteger(bs, 3, "blksz", "medfilt1"));
+        }
+    } else if (slot == 2) {
+        st.dimVal = argcheck::dimArg(v, "medfilt1");
+    }
 }
 
 void validateSgolayParams(keel::i32 order, keel::i32 framelen)
@@ -48,21 +79,14 @@ Value medfilt1(const Value &x, const Value &nArg, const Value &blksz, const Valu
                           + (!padopt.isUnset()) + opts.size(), 1u, 6u, "medfilt1");
     argcheck::requireRealFloat(x, "medfilt1", "x", 1, argcheck::Attr::None, detail::kInputRealVoice);
 
-    keel::usize k = 3u;
-    if (!nArg.isUnset() && !nArg.isEmpty() && !nArg.isText()) {
-        const keel::i64 kv = argcheck::expectedInteger(
-            argcheck::expectedReal(nArg, 2, "k", "medfilt1"), 2, "k", "medfilt1");
-        if (kv < 0)
-            throw Error("medfilt1: window length must be nonnegative", 0, 0, "medfilt1", "", "numkit:medfilt1:badK");
-        k = keel::as<keel::usize>(kv);
-    }
-
-    bool zeropad = true;
-    zeropad = resolvePadOption(nArg, zeropad);
-    zeropad = resolvePadOption(blksz, zeropad);
-    zeropad = resolvePadOption(dim, zeropad);
-    zeropad = resolvePadOption(padopt, zeropad);
-    if (!opts.empty()) zeropad = resolvePadOption(opts.back(), zeropad);
+    Medfilt1Parsed st;
+    if (!nArg.isUnset() && nArg.isText()) st.numSlot = 1;
+    parseMedfilt1Slot(nArg, st);
+    if (st.numSlot == 0) st.numSlot = 1;
+    parseMedfilt1Slot(blksz, st);
+    parseMedfilt1Slot(dim, st);
+    parseMedfilt1Slot(padopt, st);
+    keel::for_each(opts, [&](const Value &v) { parseMedfilt1Slot(v, st); });
 
     const bool xSingle = (x.type() == ValueType::SINGLE);
     Value r = createLike(x, ValueType::DOUBLE, mr);
@@ -70,17 +94,11 @@ Value medfilt1(const Value &x, const Value &nArg, const Value &blksz, const Valu
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto xv = x.viewDouble(scratch);
-    const keel::usize total = x.numel();
-    const keel::usize R = keel::as<keel::usize>(x.dims().dim(0));
-    if (R <= 1u || x.dims().isVector()) {
-        keel::discard(stem::signal::medfilt1(xv, k, zeropad, {r.doubleDataMut(), total}, scratch.allocator()));
-    } else {
-        const keel::usize ncols = total / R;
-        keel::discard(stem::signal::medfilt1_cols(
-            keel::MatRef<keel::f64>(xv, R, ncols), k, zeropad,
-            keel::MutMatRef<keel::f64>({r.doubleDataMut(), total}, R, ncols),
-            scratch.allocator()));
-    }
+    const keel::i32 opDim = (st.dimVal > 0) ? st.dimVal : x.dims().firstNonSingletonDim();
+    const numkit::BnoExtent bno = numkit::bnoExtentForDim(x.dims(), opDim);
+    keel::discard(stem::signal::medfilt1_bno(
+        xv, bno.B, bno.N, bno.O, st.k, st.zeropad, st.omitnan,
+        {r.doubleDataMut(), r.numel()}, scratch.allocator()));
     return numkit::narrowDoubleToSingleIf(keel::move(r), xSingle, mr);
 }
 

@@ -132,7 +132,7 @@ constexpr BuiltinEntry kSignalEntries[] = {
 
     // Filter Conversions
     entryMulti<"cell2sos", 1u, 1u, 2u, &cell2sos>(),
-    entryMulti<"ctf2zp",   2u, 3u, 3u, &ctf2zp>(),
+    entryMulti<"ctf2zp",   1u, 3u, 3u, &ctf2zp>(),
     entry<"scaleFilterSections", &scaleFilterSections, 2u>(),
     entryMulti<"tf2sos",   2u, 4u, 2u, &tf2sos>(),
     entryMulti<"zp2sos",   2u, 6u, 2u, &zp2sos>(),
@@ -144,7 +144,7 @@ constexpr BuiltinEntry kSignalEntries[] = {
     entryMulti<"ss2zp",    4u, 5u, 3u, &ss2zp>(),
     entryMulti<"zp2ss",    3u, 3u, 4u, &zp2ss>(),
     entryMulti<"sos2ss",   1u, 2u, 4u, &sos2ss>(),
-    entry<"ss2sos",        &ss2sos,    4u>(),
+    entryMulti<"ss2sos",   4u, 7u, 2u, &ss2sos>(),
 
     // Multirate
     entry<"downsample", &downsample, 2u>(),
@@ -246,7 +246,7 @@ constexpr BuiltinEntry kSignalEntries[] = {
     entry<"rc2lar",         &rc2lar,    1u>(),
     entryMulti<"arcov",     2u, 2u, 2u, &arcov>(),
     entryMulti<"armcov",    2u, 2u, 2u, &armcov>(),
-    entryMulti<"prony",     2u, 3u, 2u, &prony>(),
+    entryMulti<"prony",     3u, 3u, 2u, &prony>(),
     entryMulti<"stmcb",     3u, 6u, 2u, &stmcb>(),
     entry<"corrmtx",        &corrmtx,   2u>(),
     entry<"poly2lsf",       &poly2lsf,  1u>(),

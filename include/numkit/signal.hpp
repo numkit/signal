@@ -1573,9 +1573,9 @@ NUMKIT_SIGNAL_API void cell2sos(const Value &c, keel::MutArrayRef<Value> outs, k
 template <keel::usize N> requires (N == 2u)
 [[nodiscard]] inline ValueOut<N> cell2sos(const Value &c, keel::Allocator *mr = nullptr) { Value outBuf_[N]; cell2sos(c, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
-/// @brief Cascaded transfer function to zero-pole-gain (`[z, p, k] = ctf2zp(num, den[, sv])`).
+/// @brief Cascaded transfer function to zero-pole-gain (`[z, p, k] = ctf2zp(num[, den[, sv]])`).
 /// @param num          Section numerators matrix.
-/// @param den          Section denominators matrix.
+/// @param den          Optional section denominators matrix (`1` default).
 /// @param sv           Optional section scale values.
 /// @param outs         Output slice `[z[, p[, k]]]`.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
@@ -1583,21 +1583,21 @@ NUMKIT_SIGNAL_API void ctf2zp(const Value &num, const Value &den, const Value &s
 
 /// @overload
 /// @param num          Section numerators matrix.
-/// @param den          Section denominators matrix.
+/// @param den          Optional section denominators matrix (`1` default).
 /// @param sv           Optional section scale values.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             Zeros column vector.
-[[nodiscard]] inline Value ctf2zp(const Value &num, const Value &den, const Value &sv = Value(), keel::Allocator *mr = nullptr) { Value o; ctf2zp(num, den, sv, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
+[[nodiscard]] inline Value ctf2zp(const Value &num, const Value &den = Value(), const Value &sv = Value(), keel::Allocator *mr = nullptr) { Value o; ctf2zp(num, den, sv, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
 /// @brief Typed multi-output @ref ctf2zp.
 /// @tparam N            Number of outputs (`N >= 2u && N <= 3u`).
 /// @param num          Section numerators matrix.
-/// @param den          Section denominators matrix.
+/// @param den          Optional section denominators matrix (`1` default).
 /// @param sv           Optional section scale values.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             Structured tuple `Output slice `[z[, p[, k]]]`.`.
 template <keel::usize N> requires (N >= 2u && N <= 3u)
-[[nodiscard]] inline ValueOut<N> ctf2zp(const Value &num, const Value &den, const Value &sv = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; ctf2zp(num, den, sv, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
+[[nodiscard]] inline ValueOut<N> ctf2zp(const Value &num, const Value &den = Value(), const Value &sv = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; ctf2zp(num, den, sv, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief Scale cascaded transfer function numerators (`scaleFilterSections(num, sv)`).
 /// @param num          Section numerators matrix.
@@ -1875,7 +1875,19 @@ NUMKIT_SIGNAL_API void sos2ss(const Value &sos, const Value &g, keel::MutArrayRe
 template <keel::usize N> requires (N >= 2u && N <= 4u)
 [[nodiscard]] inline ValueOut<N> sos2ss(const Value &sos, const Value &g = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; sos2ss(sos, g, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
-/// @brief Convert state-space to SOS matrix (`ss2sos(A, B, C, D[, iu[, order[, scale]]])`).
+/// @brief Convert state-space to SOS matrix (`[sos, g] = ss2sos(A, B, C, D[, iu[, order[, scale]]])`).
+/// @param a            State matrix `A`.
+/// @param b            Input matrix `B`.
+/// @param c            Output matrix `C`.
+/// @param d            Feedthrough matrix `D`.
+/// @param iu           Optional 1-based input index.
+/// @param order        Optional section ordering.
+/// @param scale        Optional scaling norm.
+/// @param outs         Output slice `[sos[, g]]`.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_SIGNAL_API void ss2sos(const Value &a, const Value &b, const Value &c, const Value &d, const Value &iu, const Value &order, const Value &scale, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+
+/// @overload
 /// @param a            State matrix `A`.
 /// @param b            Input matrix `B`.
 /// @param c            Output matrix `C`.
@@ -1885,7 +1897,21 @@ template <keel::usize N> requires (N >= 2u && N <= 4u)
 /// @param scale        Optional scaling norm.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             Second-order sections matrix.
-[[nodiscard]] NUMKIT_SIGNAL_API Value ss2sos(const Value &a, const Value &b, const Value &c, const Value &d, const Value &iu = Value(), const Value &order = Value(), const Value &scale = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] inline Value ss2sos(const Value &a, const Value &b, const Value &c, const Value &d, const Value &iu = Value(), const Value &order = Value(), const Value &scale = Value(), keel::Allocator *mr = nullptr) { Value o; ss2sos(a, b, c, d, iu, order, scale, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
+
+/// @brief Typed multi-output @ref ss2sos.
+/// @tparam N            Number of outputs (`N >= 2u && N <= 2u`).
+/// @param a            State matrix `A`.
+/// @param b            Input matrix `B`.
+/// @param c            Output matrix `C`.
+/// @param d            Feedthrough matrix `D`.
+/// @param iu           Optional 1-based input index.
+/// @param order        Optional section ordering.
+/// @param scale        Optional scaling norm.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+/// @return             Structured tuple `Output slice `[sos[, g]]`.`.
+template <keel::usize N> requires (N >= 2u && N <= 2u)
+[[nodiscard]] inline ValueOut<N> ss2sos(const Value &a, const Value &b, const Value &c, const Value &d, const Value &iu = Value(), const Value &order = Value(), const Value &scale = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; ss2sos(a, b, c, d, iu, order, scale, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 // ── Multirate Signal Processing ───────────────────────────────────────────────
 

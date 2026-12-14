@@ -40,14 +40,34 @@ Value cconv(const Value &a, const Value &b, const Value &n, keel::Allocator *mr)
               argcheck::expectedReal(n, 3, "n", "cconv"), 3, "n", "cconv"))
         : ((nx == 0u || ny == 0u) ? 0u : (nx + ny - 1u));
 
-    auto out = Value::matrix(1u, nEff, ValueType::DOUBLE, mr);
-    if (nEff == 0u) return out;
+    const bool aCol = (a.dims().rows() > 1u && a.dims().cols() == 1u);
+    const bool bCol = (b.dims().rows() > 1u && b.dims().cols() == 1u);
+    const bool outCol = (nx > ny) ? aCol : ((ny > nx) ? bCol : (aCol || bCol));
+    const Dims outDims = outCol ? Dims{nEff, 1u} : Dims{1u, nEff};
+    const bool wantSingle = (a.type() == ValueType::SINGLE || b.type() == ValueType::SINGLE
+                             || a.type() == ValueType::COMPLEX_SINGLE || b.type() == ValueType::COMPLEX_SINGLE);
+    const bool isCplx = a.isComplex() || b.isComplex();
+    if (nEff == 0u) {
+        Value empty = Value::forDims(outDims, isCplx ? ValueType::COMPLEX : ValueType::DOUBLE, mr);
+        return numkit::narrowDoubleToSingleIf(keel::move(empty), wantSingle, mr);
+    }
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    keel::discard(stem::signal::cconv(a.viewDouble(scratch), b.viewDouble(scratch), nEff,
-                              keel::MutArrayRef<keel::f64>(out.doubleDataMut(), nEff),
-                              scratch.allocator()));
-    return out;
+    if (isCplx) {
+        Value out = Value::forDimsUninit(outDims, ValueType::COMPLEX, mr);
+        keel::discard(stem::signal::cconv(
+            a.viewComplex(scratch), b.viewComplex(scratch), nEff,
+            keel::MutArrayRef<keel::c64>(out.complexDataMut(), nEff),
+            scratch.allocator()));
+        return numkit::narrowDoubleToSingleIf(keel::move(out), wantSingle, mr);
+    }
+
+    Value out = Value::forDimsUninit(outDims, ValueType::DOUBLE, mr);
+    keel::discard(stem::signal::cconv(
+        a.viewDouble(scratch), b.viewDouble(scratch), nEff,
+        keel::MutArrayRef<keel::f64>(out.doubleDataMut(), nEff),
+        scratch.allocator()));
+    return numkit::narrowDoubleToSingleIf(keel::move(out), wantSingle, mr);
 }
 
 Value convmtx(const Value &h, const Value &nArg, keel::Allocator *mr)

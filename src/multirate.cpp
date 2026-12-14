@@ -184,26 +184,48 @@ Value upfirdn(const Value &x, const Value &h, const Value &pArg, const Value &qA
         : 1u;
     if (p < 1u || q < 1u) throw Error("upfirdn: p and q must be >= 1", 0, 0, "upfirdn", "", "numkit:upfirdn:badPQ");
 
-    const keel::usize lx = x.numel(), lh = h.numel();
+    const bool xVec = x.dims().isVector();
+    const bool hVec = h.dims().isVector();
+    const keel::usize lx = xVec ? x.numel() : x.dims().rows();
+    const keel::usize cx = xVec ? 1u : x.dims().cols();
+    const keel::usize lh = hVec ? h.numel() : h.dims().rows();
+    const keel::usize ch = hVec ? 1u : h.dims().cols();
+    if (cx != 1u && ch != 1u && cx != ch)
+        throw Error("upfirdn: incompatible matrix column counts", 0, 0, "upfirdn", "", "numkit:upfirdn:colMismatch");
+
     const bool isCplx = x.isComplex() || h.isComplex();
-    if (lx == 0u || lh == 0u) return sameOrient(x, 0u, isCplx ? ValueType::COMPLEX : ValueType::DOUBLE, mr);
+    if (lx == 0u || lh == 0u || cx == 0u || ch == 0u) {
+        return (xVec && hVec) ? sameOrient(x, 0u, isCplx ? ValueType::COMPLEX : ValueType::DOUBLE, mr)
+                              : Value::matrix(0u, keel::max(cx, ch), isCplx ? ValueType::COMPLEX : ValueType::DOUBLE, mr);
+    }
     const keel::usize outLen = stem::signal::upfirdn_length(lx, lh, p, q);
+    const keel::usize outCols = keel::max(cx, ch);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
+    auto makeOut = [&](ValueType vt) {
+        return (xVec && hVec) ? sameOrient(x, outLen, vt, mr) : Value::matrix(outLen, outCols, vt, mr);
+    };
     if (isCplx) {
-        Value out = sameOrient(x, outLen, ValueType::COMPLEX, mr);
-        keel::MutArrayRef<keel::c64> od(out.complexDataMut(), outLen);
+        Value out = makeOut(ValueType::COMPLEX);
+        keel::MutMatRef<keel::c64> od({out.complexDataMut(), outLen * outCols}, outLen, outCols);
         if (h.isComplex()) {
-            keel::discard(stem::signal::upfirdn(x.viewComplex(scratch), h.viewComplex(scratch), p, q,
-                                                od, scratch.allocator()));
+            keel::discard(stem::signal::upfirdn_cols(
+                keel::MatRef<keel::c64>(x.viewComplex(scratch), lx, cx),
+                keel::MatRef<keel::c64>(h.viewComplex(scratch), lh, ch),
+                p, q, od, scratch.allocator()));
         } else {
-            keel::discard(stem::signal::upfirdn(x.viewComplex(scratch), h.viewDouble(scratch), p, q,
-                                                od, scratch.allocator()));
+            keel::discard(stem::signal::upfirdn_cols(
+                keel::MatRef<keel::c64>(x.viewComplex(scratch), lx, cx),
+                keel::MatRef<keel::f64>(h.viewDouble(scratch), lh, ch),
+                p, q, od, scratch.allocator()));
         }
         return out;
     }
-    Value out = sameOrient(x, outLen, ValueType::DOUBLE, mr);
-    keel::discard(stem::signal::upfirdn(x.viewDouble(scratch), h.viewDouble(scratch), p, q,
-                                {out.doubleDataMut(), outLen}, scratch.allocator()));
+    Value out = makeOut(ValueType::DOUBLE);
+    keel::discard(stem::signal::upfirdn_cols(
+        keel::MatRef<keel::f64>(x.viewDouble(scratch), lx, cx),
+        keel::MatRef<keel::f64>(h.viewDouble(scratch), lh, ch),
+        p, q, keel::MutMatRef<keel::f64>({out.doubleDataMut(), outLen * outCols}, outLen, outCols),
+        scratch.allocator()));
     return out;
 }
 
@@ -275,21 +297,42 @@ Value fftfilt(const Value &b, const Value &x, const Value &nfftArg, keel::Alloca
     const keel::usize nfft = (!nfftArg.isUnset() && !nfftArg.isEmpty())
         ? keel::as<keel::usize>(argcheck::expectedPositiveInteger(argcheck::expectedReal(nfftArg, 3, "nfft", "fftfilt"), 3, "nfft", "fftfilt"))
         : 0u;
-    if (b.numel() == 0u || x.numel() == 0u) return sameOrient(x, 0u, ValueType::DOUBLE, mr);
+    const bool bVec = b.dims().isVector();
+    const bool xVec = x.dims().isVector();
+    const keel::usize nb = bVec ? b.numel() : b.dims().rows();
+    const keel::usize cb = bVec ? 1u : b.dims().cols();
+    const keel::usize nx = xVec ? x.numel() : x.dims().rows();
+    const keel::usize cx = xVec ? 1u : x.dims().cols();
+    if (cb != 1u && cx != 1u && cb != cx)
+        throw Error("fftfilt: filter and signal column counts must match", 0, 0, "fftfilt", "", "numkit:fftfilt:colMismatch");
 
-    const keel::usize nx = x.numel();
+    const bool isCplx = b.isComplex() || x.isComplex();
+    if (nb == 0u || nx == 0u || cb == 0u || cx == 0u) {
+        return (bVec && xVec) ? sameOrient(x, 0u, isCplx ? ValueType::COMPLEX : ValueType::DOUBLE, mr)
+                              : Value::matrix(0u, keel::max(cb, cx), isCplx ? ValueType::COMPLEX : ValueType::DOUBLE, mr);
+    }
+
+    const keel::usize outCols = keel::max(cb, cx);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    if (b.isComplex() || x.isComplex()) {
-        const bool isRow = (x.dims().rows() == 1u && x.dims().cols() >= 1u);
-        Value out = Value::complexMatrix(isRow ? 1u : nx, isRow ? nx : 1u, mr);
-        keel::discard(stem::signal::fftfilt(b.viewComplex(scratch), x.viewComplex(scratch), nfft,
-                                    {out.complexDataMut(), nx}, scratch.allocator()));
+    auto makeOut = [&](ValueType vt) {
+        return (bVec && xVec) ? sameOrient(x, nx, vt, mr) : Value::matrix(nx, outCols, vt, mr);
+    };
+    if (isCplx) {
+        Value out = makeOut(ValueType::COMPLEX);
+        keel::discard(stem::signal::fftfilt_cols(
+            keel::MatRef<keel::c64>(b.viewComplex(scratch), nb, cb),
+            keel::MatRef<keel::c64>(x.viewComplex(scratch), nx, cx),
+            nfft, keel::MutMatRef<keel::c64>({out.complexDataMut(), nx * outCols}, nx, outCols),
+            scratch.allocator()));
         return out;
     }
 
-    Value out = sameOrient(x, nx, ValueType::DOUBLE, mr);
-    keel::discard(stem::signal::fftfilt(b.viewDouble(scratch), x.viewDouble(scratch), nfft,
-                                {out.doubleDataMut(), nx}, scratch.allocator()));
+    Value out = makeOut(ValueType::DOUBLE);
+    keel::discard(stem::signal::fftfilt_cols(
+        keel::MatRef<keel::f64>(b.viewDouble(scratch), nb, cb),
+        keel::MatRef<keel::f64>(x.viewDouble(scratch), nx, cx),
+        nfft, keel::MutMatRef<keel::f64>({out.doubleDataMut(), nx * outCols}, nx, outCols),
+        scratch.allocator()));
     return out;
 }
 
