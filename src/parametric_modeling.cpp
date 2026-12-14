@@ -8,6 +8,7 @@
 #include <keel/array.h>
 #include <keel/core.h>
 #include <keel/format.h>
+#include <keel/math.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
 #include <stem/signal.h>
@@ -378,6 +379,106 @@ void invfreqz(const Value &h, const Value &w, const Value &nb, const Value &na,
     using RealFn = keel::Result<stem::signal::TfResult>(*)(keel::ArrayRef<keel::c64>, keel::ArrayRef<keel::f64>, keel::i32, keel::i32, keel::ArrayRef<keel::f64>, keel::i32, keel::f64, keel::Allocator *);
     runInvFreq(h, w, nb, na, opts, outs, "invfreqz",
                static_cast<RealFn>(stem::signal::invfreqz), stem::signal::invfreqz_complex, mr);
+}
+
+namespace {
+
+template <typename FnVec, typename FnCorrReal, typename FnCorrCplx>
+void runSubspaceImpl(const Value &x, const Value &pVal, keel::ArrayRef<Value> opts,
+                     keel::MutArrayRef<Value> outs, const char *fn, FnVec &&fnVec,
+                     FnCorrReal &&fnCorrR, FnCorrCplx &&fnCorrC, keel::Allocator *mr)
+{
+    argcheck::checkNargout(outs.size(), 2u, fn);
+    argcheck::requireFloat(x, fn, "x", 1);
+    const keel::i32 p = argcheck::expectedPositiveInteger(argcheck::expectedReal(pVal, 2, "p", fn), 2, "p", fn);
+
+    argcheck::ArgParser ap(opts, fn, 3u);
+    const Value *nfftArg = ap.consumePositionalNonText();
+    const Value *fsArg = ap.consumePositionalNonText();
+    const keel::i32 nfft = (nfftArg && !nfftArg->isEmpty())
+        ? argcheck::expectedPositiveInteger(argcheck::expectedReal(*nfftArg, 3, "nfft", fn), 3, "nfft", fn)
+        : 256;
+    const keel::f64 fs = (fsArg && !fsArg->isEmpty()) ? argcheck::expectedReal(*fsArg, 4, "fs", fn) : keel::kTau;
+    argcheck::expectedPositive(fs, 4, "fs", fn);
+
+    bool fCorr = false, fWhole = false, fTwo = false, fHalf = false, fOne = false, fCen = false;
+    ap.parse(
+        argcheck::optFlag(fCorr, "corr"), argcheck::optFlag(fWhole, "whole"),
+        argcheck::optFlag(fTwo, "twosided"), argcheck::optFlag(fHalf, "half"),
+        argcheck::optFlag(fOne, "onesided"), argcheck::optFlag(fCen, "centered"));
+    if (x.isComplex() && (fOne || fHalf))
+        throw Error(keel::format("{}: one-sided range is invalid for complex inputs", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:complexOneSided", fn));
+    const stem::signal::StftRange rng = fCen
+        ? stem::signal::StftRange::Centered
+        : ((fWhole || fTwo || x.isComplex()) && !(fHalf || fOne)
+               ? stem::signal::StftRange::TwoSided
+               : stem::signal::StftRange::OneSided);
+    const keel::usize nf = (rng == stem::signal::StftRange::OneSided)
+        ? keel::as<keel::usize>(nfft / 2 + 1) : keel::as<keel::usize>(nfft);
+
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    Value P = Value::matrix(nf, 1u, ValueType::DOUBLE, mr);
+    Value F = Value::matrix(nf, 1u, ValueType::DOUBLE, mr);
+    const keel::MutArrayRef<keel::f64> po(P.doubleDataMut(), nf);
+    const keel::MutArrayRef<keel::f64> fo(F.doubleDataMut(), nf);
+
+    keel::Error err = keel::Error::ok();
+    if (fCorr) {
+        const keel::usize r = x.dims().rows(), c = x.dims().cols();
+        if (r == 0u || r != c || r <= keel::as<keel::usize>(p))
+            throw Error(keel::format("{}: correlation matrix must be square with size > p", fn),
+                        0, 0, fn, "", keel::format("numkit:{}:badCorr", fn));
+        err = x.isComplex()
+            ? fnCorrC(keel::MatRef<keel::c64>(x.viewComplex(scratch), r, c), p, nfft, fs, rng, po, fo, scratch.allocator())
+            : fnCorrR(keel::MatRef<keel::f64>(x.viewDouble(scratch), r, c), p, nfft, fs, rng, po, fo, scratch.allocator());
+    } else {
+        err = fnVec(x.viewDouble(scratch), p, nfft, fs, rng, po, fo, scratch.allocator());
+    }
+    if (!err.is_ok())
+        throw Error(keel::format("{}: pseudospectrum failed", fn), 0, 0, fn, "", keel::format("numkit:{}:failed", fn));
+
+    outs[0] = keel::move(P);
+    if (outs.size() > 1u) outs[1] = keel::move(F);
+}
+
+} // namespace
+
+void pmusic(const Value &x, const Value &p, keel::ArrayRef<Value> opts,
+            keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+{
+    runSubspaceImpl(x, p, opts, outs, "pmusic",
+                    [](auto xv, keel::i32 ord, keel::i32 nf, keel::f64 fs, stem::signal::StftRange r,
+                       keel::MutArrayRef<keel::f64> po, keel::MutArrayRef<keel::f64> fo, keel::Allocator *a) {
+                        return stem::signal::pmusic_ext(xv, ord, nf, fs, r, po, fo, a);
+                    },
+                    [](auto rm, keel::i32 ord, keel::i32 nf, keel::f64 fs, stem::signal::StftRange r,
+                       keel::MutArrayRef<keel::f64> po, keel::MutArrayRef<keel::f64> fo, keel::Allocator *a) {
+                        return stem::signal::pmusic_corr(rm, ord, nf, fs, r, po, fo, a);
+                    },
+                    [](auto rm, keel::i32 ord, keel::i32 nf, keel::f64 fs, stem::signal::StftRange r,
+                       keel::MutArrayRef<keel::f64> po, keel::MutArrayRef<keel::f64> fo, keel::Allocator *a) {
+                        return stem::signal::pmusic_corr(rm, ord, nf, fs, r, po, fo, a);
+                    }, mr);
+}
+
+void peig(const Value &x, const Value &p, keel::ArrayRef<Value> opts,
+          keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+{
+    argcheck::checkNargin(2u + opts.size(), 2u, 9u, "peig");
+    runSubspaceImpl(x, p, opts, outs, "peig",
+                    [](auto xv, keel::i32 ord, keel::i32 nf, keel::f64 fs, stem::signal::StftRange r,
+                       keel::MutArrayRef<keel::f64> po, keel::MutArrayRef<keel::f64> fo, keel::Allocator *a) {
+                        return stem::signal::peig_ext(xv, ord, nf, fs, r, po, fo, a);
+                    },
+                    [](auto rm, keel::i32 ord, keel::i32 nf, keel::f64 fs, stem::signal::StftRange r,
+                       keel::MutArrayRef<keel::f64> po, keel::MutArrayRef<keel::f64> fo, keel::Allocator *a) {
+                        return stem::signal::peig_corr(rm, ord, nf, fs, r, po, fo, a);
+                    },
+                    [](auto rm, keel::i32 ord, keel::i32 nf, keel::f64 fs, stem::signal::StftRange r,
+                       keel::MutArrayRef<keel::f64> po, keel::MutArrayRef<keel::f64> fo, keel::Allocator *a) {
+                        return stem::signal::peig_corr(rm, ord, nf, fs, r, po, fo, a);
+                    }, mr);
 }
 
 } // namespace numkit::signal

@@ -195,19 +195,52 @@ Value peak2rms(const Value &x, const Value &dim, keel::Allocator *mr)
 void envspectrum(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     argcheck::checkNargin(1u + opts.size(), 1u, 8u, "envspectrum");
-    argcheck::checkNargout(outs.size(), 2u, "envspectrum");
-    const keel::f64 fs = (!opts.empty() && !opts[0].isUnset() && !opts[0].isEmpty()
-                          && !opts[0].isText())
-        ? opts[0].toScalar() : 0.0;
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto res = stem::signal::envspectrum(x.viewDouble(scratch), fs, scratch.allocator());
-    if (!res.is_ok()) {
-        outs[0] = Value::fromCol<keel::f64>({}, mr);
-        if (outs.size() > 1u) outs[1] = Value::fromCol<keel::f64>({}, mr);
-        return;
+    argcheck::checkNargout(outs.size(), 4u, "envspectrum");
+    argcheck::requireRealFloat(x, "envspectrum", "x", 1);
+
+    argcheck::ArgParser ap(opts, "envspectrum", 2u);
+    keel::f64 fs = 0.0;
+    if (const Value *fsArg = ap.consumePositionalNonText(); fsArg && !fsArg->isEmpty()) {
+        fs = argcheck::expectedReal(*fsArg, 2, "fs", "envspectrum");
+        argcheck::expectedPositive(fs, 2, "fs", "envspectrum");
     }
+
+    static constexpr argcheck::EnumChoice<stem::signal::EnvSpectrumMethod> kMethods[] = {
+        {"demod", stem::signal::EnvSpectrumMethod::Demod},
+        {"hilbert", stem::signal::EnvSpectrumMethod::Hilbert},
+    };
+    stem::signal::EnvSpectrumOptions envOpts;
+    envOpts.fs = fs;
+    Value bandVal;
+    ap.parse(
+        argcheck::optEnum(envOpts.method, "Method", kMethods),
+        argcheck::optValue(bandVal, "Band"),
+        argcheck::optInt(envOpts.filter_order, "FilterOrder", 1.0));
+
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    if (!bandVal.isUnset() && !bandVal.isEmpty()) {
+        argcheck::requireRealFloat(bandVal, "envspectrum", "Band", 0);
+        if (bandVal.numel() != 2u)
+            throw Error("envspectrum: Band must be a 2-element vector [f1, f2]",
+                        0, 0, "envspectrum", "", "numkit:envspectrum:badBand");
+        const auto bv = bandVal.viewDouble(scratch);
+        const keel::f64 fsEff = (fs > 0.0) ? fs : 1.0;
+        if (!keel::is_finite(bv[0]) || !keel::is_finite(bv[1]) ||
+            bv[0] < 0.0 || !(bv[0] < bv[1]) || bv[1] > 0.5 * fsEff)
+            throw Error("envspectrum: Band [f1, f2] must satisfy 0 <= f1 < f2 <= fs/2",
+                        0, 0, "envspectrum", "", "numkit:envspectrum:badBand");
+        envOpts.band_lo = bv[0];
+        envOpts.band_hi = bv[1];
+    }
+
+    const auto res = stem::signal::envspectrum_full(x.viewDouble(scratch), envOpts, scratch.allocator());
+    if (!res.is_ok())
+        throw Error("envspectrum: computation failed", 0, 0, "envspectrum", "", "numkit:envspectrum:failed");
+
     outs[0] = Value::fromCol(res->es.as_ref(), mr);
     if (outs.size() > 1u) outs[1] = Value::fromCol(res->f.as_ref(), mr);
+    if (outs.size() > 2u) outs[2] = Value::fromCol(res->env.as_ref(), mr);
+    if (outs.size() > 3u) outs[3] = Value::fromCol(res->t.as_ref(), mr);
 }
 
 void tachorpm(const Value &x, const Value &fsVal, keel::ArrayRef<Value> opts,

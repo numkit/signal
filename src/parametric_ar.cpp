@@ -8,9 +8,11 @@
 #include <keel/array.h>
 #include <keel/core.h>
 #include <keel/format.h>
+#include <keel/math.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
 #include <stem/signal.h>
+#include <stem/specfun.h>
 
 namespace numkit::signal {
 
@@ -362,6 +364,98 @@ void rc2poly(const Value &k, const Value &r0Val, keel::MutArrayRef<Value> outs, 
         kv, r0, keel::MutArrayRef<keel::f64>(aOut.doubleDataMut(), aLen), scratch.allocator());
     outs[0] = keel::move(aOut);
     if (outs.size() > 1u) outs[1] = Value::scalar(efRes.value_or(0.0), mr);
+}
+
+namespace {
+
+template <typename FnReal, typename FnCplx>
+void runArPsdImpl(const Value &x, const Value &orderVal, keel::ArrayRef<Value> opts,
+                  keel::MutArrayRef<Value> outs, const char *fn, FnReal &&fnReal,
+                  FnCplx &&fnCplx, keel::Allocator *mr)
+{
+    argcheck::checkNargin(2u + opts.size(), 2u, 8u, fn);
+    argcheck::checkNargout(outs.size(), 3u, fn);
+    argcheck::requireFloat(x, fn, "x", 1);
+    const keel::i32 p = argcheck::expectedPositiveInteger(argcheck::expectedReal(orderVal, 2, "p", fn), 2, "p", fn);
+    if (keel::as<keel::usize>(p) >= x.numel())
+        throw Error(keel::format("{}: order p must be < length(x)", fn), 0, 0, fn, "", "numkit:ar:order");
+
+    argcheck::ArgParser ap(opts, fn, 3u);
+    const Value *nfftArg = ap.consumePositionalNonText();
+    const Value *fsArg = ap.consumePositionalNonText();
+    const keel::usize nfft = (nfftArg && !nfftArg->isEmpty())
+        ? keel::as<keel::usize>(argcheck::expectedPositiveInteger(argcheck::expectedReal(*nfftArg, 3, "nfft", fn), 3, "nfft", fn))
+        : 256u;
+    const keel::f64 fs = (fsArg && !fsArg->isEmpty()) ? argcheck::expectedReal(*fsArg, 4, "fs", fn) : keel::kTau;
+    argcheck::expectedPositive(fs, 4, "fs", fn);
+
+    keel::f64 conf = 0.95;
+    bool fOne = false, fTwo = false, fCen = false;
+    ap.parse(
+        argcheck::optReal(conf, "ConfidenceLevel", 0.0, 1.0, false, false),
+        argcheck::optFlag(fOne, "onesided"),
+        argcheck::optFlag(fTwo, "twosided"),
+        argcheck::optFlag(fCen, "centered"));
+    if (x.isComplex() && fOne)
+        throw Error(keel::format("{}: 'onesided' is invalid for complex inputs", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:complexOneSided", fn));
+    const stem::signal::StftRange rng = fCen
+        ? stem::signal::StftRange::Centered
+        : ((fTwo || x.isComplex()) ? stem::signal::StftRange::TwoSided : stem::signal::StftRange::OneSided);
+    const keel::usize nOut = (rng == stem::signal::StftRange::OneSided) ? (nfft / 2u + 1u) : nfft;
+
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    Value Pxx = Value::matrix(nOut, 1u, ValueType::DOUBLE, mr);
+    Value F = Value::matrix(nOut, 1u, ValueType::DOUBLE, mr);
+    const keel::MutArrayRef<keel::f64> po(Pxx.doubleDataMut(), nOut);
+    const keel::MutArrayRef<keel::f64> fo(F.doubleDataMut(), nOut);
+    const keel::Error err = x.isComplex()
+        ? fnCplx(x.viewComplex(scratch), keel::as<keel::usize>(p), nfft, fs, rng, po, fo, scratch.allocator())
+        : fnReal(x.viewDouble(scratch), keel::as<keel::usize>(p), nfft, fs, rng, po, fo, scratch.allocator());
+    if (!err.is_ok())
+        throw Error(keel::format("{}: AR spectrum computation failed", fn), 0, 0, fn, "", keel::format("numkit:{}:failed", fn));
+
+    if (outs.size() > 2u) {
+        const keel::f64 halfW = 2.0 * stem::specfun::erfinv(conf)
+            * keel::sqrt(keel::as<keel::f64>(p) / keel::as<keel::f64>(x.numel()));
+        Value pxxc = Value::matrix(nOut, 2u, ValueType::DOUBLE, mr);
+        stem::signal::psd_conf_interval_uniform(
+            keel::ArrayRef<keel::f64>(Pxx.doubleData(), nOut), 1.0 - halfW, 1.0 + halfW,
+            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(pxxc.doubleDataMut(), nOut * 2u), nOut, 2u));
+        outs[2] = keel::move(pxxc);
+    }
+    outs[0] = keel::move(Pxx);
+    if (outs.size() > 1u) outs[1] = keel::move(F);
+}
+
+} // namespace
+
+void pyulear(const Value &x, const Value &order, keel::ArrayRef<Value> opts,
+             keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+{
+    runArPsdImpl(x, order, opts, outs, "pyulear",
+                 [](auto xv, keel::usize p, keel::usize nf, keel::f64 fs, stem::signal::StftRange r,
+                    keel::MutArrayRef<keel::f64> po, keel::MutArrayRef<keel::f64> fo, keel::Allocator *a) {
+                     return stem::signal::pyulear_ext(xv, p, nf, fs, r, po, fo, a);
+                 },
+                 [](auto xv, keel::usize p, keel::usize nf, keel::f64 fs, stem::signal::StftRange r,
+                    keel::MutArrayRef<keel::f64> po, keel::MutArrayRef<keel::f64> fo, keel::Allocator *a) {
+                     return stem::signal::pyulear_ext(xv, p, nf, fs, r, po, fo, a);
+                 }, mr);
+}
+
+void pburg(const Value &x, const Value &order, keel::ArrayRef<Value> opts,
+           keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+{
+    runArPsdImpl(x, order, opts, outs, "pburg",
+                 [](auto xv, keel::usize p, keel::usize nf, keel::f64 fs, stem::signal::StftRange r,
+                    keel::MutArrayRef<keel::f64> po, keel::MutArrayRef<keel::f64> fo, keel::Allocator *a) {
+                     return stem::signal::pburg_ext(xv, p, nf, fs, r, po, fo, a);
+                 },
+                 [](auto xv, keel::usize p, keel::usize nf, keel::f64 fs, stem::signal::StftRange r,
+                    keel::MutArrayRef<keel::f64> po, keel::MutArrayRef<keel::f64> fo, keel::Allocator *a) {
+                     return stem::signal::pburg_ext(xv, p, nf, fs, r, po, fo, a);
+                 }, mr);
 }
 
 } // namespace numkit::signal

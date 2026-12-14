@@ -2106,10 +2106,10 @@ NUMKIT_SIGNAL_API void peig(const Value &x, const Value &p, keel::ArrayRef<Value
 template <keel::usize N> requires (N == 2u)
 [[nodiscard]] inline ValueOut<N> peig(const Value &x, const Value &p, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; peig(x, p, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
-/// @brief Welch power spectral density estimate (`[pxx, f] = pwelch(x, ...)`).
+/// @brief Welch power spectral density estimate (`[pxx, f, pxxc] = pwelch(x, ...)`).
 /// @param x            Input signal vector or matrix.
 /// @param opts         Trailing optional positional or Name-Value arguments.
-/// @param outs         Output slice `[pxx[, f]]`.
+/// @param outs         Output slice `[pxx[, f[, pxxc]]]`.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 NUMKIT_SIGNAL_API void pwelch(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
@@ -2121,12 +2121,12 @@ NUMKIT_SIGNAL_API void pwelch(const Value &x, keel::ArrayRef<Value> opts, keel::
 [[nodiscard]] inline Value pwelch(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value o; pwelch(x, opts, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
 /// @brief Typed multi-output @ref pwelch.
-/// @tparam N            Number of outputs (`N == 2u`).
+/// @tparam N            Number of outputs (`2u <= N <= 3u`).
 /// @param x            Input signal vector or matrix.
 /// @param opts         Trailing optional positional or Name-Value arguments.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
-/// @return             Structured tuple `Output slice `[pxx[, f]]`.`.
-template <keel::usize N> requires (N == 2u)
+/// @return             Structured tuple `Output slice `[pxx[, f[, pxxc]]]`.`.
+template <keel::usize N> requires (N >= 2u && N <= 3u)
 [[nodiscard]] inline ValueOut<N> pwelch(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; pwelch(x, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief Cross power spectral density (`[pxy, f] = cpsd(x, y, ...)`).
@@ -2207,11 +2207,11 @@ NUMKIT_SIGNAL_API void tfestimate(const Value &x, const Value &y, keel::ArrayRef
 template <keel::usize N> requires (N == 2u)
 [[nodiscard]] inline ValueOut<N> tfestimate(const Value &x, const Value &y, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; tfestimate(x, y, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
-/// @brief Yule-Walker AR PSD estimate (`[pxx, f] = pyulear(x, order, ...)`).
+/// @brief Yule-Walker AR PSD estimate (`[pxx, f, pxxc] = pyulear(x, order, ...)`).
 /// @param x            Input signal vector or matrix.
 /// @param order        AR model order.
 /// @param opts         Trailing optional positional or Name-Value arguments.
-/// @param outs         Output slice `[pxx[, f]]`.
+/// @param outs         Output slice `[pxx[, f[, pxxc]]]`.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 NUMKIT_SIGNAL_API void pyulear(const Value &x, const Value &order, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
@@ -2224,20 +2224,20 @@ NUMKIT_SIGNAL_API void pyulear(const Value &x, const Value &order, keel::ArrayRe
 [[nodiscard]] inline Value pyulear(const Value &x, const Value &order, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value o; pyulear(x, order, opts, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
 /// @brief Typed multi-output @ref pyulear.
-/// @tparam N            Number of outputs (`N == 2u`).
+/// @tparam N            Number of outputs (`2u <= N <= 3u`).
 /// @param x            Input signal vector or matrix.
 /// @param order        AR model order.
 /// @param opts         Trailing optional positional or Name-Value arguments.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
-/// @return             Structured tuple `Output slice `[pxx[, f]]`.`.
-template <keel::usize N> requires (N == 2u)
+/// @return             Structured tuple `Output slice `[pxx[, f[, pxxc]]]`.`.
+template <keel::usize N> requires (N >= 2u && N <= 3u)
 [[nodiscard]] inline ValueOut<N> pyulear(const Value &x, const Value &order, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; pyulear(x, order, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
-/// @brief Burg AR PSD estimate (`[pxx, f] = pburg(x, order, ...)`).
+/// @brief Burg AR PSD estimate (`[pxx, f, pxxc] = pburg(x, order, ...)`).
 /// @param x            Input signal vector or matrix.
 /// @param order        AR model order.
 /// @param opts         Trailing optional positional or Name-Value arguments.
-/// @param outs         Output slice `[pxx[, f]]`.
+/// @param outs         Output slice `[pxx[, f[, pxxc]]]`.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 NUMKIT_SIGNAL_API void pburg(const Value &x, const Value &order, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
@@ -2250,13 +2250,13 @@ NUMKIT_SIGNAL_API void pburg(const Value &x, const Value &order, keel::ArrayRef<
 [[nodiscard]] inline Value pburg(const Value &x, const Value &order, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value o; pburg(x, order, opts, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
 /// @brief Typed multi-output @ref pburg.
-/// @tparam N            Number of outputs (`N == 2u`).
+/// @tparam N            Number of outputs (`2u <= N <= 3u`).
 /// @param x            Input signal vector or matrix.
 /// @param order        AR model order.
 /// @param opts         Trailing optional positional or Name-Value arguments.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
-/// @return             Structured tuple `Output slice `[pxx[, f]]`.`.
-template <keel::usize N> requires (N == 2u)
+/// @return             Structured tuple `Output slice `[pxx[, f[, pxxc]]]`.`.
+template <keel::usize N> requires (N >= 2u && N <= 3u)
 [[nodiscard]] inline ValueOut<N> pburg(const Value &x, const Value &order, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; pburg(x, order, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief Average power in frequency band (`bandpower(x[, fs_or_f[, freqrange[, ...]]])`).
@@ -3647,9 +3647,10 @@ template <keel::usize N> requires (N >= 2u && N <= 4u)
 [[nodiscard]] NUMKIT_SIGNAL_API Value peak2rms(const Value &x, const Value &dim = Value(), keel::Allocator *mr = nullptr);
 
 /// @brief Envelope spectrum for bearing fault analysis (`[es, f] = envspectrum(x, ...)`).
+/// @brief Envelope spectrum magnitude and envelope time signal (`[es, f, env, t] = envspectrum(x, ...)`).
 /// @param x            Vibration signal vector or matrix.
 /// @param opts         Trailing optional positional or Name-Value arguments.
-/// @param outs         Output slice `[es[, f]]`.
+/// @param outs         Output slice `[es[, f[, env[, t]]]]`.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 NUMKIT_SIGNAL_API void envspectrum(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
@@ -3661,12 +3662,12 @@ NUMKIT_SIGNAL_API void envspectrum(const Value &x, keel::ArrayRef<Value> opts, k
 [[nodiscard]] inline Value envspectrum(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value o; envspectrum(x, opts, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
 /// @brief Typed multi-output @ref envspectrum.
-/// @tparam N            Number of outputs (`N == 2u`).
+/// @tparam N            Number of outputs (`2u <= N <= 4u`).
 /// @param x            Vibration signal vector or matrix.
 /// @param opts         Trailing optional positional or Name-Value arguments.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
-/// @return             Structured tuple `Output slice `[es[, f]]`.`.
-template <keel::usize N> requires (N == 2u)
+/// @return             Structured tuple `Output slice `[es[, f[, env[, t]]]]`.`.
+template <keel::usize N> requires (N >= 2u && N <= 4u)
 [[nodiscard]] inline ValueOut<N> envspectrum(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; envspectrum(x, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief Extract rotational speed from tachometer pulses (`[rpm, t] = tachorpm(x, fs, ...)`).
