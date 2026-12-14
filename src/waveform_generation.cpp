@@ -55,28 +55,67 @@ stem::signal::ModulationMethod parseModMethod(const Value &v, bool allowSsb, con
     if (m == "amdsb-tc")              return stem::signal::ModulationMethod::AmdsbTc;
     if (m == "fm")                    return stem::signal::ModulationMethod::Fm;
     if (m == "pm")                    return stem::signal::ModulationMethod::Pm;
+    if (m == "qam")                   return stem::signal::ModulationMethod::Qam;
     if (allowSsb && m == "amssb")     return stem::signal::ModulationMethod::Amssb;
-    throw Error(allowSsb ? "modulate: method must be 'am'/'amdsb-sc'/'amdsb-tc'/'amssb'/'fm'/'pm'"
-                         : "demod: only am/amdsb-sc/amdsb-tc/fm/pm supported (amssb/pwm/ptm/ppm/qam deferred)",
+    throw Error(allowSsb ? "modulate: method must be 'am'/'amdsb-sc'/'amdsb-tc'/'amssb'/'fm'/'pm'/'qam'"
+                         : "demod: only am/amdsb-sc/amdsb-tc/fm/pm/qam supported",
                 0, 0, fn, "", keel::format("numkit:{}:UnsupportedMethod", fn));
 }
 
 struct PulstranCtx {
     PluginContext *ctx;
     const Value *handle;
+    Dims tDims;
+    keel::ArrayRef<Value> opts;
     keel::Allocator *mr;
 };
 
 keel::Error pulstranHandleCb(keel::ArrayRef<keel::f64> shifted, keel::MutArrayRef<keel::f64> pulse, void *opaque)
 {
     auto *pc = static_cast<PulstranCtx *>(opaque);
-    Value shiftedVal = Value::fromBuffer(Dims{1u, shifted.size()}, shifted, ValueType::DOUBLE, pc->mr);
-    Value r = pc->ctx->callFunctionHandle(*pc->handle, keel::ArrayRef<Value>(&shiftedVal, 1u));
+    Value shiftedVal = Value::fromBuffer(pc->tDims, shifted, ValueType::DOUBLE, pc->mr);
+    keel::Array<Value> callArgs(1u + pc->opts.size(), Value(), pc->mr);
+    callArgs[0] = keel::move(shiftedVal);
+    if (!pc->opts.empty()) keel::copy_n(pc->opts.data(), pc->opts.size(), callArgs.data() + 1u);
+    Value r = pc->ctx->callFunctionHandle(*pc->handle, callArgs.as_ref());
     if (r.numel() != pulse.size())
         throw Error("pulstran: handle must return a vector of the same length as t",
                     0, 0, "pulstran", "", "numkit:pulstran:badHandleOutput");
     r.copyAsDouble(pulse);
     return keel::Error::ok();
+}
+
+void splitPulstranD(const Value &d, keel::Array<keel::f64> &dArr,
+                    keel::ArrayRef<keel::f64> &delays, keel::ArrayRef<keel::f64> &gains,
+                    keel::Allocator *alloc)
+{
+    if (d.isEmpty()) {
+        delays = {};
+        gains = {};
+        return;
+    }
+    dArr = d.toDoubleArray(alloc);
+    if (d.dims().rows() == 1u || d.dims().cols() == 1u) {
+        delays = dArr.as_ref();
+        gains = {};
+        return;
+    }
+    if (d.dims().ndim() == 2 && d.dims().cols() == 2u) {
+        const keel::usize m = d.dims().rows();
+        delays = dArr.as_ref().slice(0u, m);
+        gains = dArr.as_ref().slice(m, m);
+        return;
+    }
+    throw Error("pulstran: d must be a vector or M-by-2 matrix [delays, gains]",
+                0, 0, "pulstran", "", "numkit:pulstran:badD");
+}
+
+Value buildModTimeAxis(keel::usize len, bool isRow, keel::f64 fs, keel::Allocator *mr)
+{
+    Value tv = isRow ? Value::matrix(1u, len, ValueType::DOUBLE, mr)
+                     : Value::matrix(len, 1u, ValueType::DOUBLE, mr);
+    if (len > 0u) stem::signal::lin_grid(0.0, 1.0 / fs, {tv.doubleDataMut(), len});
+    return tv;
 }
 
 } // namespace
@@ -158,56 +197,105 @@ Value vco(const Value &x, const Value &fcOrRange, const Value &fsArg, keel::Allo
     throw Error("vco: range must be scalar Fc or [Fmin Fmax]", 0, 0, "vco", "", "numkit:vco:BadRange");
 }
 
-Value modulate(const Value &x, const Value &fcArg, const Value &fsArg,
-               const Value &methodArg, const Value &opt, keel::Allocator *mr)
+void modulate(const Value &x, const Value &fcArg, const Value &fsArg,
+              const Value &methodArg, const Value &opt,
+              keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
+    argcheck::checkNargout(outs.size(), 2u, "modulate");
     const keel::f64 fc = carrierArg(fcArg, 2, "Fc", "modulate");
     const keel::f64 fs = carrierArg(fsArg, 3, "Fs", "modulate");
-    const auto km = parseModMethod(methodArg, true, "modulate");
+    const auto km = (methodArg.isUnset() || methodArg.isEmpty())
+        ? stem::signal::ModulationMethod::Am
+        : parseModMethod(methodArg, true, "modulate");
     if (!isFloatType(x.type()))
         argcheck::requireFloat(x, "modulate");
     const bool xSingle = (x.type() == ValueType::SINGLE);
     if (fs <= 0.0) throw Error("modulate: Fs must be positive", 0, 0, "modulate", "", "numkit:modulate:BadFs");
-    if (x.numel() == 0u) return Value::matrix(0u, 0u, xSingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
+    if (km == stem::signal::ModulationMethod::Qam && (opt.isUnset() || opt.isEmpty()))
+        throw Error("modulate: 'qam' requires quadrature signal x2 as 5th argument",
+                    0, 0, "modulate", "", "numkit:modulate:QamMissingOpt");
+    if (x.numel() == 0u) {
+        outs[0] = Value::matrix(0u, 0u, xSingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
+        if (outs.size() > 1u) outs[1] = Value::matrix(0u, 0u, ValueType::DOUBLE, mr);
+        return;
+    }
 
     const bool isRow = (x.dims().rows() == 1u && x.dims().cols() > 1u);
     const keel::usize len = isRow ? x.dims().cols() : x.dims().rows();
     const keel::usize cols = isRow ? 1u : x.dims().cols();
     Value out = isRow ? Value::matrix(1u, len, ValueType::DOUBLE, mr) : Value::matrix(len, cols, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const keel::Optional<keel::f64> optScalar =
-        (opt.isUnset() || opt.isEmpty()) ? keel::kNullOpt : keel::Optional<keel::f64>(opt.toScalar());
-    keel::discard(stem::signal::modulate(keel::MatRef<keel::f64>(x.viewDouble(scratch), len, cols),
-                                 fc, fs, km, optScalar,
-                                 keel::MutMatRef<keel::f64>({out.doubleDataMut(), len * cols}, len, cols),
-                                 scratch.allocator()));
-    return numkit::narrowDoubleToSingleIf(keel::move(out), xSingle, mr);
+    if (km == stem::signal::ModulationMethod::Qam) {
+        argcheck::requireRealFloat(opt, "modulate", "x2", 5);
+        if (opt.dims() != x.dims())
+            throw Error("modulate: 'qam' quadrature signal must have same dimensions as x",
+                        0, 0, "modulate", "", "numkit:modulate:QamSizeMismatch");
+        keel::discard(stem::signal::modulate_qam(
+            keel::MatRef<keel::f64>(x.viewDouble(scratch), len, cols),
+            keel::MatRef<keel::f64>(opt.viewDouble(scratch), len, cols),
+            fc, fs, keel::MutMatRef<keel::f64>({out.doubleDataMut(), len * cols}, len, cols)));
+    } else {
+        const keel::Optional<keel::f64> optScalar =
+            (opt.isUnset() || opt.isEmpty()) ? keel::kNullOpt : keel::Optional<keel::f64>(opt.toScalar());
+        keel::discard(stem::signal::modulate(keel::MatRef<keel::f64>(x.viewDouble(scratch), len, cols),
+                                     fc, fs, km, optScalar,
+                                     keel::MutMatRef<keel::f64>({out.doubleDataMut(), len * cols}, len, cols),
+                                     scratch.allocator()));
+    }
+    outs[0] = numkit::narrowDoubleToSingleIf(keel::move(out), xSingle, mr);
+    if (outs.size() > 1u) outs[1] = buildModTimeAxis(len, isRow, fs, mr);
 }
 
-Value demod(const Value &y, const Value &fcArg, const Value &fsArg,
-            const Value &methodArg, const Value &opt, keel::Allocator *mr)
+void demod(const Value &y, const Value &fcArg, const Value &fsArg,
+           const Value &methodArg, const Value &opt,
+           keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
+    argcheck::checkNargout(outs.size(), 2u, "demod");
     const keel::f64 fc = carrierArg(fcArg, 2, "Fc", "demod");
     const keel::f64 fs = carrierArg(fsArg, 3, "Fs", "demod");
-    const auto km = parseModMethod(methodArg, false, "demod");
+    const auto km = (methodArg.isUnset() || methodArg.isEmpty())
+        ? stem::signal::ModulationMethod::Am
+        : parseModMethod(methodArg, false, "demod");
+    if (km != stem::signal::ModulationMethod::Qam && outs.size() > 1u)
+        throw Error("demod: two outputs are only supported for 'qam'",
+                    0, 0, "demod", "", "numkit:demod:tooManyOutputs");
     if (!isFloatType(y.type()))
         argcheck::requireFloat(y, "demod");
     const bool ySingle = (y.type() == ValueType::SINGLE);
     if (fs <= 0.0) throw Error("demod: Fs must be positive", 0, 0, "demod", "", "numkit:demod:BadFs");
-    if (y.numel() == 0u) return Value::matrix(0u, 0u, ySingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
+    if (y.numel() == 0u) {
+        outs[0] = Value::matrix(0u, 0u, ySingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
+        if (outs.size() > 1u) outs[1] = Value::matrix(0u, 0u, ySingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
+        return;
+    }
 
     const bool isRow = (y.dims().rows() == 1u && y.dims().cols() > 1u);
     const keel::usize len = isRow ? y.dims().cols() : y.dims().rows();
     const keel::usize cols = isRow ? 1u : y.dims().cols();
-    Value out = isRow ? Value::matrix(1u, len, ValueType::DOUBLE, mr) : Value::matrix(len, cols, ValueType::DOUBLE, mr);
+    Value out1 = isRow ? Value::matrix(1u, len, ValueType::DOUBLE, mr) : Value::matrix(len, cols, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
+    if (km == stem::signal::ModulationMethod::Qam) {
+        Value out2 = (outs.size() > 1u)
+            ? (isRow ? Value::matrix(1u, len, ValueType::DOUBLE, mr) : Value::matrix(len, cols, ValueType::DOUBLE, mr))
+            : Value();
+        keel::MutMatRef<keel::f64> o2Ref = (outs.size() > 1u)
+            ? keel::MutMatRef<keel::f64>({out2.doubleDataMut(), len * cols}, len, cols)
+            : keel::MutMatRef<keel::f64>{};
+        keel::discard(stem::signal::demod_qam(
+            keel::MatRef<keel::f64>(y.viewDouble(scratch), len, cols), fc, fs,
+            keel::MutMatRef<keel::f64>({out1.doubleDataMut(), len * cols}, len, cols),
+            o2Ref, scratch.allocator()));
+        outs[0] = numkit::narrowDoubleToSingleIf(keel::move(out1), ySingle, mr);
+        if (outs.size() > 1u) outs[1] = numkit::narrowDoubleToSingleIf(keel::move(out2), ySingle, mr);
+        return;
+    }
     const keel::Optional<keel::f64> optScalar =
         (opt.isUnset() || opt.isEmpty()) ? keel::kNullOpt : keel::Optional<keel::f64>(opt.toScalar());
     keel::discard(stem::signal::demod(keel::MatRef<keel::f64>(y.viewDouble(scratch), len, cols),
                               fc, fs, km, optScalar,
-                              keel::MutMatRef<keel::f64>({out.doubleDataMut(), len * cols}, len, cols),
+                              keel::MutMatRef<keel::f64>({out1.doubleDataMut(), len * cols}, len, cols),
                               scratch.allocator()));
-    return numkit::narrowDoubleToSingleIf(keel::move(out), ySingle, mr);
+    outs[0] = numkit::narrowDoubleToSingleIf(keel::move(out1), ySingle, mr);
 }
 
 Value rectpuls(const Value &t, const Value &wArg, keel::Allocator *mr)
@@ -223,49 +311,77 @@ Value rectpuls(const Value &t, const Value &wArg, keel::Allocator *mr)
 
 Value tripuls(const Value &t, const Value &wArg, const Value &sArg, keel::Allocator *mr)
 {
-    keel::unused(sArg);
-    const keel::f64 w = (!wArg.isUnset() && !wArg.isEmpty()) ? wArg.toScalar() : 1.0;
-    if (w <= 0.0) throw Error("tripuls: width w must be positive", 0, 0, "tripuls", "", "numkit:tripuls:badWidth");
+    const keel::f64 w = (!wArg.isUnset() && !wArg.isEmpty()) ? argcheck::expectedReal(wArg, 2, "w", "tripuls") : 1.0;
+    const keel::f64 s = (!sArg.isUnset() && !sArg.isEmpty()) ? argcheck::expectedReal(sArg, 3, "s", "tripuls") : 0.0;
+    if (!keel::is_finite(w) || !(w > 0.0))
+        throw Error("tripuls: width w must be positive", 0, 0, "tripuls", "", "numkit:tripuls:badWidth");
+    if (!keel::is_finite(s) || !(s >= -1.0 && s <= 1.0))
+        throw Error("tripuls: skew s must be in [-1, 1]", 0, 0, "tripuls", "", "numkit:tripuls:badSkew");
     Value out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto tv = t.viewDouble(scratch);
-    keel::discard(stem::signal::tripuls(tv, w, {out.doubleDataMut(), tv.size()}));
+    keel::discard(stem::signal::tripuls(tv, w, s, {out.doubleDataMut(), tv.size()}));
     return out;
 }
 
-Value gauspuls(const Value &t, const Value &fcArg, const Value &bwArg,
-               const Value &bwr, const Value &tpe, keel::Allocator *mr)
+void gauspuls(const Value &t, const Value &fcArg, const Value &bwArg,
+              const Value &bwrArg, const Value &tpeArg,
+              keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    keel::unused(bwr);
-    keel::unused(tpe);
-    const keel::f64 fc = (!fcArg.isUnset() && !fcArg.isEmpty()) ? fcArg.toScalar() : 1000.0;
-    const keel::f64 bw = (!bwArg.isUnset() && !bwArg.isEmpty()) ? bwArg.toScalar() : 0.5;
-    if (fc <= 0.0 || bw <= 0.0)
-        throw Error("gauspuls: fc and bw must be positive", 0, 0, "gauspuls", "", "numkit:gauspuls:badArg");
-    Value out = createLike(t, ValueType::DOUBLE, mr);
+    argcheck::checkNargout(outs.size(), 3u, "gauspuls");
+    const keel::f64 fc = (!fcArg.isUnset() && !fcArg.isEmpty()) ? argcheck::expectedReal(fcArg, 2, "fc", "gauspuls") : 1000.0;
+    const keel::f64 bw = (!bwArg.isUnset() && !bwArg.isEmpty()) ? argcheck::expectedReal(bwArg, 3, "bw", "gauspuls") : 0.5;
+    const keel::f64 bwr = (!bwrArg.isUnset() && !bwrArg.isEmpty()) ? argcheck::expectedReal(bwrArg, 4, "bwr", "gauspuls") : -6.0;
+    const keel::f64 tpe = (!tpeArg.isUnset() && !tpeArg.isEmpty()) ? argcheck::expectedReal(tpeArg, 5, "tpe", "gauspuls") : -60.0;
+    if (!keel::is_finite(fc) || fc <= 0.0 || !keel::is_finite(bw) || bw <= 0.0 ||
+        !keel::is_finite(bwr) || !(bwr < 0.0) || !keel::is_finite(tpe) || !(tpe < 0.0))
+        throw Error("gauspuls: invalid fc/bw/bwr/tpe parameters", 0, 0, "gauspuls", "", "numkit:gauspuls:badArg");
+
+    if (t.isText()) {
+        if (argcheck::expectedChoice(t, {"cutoff"}, 1, "option", "gauspuls") == 0u) {
+            argcheck::checkNargout(outs.size(), 1u, "gauspuls");
+            outs[0] = Value::scalar(*stem::signal::gauspuls_cutoff(fc, bw, bwr, tpe), mr);
+            return;
+        }
+    }
+
+    Value yi = createLike(t, ValueType::DOUBLE, mr);
+    Value yq = (outs.size() > 1u) ? createLike(t, ValueType::DOUBLE, mr) : Value();
+    Value ye = (outs.size() > 2u) ? createLike(t, ValueType::DOUBLE, mr) : Value();
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto tv = t.viewDouble(scratch);
-    keel::discard(stem::signal::gauspuls(tv, fc, bw, {out.doubleDataMut(), tv.size()}));
-    return out;
+    const keel::usize n = tv.size();
+    keel::discard(stem::signal::gauspuls(
+        tv, fc, bw, bwr, {yi.doubleDataMut(), n},
+        (outs.size() > 1u) ? keel::MutArrayRef<keel::f64>{yq.doubleDataMut(), n} : keel::MutArrayRef<keel::f64>{},
+        (outs.size() > 2u) ? keel::MutArrayRef<keel::f64>{ye.doubleDataMut(), n} : keel::MutArrayRef<keel::f64>{}));
+    outs[0] = keel::move(yi);
+    if (outs.size() > 1u) outs[1] = keel::move(yq);
+    if (outs.size() > 2u) outs[2] = keel::move(ye);
 }
 
 Value pulstran(const Value &t, const Value &d, const Value &func,
                keel::ArrayRef<Value> opts, PluginContext *ctx, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
+    argcheck::requireNumericOrLogical(t, "pulstran", "t", 1);
+    argcheck::requireNumericOrLogical(d, "pulstran", "d", 2);
+    if (t.isComplex() || d.isComplex())
+        throw Error("pulstran: time/delay vectors must be real numeric", 0, 0, "pulstran", "", "numkit:pulstran:tType");
+    keel::Array<keel::f64> dArr(scratch.allocator());
+    keel::ArrayRef<keel::f64> delays, gains;
+    splitPulstranD(d, dArr, delays, gains, scratch.allocator());
+
     if (func.isFuncHandle()) {
         PluginContext::requireContext(ctx, "pulstran", mr);
-        argcheck::requireNumericOrLogical(t, "pulstran", "t", 1);
-        argcheck::requireNumericOrLogical(d, "pulstran", "d", 2);
-        if (t.isComplex() || d.isComplex())
-            throw Error("pulstran: time/delay vectors must be real numeric", 0, 0, "pulstran", "", "numkit:pulstran:tType");
-        const auto tv = t.viewDouble(scratch), dv = d.viewDouble(scratch);
-        const bool isRow = (t.dims().rows() == 1u && t.dims().cols() >= 1u);
-        Value out = isRow ? Value::matrix(1u, tv.size(), ValueType::DOUBLE, mr)
-                          : Value::matrix(tv.size(), 1u, ValueType::DOUBLE, mr);
-        PulstranCtx pc{ctx, &func, mr};
-        keel::discard(stem::signal::pulstran_eval(tv, dv, &pulstranHandleCb, &pc,
-                                          {out.doubleDataMut(), tv.size()}, scratch.allocator()));
+        const auto tv = t.viewDouble(scratch);
+        Value out = createLike(t, ValueType::DOUBLE, mr);
+        PulstranCtx pc{ctx, &func, t.dims(), opts, mr};
+        const keel::Error err = stem::signal::pulstran_eval_ext(
+            tv, delays, gains, &pulstranHandleCb, &pc,
+            {out.doubleDataMut(), tv.size()}, scratch.allocator());
+        if (!err.is_ok())
+            throw Error("pulstran: callback evaluation failed", 0, 0, "pulstran", "", "numkit:pulstran:failed");
         return out;
     }
 
@@ -275,19 +391,22 @@ Value pulstran(const Value &t, const Value &d, const Value &func,
     keel::String lower = func.toString();
     lower.to_ascii_lower_in_place();
     stem::signal::PulstranKind kind;
-    if      (lower == "rectpuls") kind = stem::signal::PulstranKind::Rectpuls;
-    else if (lower == "tripuls")  kind = stem::signal::PulstranKind::Tripuls;
-    else if (lower == "gauspuls") kind = stem::signal::PulstranKind::Gauspuls;
-    else
-        throw Error(keel::format("pulstran: unsupported pulse function '{}'", func.toString()),
-                    0, 0, "pulstran", "", "numkit:pulstran:fnUnsupported");
+    keel::f64 dfltP1 = 1.0, dfltP2 = 0.0, dfltP3 = -6.0;
+    if (lower == "rectpuls") { kind = stem::signal::PulstranKind::Rectpuls; }
+    else if (lower == "tripuls") { kind = stem::signal::PulstranKind::Tripuls; }
+    else if (lower == "gauspuls") { kind = stem::signal::PulstranKind::Gauspuls; dfltP1 = 1000.0; dfltP2 = 0.5; }
+    else throw Error(keel::format("pulstran: unsupported pulse function '{}'", func.toString()),
+                     0, 0, "pulstran", "", "numkit:pulstran:fnUnsupported");
 
-    const keel::f64 fcOrW = (!opts.empty() && !opts[0].isEmpty()) ? opts[0].toScalar() : 1.0;
-    const keel::f64 bw = (opts.size() >= 2u && !opts[1].isEmpty()) ? opts[1].toScalar() : 0.5;
+    const keel::f64 p1 = (!opts.empty() && !opts[0].isEmpty()) ? opts[0].toScalar() : dfltP1;
+    const keel::f64 p2 = (opts.size() >= 2u && !opts[1].isEmpty()) ? opts[1].toScalar() : dfltP2;
+    const keel::f64 p3 = (opts.size() >= 3u && !opts[2].isEmpty()) ? opts[2].toScalar() : dfltP3;
     Value out = createLike(t, ValueType::DOUBLE, mr);
     const auto tv = t.viewDouble(scratch);
-    keel::discard(stem::signal::pulstran_builtin(tv, d.viewDouble(scratch), kind, fcOrW, bw,
-                                         {out.doubleDataMut(), tv.size()}));
+    const keel::Error err = stem::signal::pulstran_builtin_ext(
+        tv, delays, gains, kind, p1, p2, p3, {out.doubleDataMut(), tv.size()});
+    if (!err.is_ok())
+        throw Error("pulstran: invalid pulse parameters", 0, 0, "pulstran", "", "numkit:pulstran:badArg");
     return out;
 }
 
@@ -315,8 +434,26 @@ Value sawtooth(const Value &t, const Value &xmaxArg, keel::Allocator *mr)
 
 Value sinc(const Value &x, keel::Allocator *mr)
 {
-    Value out = createLike(x, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
+    if (x.type() == ValueType::SINGLE) {
+        Value out = createLike(x, ValueType::SINGLE, mr);
+        const auto xv = x.viewSingle(scratch);
+        keel::discard(stem::signal::sinc(xv, {out.singleDataMut(), xv.size()}));
+        return out;
+    }
+    if (x.type() == ValueType::COMPLEX) {
+        Value out = createLike(x, ValueType::COMPLEX, mr);
+        const auto xv = x.viewComplex(scratch);
+        keel::discard(stem::signal::sinc(xv, {out.complexDataMut(), xv.size()}));
+        return out;
+    }
+    if (x.type() == ValueType::COMPLEX_SINGLE) {
+        Value out = createLike(x, ValueType::COMPLEX_SINGLE, mr);
+        const auto xv = x.viewComplexSingle(scratch);
+        keel::discard(stem::signal::sinc(xv, {out.complexSingleDataMut(), xv.size()}));
+        return out;
+    }
+    Value out = createLike(x, ValueType::DOUBLE, mr);
     const auto xv = x.viewDouble(scratch);
     keel::discard(stem::signal::sinc(xv, {out.doubleDataMut(), xv.size()}));
     return out;
@@ -324,8 +461,13 @@ Value sinc(const Value &x, keel::Allocator *mr)
 
 Value gmonopuls(const Value &t, const Value &fcArg, keel::Allocator *mr)
 {
-    const keel::f64 fc = (!fcArg.isUnset() && !fcArg.isEmpty()) ? fcArg.toScalar() : 1000.0;
-    if (fc <= 0.0) throw Error("gmonopuls: fc must be positive", 0, 0, "gmonopuls", "", "numkit:gmonopuls:badFc");
+    const keel::f64 fc = (!fcArg.isUnset() && !fcArg.isEmpty()) ? argcheck::expectedReal(fcArg, 2, "fc", "gmonopuls") : 1000.0;
+    if (!keel::is_finite(fc) || fc <= 0.0)
+        throw Error("gmonopuls: fc must be positive", 0, 0, "gmonopuls", "", "numkit:gmonopuls:badFc");
+    if (t.isText()) {
+        if (argcheck::expectedChoice(t, {"cutoff"}, 1, "option", "gmonopuls") == 0u)
+            return Value::scalar(*stem::signal::gmonopuls_cutoff(fc), mr);
+    }
     Value out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto tv = t.viewDouble(scratch);
