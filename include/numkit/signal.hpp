@@ -2249,23 +2249,61 @@ template <keel::usize N> requires (N >= 2u && N <= 3u) [[nodiscard]] inline Valu
 /// @return             Average band power.
 [[nodiscard]] NUMKIT_SIGNAL_API Value bandpower(const Value &x, const Value &arg2 = Value(), const Value &arg3 = Value(), const Value &arg4 = Value(), keel::Allocator *mr = nullptr);
 
-/// @brief Mean normalized or Hz frequency (`meanfreq(x[, fs_or_f[, freqrange[, opt]]])`).
+/// @brief Mean normalized or Hz frequency (`[freq, power] = meanfreq(x[, fs_or_f[, freqrange[, opt]]])`).
+/// @param x            Input signal or PSD estimate.
+/// @param arg2         Optional sample rate or frequency vector.
+/// @param arg3         Optional frequency range or `'psd'`.
+/// @param arg4         Optional `'psd'` flag.
+/// @param outs         Output slice `[freq[, power]]`.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_SIGNAL_API void meanfreq(const Value &x, const Value &arg2, const Value &arg3, const Value &arg4, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+
+/// @overload
 /// @param x            Input signal or PSD estimate.
 /// @param arg2         Optional sample rate or frequency vector.
 /// @param arg3         Optional frequency range or `'psd'`.
 /// @param arg4         Optional `'psd'` flag.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             Mean frequency.
-[[nodiscard]] NUMKIT_SIGNAL_API Value meanfreq(const Value &x, const Value &arg2 = Value(), const Value &arg3 = Value(), const Value &arg4 = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] inline Value meanfreq(const Value &x, const Value &arg2 = Value(), const Value &arg3 = Value(), const Value &arg4 = Value(), keel::Allocator *mr = nullptr) { Value o; meanfreq(x, arg2, arg3, arg4, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
-/// @brief Median normalized or Hz frequency (`medfreq(x[, fs_or_f[, freqrange[, opt]]])`).
+/// @brief Typed multi-output @ref meanfreq.
+/// @tparam N            Number of outputs (`N == 2u`).
+/// @param x            Input signal or PSD estimate.
+/// @param arg2         Optional sample rate or frequency vector.
+/// @param arg3         Optional frequency range or `'psd'`.
+/// @param arg4         Optional `'psd'` flag.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+/// @return             Structured tuple `[freq, power]`.
+template <keel::usize N> requires (N == 2u) [[nodiscard]] inline ValueOut<N> meanfreq(const Value &x, const Value &arg2 = Value(), const Value &arg3 = Value(), const Value &arg4 = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; meanfreq(x, arg2, arg3, arg4, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
+
+/// @brief Median normalized or Hz frequency (`[freq, power] = medfreq(x[, fs_or_f[, freqrange[, opt]]])`).
+/// @param x            Input signal or PSD estimate.
+/// @param arg2         Optional sample rate or frequency vector.
+/// @param arg3         Optional frequency range or `'psd'`.
+/// @param arg4         Optional `'psd'` flag.
+/// @param outs         Output slice `[freq[, power]]`.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_SIGNAL_API void medfreq(const Value &x, const Value &arg2, const Value &arg3, const Value &arg4, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+
+/// @overload
 /// @param x            Input signal or PSD estimate.
 /// @param arg2         Optional sample rate or frequency vector.
 /// @param arg3         Optional frequency range or `'psd'`.
 /// @param arg4         Optional `'psd'` flag.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             Median frequency.
-[[nodiscard]] NUMKIT_SIGNAL_API Value medfreq(const Value &x, const Value &arg2 = Value(), const Value &arg3 = Value(), const Value &arg4 = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] inline Value medfreq(const Value &x, const Value &arg2 = Value(), const Value &arg3 = Value(), const Value &arg4 = Value(), keel::Allocator *mr = nullptr) { Value o; medfreq(x, arg2, arg3, arg4, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
+
+/// @brief Typed multi-output @ref medfreq.
+/// @tparam N            Number of outputs (`N == 2u`).
+/// @param x            Input signal or PSD estimate.
+/// @param arg2         Optional sample rate or frequency vector.
+/// @param arg3         Optional frequency range or `'psd'`.
+/// @param arg4         Optional `'psd'` flag.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+/// @return             Structured tuple `[freq, power]`.
+template <keel::usize N> requires (N == 2u) [[nodiscard]] inline ValueOut<N> medfreq(const Value &x, const Value &arg2 = Value(), const Value &arg3 = Value(), const Value &arg4 = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; medfreq(x, arg2, arg3, arg4, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief Equivalent noise bandwidth (`enbw(win[, fs])`).
 /// @param win          Window vector.
@@ -2293,18 +2331,39 @@ NUMKIT_SIGNAL_API void obw(const Value &x, keel::ArrayRef<Value> opts, keel::Mut
 /// @param x            Input signal or PSD estimate.
 /// @param opts         Trailing optional positional or Name-Value arguments.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
-/// @return             Structured tuple `Output slice `[bw[, flo[, fhi[, power]]]]`.`.
+/// @return             Structured tuple `[bw[, flo[, fhi[, power]]]]`.
 template <keel::usize N> requires (N >= 2u && N <= 4u) [[nodiscard]] inline ValueOut<N> obw(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; obw(x, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
-/// @brief 3-dB power bandwidth (`powerbw(x[, fs_or_f[, ...]])`).
+/// @brief 3-dB power bandwidth (`[bw, flo, fhi, power] = powerbw(x[, fs_or_f[, ...]])`).
 /// @param x            Input signal or PSD estimate.
 /// @param arg2         Optional sample rate or frequency vector.
 /// @param arg3         Optional frequency range or `'psd'`.
-/// @param arg4         Optional reference level.
+/// @param arg4         Optional reference level or dB drop.
+/// @param arg5         Optional trailing option.
+/// @param outs         Output slice `[bw[, flo[, fhi[, power]]]]`.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_SIGNAL_API void powerbw(const Value &x, const Value &arg2, const Value &arg3, const Value &arg4, const Value &arg5, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+
+/// @overload
+/// @param x            Input signal or PSD estimate.
+/// @param arg2         Optional sample rate or frequency vector.
+/// @param arg3         Optional frequency range or `'psd'`.
+/// @param arg4         Optional reference level or dB drop.
 /// @param arg5         Optional trailing option.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             Half-power bandwidth.
-[[nodiscard]] NUMKIT_SIGNAL_API Value powerbw(const Value &x, const Value &arg2 = Value(), const Value &arg3 = Value(), const Value &arg4 = Value(), const Value &arg5 = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] inline Value powerbw(const Value &x, const Value &arg2 = Value(), const Value &arg3 = Value(), const Value &arg4 = Value(), const Value &arg5 = Value(), keel::Allocator *mr = nullptr) { Value o; powerbw(x, arg2, arg3, arg4, arg5, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
+
+/// @brief Typed multi-output @ref powerbw.
+/// @tparam N            Number of outputs (`N >= 2u && N <= 4u`).
+/// @param x            Input signal or PSD estimate.
+/// @param arg2         Optional sample rate or frequency vector.
+/// @param arg3         Optional frequency range or `'psd'`.
+/// @param arg4         Optional reference level or dB drop.
+/// @param arg5         Optional trailing option.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+/// @return             Structured tuple `[bw[, flo[, fhi[, power]]]]`.
+template <keel::usize N> requires (N >= 2u && N <= 4u) [[nodiscard]] inline ValueOut<N> powerbw(const Value &x, const Value &arg2 = Value(), const Value &arg3 = Value(), const Value &arg4 = Value(), const Value &arg5 = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; powerbw(x, arg2, arg3, arg4, arg5, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief Spectral crest factor (`spectralcrest(x, ...)`).
 /// @param x            Input signal or spectrum.
@@ -2341,36 +2400,101 @@ template <keel::usize N> requires (N >= 2u && N <= 4u) [[nodiscard]] inline Valu
 /// @return             Spectral skewness.
 [[nodiscard]] NUMKIT_SIGNAL_API Value spectralskewness(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
-/// @brief Signal-to-noise ratio in dB (`snr(x[, fs[, n[, ...]]])`).
+/// @brief Signal-to-noise ratio in dB (`[r, noisepow] = snr(x[, fs[, n[, ...]]])`).
 /// @param x            Time-domain signal or spectrum.
-/// @param fs           Optional sample rate.
-/// @param n            Optional harmonic count.
-/// @param opt4         Optional trailing flag.
+/// @param fs           Optional sample rate or frequency vector.
+/// @param n            Optional harmonic count or RBW.
+/// @param opt4         Optional trailing argument.
+/// @param opt5         Optional trailing flag.
+/// @param opt6         Optional trailing flag.
+/// @param outs         Output slice `[r[, noisepow]]`.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_SIGNAL_API void snr(const Value &x, const Value &fs, const Value &n, const Value &opt4, const Value &opt5, const Value &opt6, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+
+/// @overload
+/// @param x            Time-domain signal or spectrum.
+/// @param fs           Optional sample rate or frequency vector.
+/// @param n            Optional harmonic count or RBW.
+/// @param opt4         Optional trailing argument.
 /// @param opt5         Optional trailing flag.
 /// @param opt6         Optional trailing flag.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             SNR in dBc/dB.
-[[nodiscard]] NUMKIT_SIGNAL_API Value snr(const Value &x, const Value &fs = Value(), const Value &n = Value(), const Value &opt4 = Value(), const Value &opt5 = Value(), const Value &opt6 = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] inline Value snr(const Value &x, const Value &fs = Value(), const Value &n = Value(), const Value &opt4 = Value(), const Value &opt5 = Value(), const Value &opt6 = Value(), keel::Allocator *mr = nullptr) { Value o; snr(x, fs, n, opt4, opt5, opt6, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
-/// @brief Signal-to-noise-and-distortion ratio (`sinad(x[, fs[, freq[, opt]]])`).
+/// @brief Typed multi-output @ref snr.
+/// @tparam N            Number of outputs (`N == 2u`).
 /// @param x            Time-domain signal or spectrum.
-/// @param fs           Optional sample rate.
-/// @param arg3         Optional frequency or `'psd'`.
-/// @param arg4         Optional trailing option.
+/// @param fs           Optional sample rate or frequency vector.
+/// @param n            Optional harmonic count or RBW.
+/// @param opt4         Optional trailing argument.
+/// @param opt5         Optional trailing flag.
+/// @param opt6         Optional trailing flag.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+/// @return             Structured tuple `[r, noisepow]`.
+template <keel::usize N> requires (N == 2u) [[nodiscard]] inline ValueOut<N> snr(const Value &x, const Value &fs = Value(), const Value &n = Value(), const Value &opt4 = Value(), const Value &opt5 = Value(), const Value &opt6 = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; snr(x, fs, n, opt4, opt5, opt6, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
+
+/// @brief Signal-to-noise-and-distortion ratio (`[r, totdistpow] = sinad(x[, fs[, arg3[, opt]]])`).
+/// @param x            Time-domain signal or spectrum.
+/// @param fs           Optional sample rate or frequency vector.
+/// @param arg3         Optional RBW or `'psd'`.
+/// @param arg4         Optional `'power'` flag.
+/// @param outs         Output slice `[r[, totdistpow]]`.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_SIGNAL_API void sinad(const Value &x, const Value &fs, const Value &arg3, const Value &arg4, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+
+/// @overload
+/// @param x            Time-domain signal or spectrum.
+/// @param fs           Optional sample rate or frequency vector.
+/// @param arg3         Optional RBW or `'psd'`.
+/// @param arg4         Optional `'power'` flag.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             SINAD in dBc/dB.
-[[nodiscard]] NUMKIT_SIGNAL_API Value sinad(const Value &x, const Value &fs = Value(), const Value &arg3 = Value(), const Value &arg4 = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] inline Value sinad(const Value &x, const Value &fs = Value(), const Value &arg3 = Value(), const Value &arg4 = Value(), keel::Allocator *mr = nullptr) { Value o; sinad(x, fs, arg3, arg4, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
-/// @brief Total harmonic distortion in dB (`thd(x[, fs[, n[, ...]]])`).
+/// @brief Typed multi-output @ref sinad.
+/// @tparam N            Number of outputs (`N == 2u`).
 /// @param x            Time-domain signal or spectrum.
-/// @param fs           Optional sample rate.
-/// @param n            Optional number of harmonics.
-/// @param opt4         Optional trailing flag.
+/// @param fs           Optional sample rate or frequency vector.
+/// @param arg3         Optional RBW or `'psd'`.
+/// @param arg4         Optional `'power'` flag.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+/// @return             Structured tuple `[r, totdistpow]`.
+template <keel::usize N> requires (N == 2u) [[nodiscard]] inline ValueOut<N> sinad(const Value &x, const Value &fs = Value(), const Value &arg3 = Value(), const Value &arg4 = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; sinad(x, fs, arg3, arg4, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
+
+/// @brief Total harmonic distortion in dB (`[r, harmpow, harmfreq] = thd(x[, fs[, n[, ...]]])`).
+/// @param x            Time-domain signal or spectrum.
+/// @param fs           Optional sample rate or frequency vector.
+/// @param n            Optional number of harmonics or RBW.
+/// @param opt4         Optional trailing argument.
+/// @param opt5         Optional trailing flag.
+/// @param opt6         Optional trailing flag.
+/// @param outs         Output slice `[r[, harmpow[, harmfreq]]]`.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_SIGNAL_API void thd(const Value &x, const Value &fs, const Value &n, const Value &opt4, const Value &opt5, const Value &opt6, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+
+/// @overload
+/// @param x            Time-domain signal or spectrum.
+/// @param fs           Optional sample rate or frequency vector.
+/// @param n            Optional number of harmonics or RBW.
+/// @param opt4         Optional trailing argument.
 /// @param opt5         Optional trailing flag.
 /// @param opt6         Optional trailing flag.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             THD in dBc/dB.
-[[nodiscard]] NUMKIT_SIGNAL_API Value thd(const Value &x, const Value &fs = Value(), const Value &n = Value(), const Value &opt4 = Value(), const Value &opt5 = Value(), const Value &opt6 = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] inline Value thd(const Value &x, const Value &fs = Value(), const Value &n = Value(), const Value &opt4 = Value(), const Value &opt5 = Value(), const Value &opt6 = Value(), keel::Allocator *mr = nullptr) { Value o; thd(x, fs, n, opt4, opt5, opt6, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
+
+/// @brief Typed multi-output @ref thd.
+/// @tparam N            Number of outputs (`N >= 2u && N <= 3u`).
+/// @param x            Time-domain signal or spectrum.
+/// @param fs           Optional sample rate or frequency vector.
+/// @param n            Optional number of harmonics or RBW.
+/// @param opt4         Optional trailing argument.
+/// @param opt5         Optional trailing flag.
+/// @param opt6         Optional trailing flag.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+/// @return             Structured tuple `[r[, harmpow[, harmfreq]]]`.
+template <keel::usize N> requires (N >= 2u && N <= 3u) [[nodiscard]] inline ValueOut<N> thd(const Value &x, const Value &fs = Value(), const Value &n = Value(), const Value &opt4 = Value(), const Value &opt5 = Value(), const Value &opt6 = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; thd(x, fs, n, opt4, opt5, opt6, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief Spurious-free dynamic range (`[r, spurpow, spurfreq] = sfdr(x[, fs[, msd[, rbh]]])`).
 /// @param x            Input signal.

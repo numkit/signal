@@ -23,9 +23,12 @@ Value alignPadSignal(const Value &src, keel::usize leadPad, keel::usize finalLen
                       : Value::matrix(finalLen, 1u, ValueType::DOUBLE, mr);
     keel::f64 *dst = out.doubleDataMut();
     keel::fill(dst, dst + finalLen, 0.0);
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto sv = src.viewDouble(scratch);
-    keel::copy_n(sv.data(), sv.size(), dst + leadPad);
+    if (leadPad < finalLen && !src.isEmpty()) {
+        keel::ArenaTemp scratch = keel::get_scratch(mr);
+        auto sv = src.viewDouble(scratch);
+        const keel::usize copyN = keel::min(sv.size(), finalLen - leadPad);
+        keel::copy_n(sv.data(), copyN, dst + leadPad);
+    }
     return out;
 }
 
