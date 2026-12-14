@@ -2858,10 +2858,10 @@ NUMKIT_SIGNAL_API void levinson(const Value &r, const Value &n, keel::MutArrayRe
 template <keel::usize N> requires (N >= 2u && N <= 3u)
 [[nodiscard]] inline ValueOut<N> levinson(const Value &r, const Value &n = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; levinson(r, n, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
-/// @brief Reverse Levinson-Durbin recursion (`[r, u] = rlevinson(a, efinal)`).
+/// @brief Reverse Levinson-Durbin recursion (`[r, u, kr, e] = rlevinson(a, efinal)`).
 /// @param a            AR polynomial coefficients.
 /// @param efinal       Final prediction error variance.
-/// @param outs         Output slice `[r[, u]]`.
+/// @param outs         Output slice `[r[, u[, kr[, e]]]]`.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 NUMKIT_SIGNAL_API void rlevinson(const Value &a, const Value &efinal, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
@@ -2873,12 +2873,12 @@ NUMKIT_SIGNAL_API void rlevinson(const Value &a, const Value &efinal, keel::MutA
 [[nodiscard]] inline Value rlevinson(const Value &a, const Value &efinal, keel::Allocator *mr = nullptr) { Value o; rlevinson(a, efinal, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
 /// @brief Typed multi-output @ref rlevinson.
-/// @tparam N            Number of outputs (`N == 2u`).
+/// @tparam N            Number of outputs (`N >= 2u && N <= 4u`).
 /// @param a            AR polynomial coefficients.
 /// @param efinal       Final prediction error variance.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
-/// @return             Structured tuple `Output slice `[r[, u]]`.`.
-template <keel::usize N> requires (N == 2u)
+/// @return             Structured tuple `Output slice `[r[, u[, kr[, e]]]]`.`.
+template <keel::usize N> requires (N >= 2u && N <= 4u)
 [[nodiscard]] inline ValueOut<N> rlevinson(const Value &a, const Value &efinal, keel::Allocator *mr = nullptr) { Value outBuf_[N]; rlevinson(a, efinal, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief AR parameters via Yule-Walker method (`[a, e, k] = aryule(x, p)`).
@@ -2997,18 +2997,32 @@ NUMKIT_SIGNAL_API void ac2rc(const Value &r, keel::MutArrayRef<Value> outs, keel
 template <keel::usize N> requires (N == 2u)
 [[nodiscard]] inline ValueOut<N> ac2rc(const Value &r, keel::Allocator *mr = nullptr) { Value outBuf_[N]; ac2rc(r, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
-/// @brief Reflection coefficients via Schur algorithm (`schurrc(r)`).
+/// @brief Reflection coefficients via Schur algorithm (`[k, e] = schurrc(r)`).
+/// @param r            Autocorrelation sequence or matrix.
+/// @param outs         Output slice `[k[, e]]`.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_SIGNAL_API void schurrc(const Value &r, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+
+/// @overload
 /// @param r            Autocorrelation sequence or matrix.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             Reflection coefficients.
-[[nodiscard]] NUMKIT_SIGNAL_API Value schurrc(const Value &r, keel::Allocator *mr = nullptr);
+[[nodiscard]] inline Value schurrc(const Value &r, keel::Allocator *mr = nullptr) { Value o; schurrc(r, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
-/// @brief Reflection coefficients to autocorrelation (`rc2ac(k[, r0])`).
+/// @brief Typed multi-output @ref schurrc.
+/// @tparam N            Number of outputs (`N == 2u`).
+/// @param r            Autocorrelation sequence or matrix.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+/// @return             Structured tuple `Output slice `[k[, e]]`.`.
+template <keel::usize N> requires (N == 2u)
+[[nodiscard]] inline ValueOut<N> schurrc(const Value &r, keel::Allocator *mr = nullptr) { Value outBuf_[N]; schurrc(r, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
+
+/// @brief Reflection coefficients to autocorrelation (`rc2ac(k, r0)`).
 /// @param k            Reflection coefficients.
-/// @param r0           Optional zero-lag autocorrelation (`1` default).
+/// @param r0           Zero-lag autocorrelation.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             Autocorrelation sequence.
-[[nodiscard]] NUMKIT_SIGNAL_API Value rc2ac(const Value &k, const Value &r0 = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_SIGNAL_API Value rc2ac(const Value &k, const Value &r0, keel::Allocator *mr = nullptr);
 
 /// @brief Prediction polynomial to reflection coefficients (`[k, r0] = poly2rc(a[, efinal])`).
 /// @param a            Prediction polynomial.
@@ -3187,13 +3201,31 @@ NUMKIT_SIGNAL_API void stmcb(const Value &x, const Value &qOrU, const Value &p, 
 template <keel::usize N> requires (N == 2u)
 [[nodiscard]] inline ValueOut<N> stmcb(const Value &x, const Value &qOrU, const Value &p, const Value &arg4 = Value(), const Value &arg5 = Value(), const Value &arg6 = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; stmcb(x, qOrU, p, arg4, arg5, arg6, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
-/// @brief Autocorrelation data matrix (`corrmtx(x, m[, method])`).
+/// @brief Autocorrelation data matrix (`[X, R] = corrmtx(x, m[, method])`).
+/// @param x            Input signal vector.
+/// @param m            Model order.
+/// @param method       Optional `'autocorrelation'`, `'prewindowed'`, `'postwindowed'`, `'covariance'`, `'modified'`.
+/// @param outs         Output slice `[X[, R]]`.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_SIGNAL_API void corrmtx(const Value &x, const Value &m, const Value &method, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+
+/// @overload
 /// @param x            Input signal vector.
 /// @param m            Model order.
 /// @param method       Optional `'autocorrelation'`, `'prewindowed'`, `'postwindowed'`, `'covariance'`, `'modified'`.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             Data matrix `X`.
-[[nodiscard]] NUMKIT_SIGNAL_API Value corrmtx(const Value &x, const Value &m, const Value &method = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] inline Value corrmtx(const Value &x, const Value &m, const Value &method = Value(), keel::Allocator *mr = nullptr) { Value o; corrmtx(x, m, method, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
+
+/// @brief Typed multi-output @ref corrmtx.
+/// @tparam N            Number of outputs (`N == 2u`).
+/// @param x            Input signal vector.
+/// @param m            Model order.
+/// @param method       Optional `'autocorrelation'`, `'prewindowed'`, `'postwindowed'`, `'covariance'`, `'modified'`.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+/// @return             Structured tuple `Output slice `[X[, R]]`.`.
+template <keel::usize N> requires (N == 2u)
+[[nodiscard]] inline ValueOut<N> corrmtx(const Value &x, const Value &m, const Value &method = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; corrmtx(x, m, method, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief Prediction polynomial to line spectral frequencies (`poly2lsf(a)`).
 /// @param a            Minimum-phase prediction polynomial.

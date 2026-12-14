@@ -7,6 +7,7 @@
 #include <keel/arena.h>
 #include <keel/array.h>
 #include <keel/core.h>
+#include <keel/format.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
 #include <stem/signal.h>
@@ -15,20 +16,44 @@ namespace numkit::signal {
 
 namespace {
 
-template <typename Fn>
-void runArLevinsonMethod(const Value &x, const Value &pVal, keel::MutArrayRef<Value> outs,
-                         const char *fn, Fn &&kernel, keel::Allocator *mr)
+keel::i32 validateArOrder(const Value &x, const Value &pVal, const char *fn)
 {
-    argcheck::checkNargout(outs.size(), 3u, fn);
-    const keel::i32 p = argcheck::expectedInteger(argcheck::expectedReal(pVal, 2, "p", fn), 2, "p", fn);
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
-    auto resOpt = kernel(xv, p, scratch.allocator());
-    const stem::signal::LevinsonResult res =
-        resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::LevinsonResult(scratch.allocator());
+    const bool isMat = (x.dims().rows() > 1u && x.dims().cols() > 1u);
+    const keel::usize sigLen = isMat ? x.dims().rows() : x.numel();
+    const keel::i32 p = argcheck::expectedPositiveInteger(
+        argcheck::expectedReal(pVal, 2, "p", fn), 2, "p", fn);
+    if (keel::as<keel::usize>(p) >= sigLen)
+        throw Error(keel::format("{}: order p must be strictly less than signal length", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:orderTooLarge", fn));
+    return p;
+}
+
+template <typename ResT>
+void emitLevinsonOuts(const ResT &res, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+{
     outs[0] = Value::fromRow(res.a.as_ref(), mr);
     if (outs.size() > 1u) outs[1] = Value::scalar(res.e, mr);
     if (outs.size() > 2u) outs[2] = Value::fromCol(res.k.as_ref(), mr);
+}
+
+template <typename T, typename ResT>
+void emitRlevinsonOuts(const ResT &res, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+{
+    outs[0] = Value::fromCol(res.r.as_ref(), mr);
+    if (outs.size() > 1u) {
+        const keel::usize dim = res.r.size();
+        if constexpr (keel::IsSame<T, keel::c64>) {
+            Value uMat = Value::complexMatrix(dim, dim, mr);
+            keel::copy_n(res.u.data(), dim * dim, uMat.complexDataMut());
+            outs[1] = keel::move(uMat);
+        } else {
+            Value uMat = Value::matrix(dim, dim, ValueType::DOUBLE, mr);
+            keel::copy_n(res.u.data(), dim * dim, uMat.doubleDataMut());
+            outs[1] = keel::move(uMat);
+        }
+    }
+    if (outs.size() > 2u) outs[2] = Value::fromCol(res.k.as_ref(), mr);
+    if (outs.size() > 3u) outs[3] = Value::fromRow(res.e.as_ref(), mr);
 }
 
 } // namespace
@@ -40,52 +65,149 @@ void levinson(const Value &r, const Value &nVal, keel::MutArrayRef<Value> outs, 
         ? argcheck::expectedInteger(argcheck::expectedReal(nVal, 2, "n", "levinson"), 2, "n", "levinson")
         : -1;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
+    if (r.isComplex()) {
+        const auto rv = r.viewComplex(scratch);
+        auto resOpt = stem::signal::levinson(rv, n, scratch.allocator());
+        const stem::signal::LevinsonComplexResult res =
+            resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::LevinsonComplexResult(scratch.allocator());
+        emitLevinsonOuts(res, outs, mr);
+        return;
+    }
     const auto rv = r.viewDouble(scratch);
     auto resOpt = stem::signal::levinson(rv, n, scratch.allocator());
     const stem::signal::LevinsonResult res =
         resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::LevinsonResult(scratch.allocator());
-    outs[0] = Value::fromRow(res.a.as_ref(), mr);
-    if (outs.size() > 1u) outs[1] = Value::scalar(res.e, mr);
-    if (outs.size() > 2u) outs[2] = Value::fromCol(res.k.as_ref(), mr);
+    emitLevinsonOuts(res, outs, mr);
 }
 
 void rlevinson(const Value &a, const Value &efinalVal, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    argcheck::checkNargout(outs.size(), 2u, "rlevinson");
+    argcheck::checkNargout(outs.size(), 4u, "rlevinson");
     const keel::f64 efinal = argcheck::expectedReal(efinalVal, 2, "efinal", "rlevinson");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto av = a.viewDouble(scratch);
-    auto resOpt = stem::signal::rlevinson(av, efinal, scratch.allocator());
-    const stem::signal::RlevinsonResult res =
-        resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::RlevinsonResult(scratch.allocator());
-    outs[0] = Value::fromRow(res.r.as_ref(), mr);
-    if (outs.size() > 1u) outs[1] = Value::fromCol(res.k.as_ref(), mr);
+    if (a.isComplex()) {
+        auto resOpt = stem::signal::rlevinson(a.viewComplex(scratch), efinal, scratch.allocator());
+        if (!resOpt.is_ok())
+            throw Error("rlevinson: invalid AR polynomial", 0, 0, "rlevinson", "", "numkit:rlevinson:invalidInput");
+        emitRlevinsonOuts<keel::c64>(*resOpt, outs, mr);
+        return;
+    }
+    auto resOpt = stem::signal::rlevinson(a.viewDouble(scratch), efinal, scratch.allocator());
+    if (!resOpt.is_ok())
+        throw Error("rlevinson: invalid AR polynomial", 0, 0, "rlevinson", "", "numkit:rlevinson:invalidInput");
+    emitRlevinsonOuts<keel::f64>(*resOpt, outs, mr);
 }
 
-void aryule(const Value &x, const Value &p, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+void aryule(const Value &x, const Value &pVal, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    runArLevinsonMethod(x, p, outs, "aryule",
-                        [](keel::ArrayRef<keel::f64> xv, keel::i32 ord, keel::Allocator *a) {
-                            return stem::signal::aryule(xv, ord, a);
-                        }, mr);
+    argcheck::checkNargout(outs.size(), 3u, "aryule");
+    const keel::i32 p = validateArOrder(x, pVal, "aryule");
+    const keel::usize rows = x.dims().rows();
+    const keel::usize cols = x.dims().cols();
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const auto xv = x.viewDouble(scratch);
+    if (rows > 1u && cols > 1u) {
+        const keel::usize up = keel::as<keel::usize>(p);
+        Value aOut = Value::matrix(cols, up + 1u, ValueType::DOUBLE, mr);
+        Value eOut = (outs.size() > 1u) ? Value::matrix(1u, cols, ValueType::DOUBLE, mr) : Value();
+        Value kOut = (outs.size() > 2u) ? Value::matrix(up, cols, ValueType::DOUBLE, mr) : Value();
+        keel::discard(stem::signal::aryule_cols(
+            keel::MatRef<keel::f64>(xv, rows, cols), p,
+            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(aOut.doubleDataMut(), cols * (up + 1u)), cols, up + 1u),
+            (outs.size() > 1u) ? keel::MutArrayRef<keel::f64>(eOut.doubleDataMut(), cols) : keel::MutArrayRef<keel::f64>{},
+            (outs.size() > 2u) ? keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(kOut.doubleDataMut(), up * cols), up, cols)
+                               : keel::MutMatRef<keel::f64>{},
+            scratch.allocator()));
+        outs[0] = keel::move(aOut);
+        if (outs.size() > 1u) outs[1] = keel::move(eOut);
+        if (outs.size() > 2u) outs[2] = keel::move(kOut);
+        return;
+    }
+    auto resOpt = stem::signal::aryule(xv, p, scratch.allocator());
+    const stem::signal::LevinsonResult res =
+        resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::LevinsonResult(scratch.allocator());
+    emitLevinsonOuts(res, outs, mr);
 }
 
-void arburg(const Value &x, const Value &p, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+void arburg(const Value &x, const Value &pVal, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    runArLevinsonMethod(x, p, outs, "arburg",
-                        [](keel::ArrayRef<keel::f64> xv, keel::i32 ord, keel::Allocator *a) {
-                            return stem::signal::arburg(xv, ord, a);
-                        }, mr);
+    argcheck::checkNargout(outs.size(), 3u, "arburg");
+    const keel::i32 p = validateArOrder(x, pVal, "arburg");
+    const keel::usize rows = x.dims().rows();
+    const keel::usize cols = x.dims().cols();
+    const bool isMat = (rows > 1u && cols > 1u);
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    if (isMat) {
+        const keel::usize up = keel::as<keel::usize>(p);
+        if (x.isComplex()) {
+            Value aOut = Value::complexMatrix(cols, up + 1u, mr);
+            Value eOut = (outs.size() > 1u) ? Value::matrix(1u, cols, ValueType::DOUBLE, mr) : Value();
+            Value kOut = (outs.size() > 2u) ? Value::complexMatrix(up, cols, mr) : Value();
+            keel::discard(stem::signal::arburg_cols(
+                keel::MatRef<keel::c64>(x.viewComplex(scratch), rows, cols), p,
+                keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(aOut.complexDataMut(), cols * (up + 1u)), cols, up + 1u),
+                (outs.size() > 1u) ? keel::MutArrayRef<keel::f64>(eOut.doubleDataMut(), cols) : keel::MutArrayRef<keel::f64>{},
+                (outs.size() > 2u) ? keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(kOut.complexDataMut(), up * cols), up, cols)
+                                   : keel::MutMatRef<keel::c64>{},
+                scratch.allocator()));
+            outs[0] = keel::move(aOut);
+            if (outs.size() > 1u) outs[1] = keel::move(eOut);
+            if (outs.size() > 2u) outs[2] = keel::move(kOut);
+            return;
+        }
+        Value aOut = Value::matrix(cols, up + 1u, ValueType::DOUBLE, mr);
+        Value eOut = (outs.size() > 1u) ? Value::matrix(1u, cols, ValueType::DOUBLE, mr) : Value();
+        Value kOut = (outs.size() > 2u) ? Value::matrix(up, cols, ValueType::DOUBLE, mr) : Value();
+        keel::discard(stem::signal::arburg_cols(
+            keel::MatRef<keel::f64>(x.viewDouble(scratch), rows, cols), p,
+            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(aOut.doubleDataMut(), cols * (up + 1u)), cols, up + 1u),
+            (outs.size() > 1u) ? keel::MutArrayRef<keel::f64>(eOut.doubleDataMut(), cols) : keel::MutArrayRef<keel::f64>{},
+            (outs.size() > 2u) ? keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(kOut.doubleDataMut(), up * cols), up, cols)
+                               : keel::MutMatRef<keel::f64>{},
+            scratch.allocator()));
+        outs[0] = keel::move(aOut);
+        if (outs.size() > 1u) outs[1] = keel::move(eOut);
+        if (outs.size() > 2u) outs[2] = keel::move(kOut);
+        return;
+    }
+    if (x.isComplex()) {
+        auto resOpt = stem::signal::arburg(x.viewComplex(scratch), p, scratch.allocator());
+        const stem::signal::LevinsonComplexResult res =
+            resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::LevinsonComplexResult(scratch.allocator());
+        emitLevinsonOuts(res, outs, mr);
+        return;
+    }
+    auto resOpt = stem::signal::arburg(x.viewDouble(scratch), p, scratch.allocator());
+    const stem::signal::LevinsonResult res =
+        resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::LevinsonResult(scratch.allocator());
+    emitLevinsonOuts(res, outs, mr);
 }
 
 void lpc(const Value &x, const Value &pVal, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     argcheck::checkNargout(outs.size(), 2u, "lpc");
+    const keel::usize rows = x.dims().rows();
+    const keel::usize cols = x.dims().cols();
+    const bool isMat = (rows > 1u && cols > 1u);
+    const keel::usize sigLen = isMat ? rows : x.numel();
     const keel::i32 p = (!pVal.isUnset() && !pVal.isEmpty())
         ? keel::as<keel::i32>(argcheck::roundLength(pVal, 2, "p", "lpc"))
-        : keel::as<keel::i32>(x.numel() > 0u ? (x.numel() - 1u) : 0u);
+        : keel::as<keel::i32>(sigLen > 0u ? (sigLen - 1u) : 0u);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto xv = x.viewDouble(scratch);
+    if (isMat) {
+        const keel::usize up = keel::as<keel::usize>(p);
+        Value aOut = Value::matrix(cols, up + 1u, ValueType::DOUBLE, mr);
+        Value gOut = (outs.size() > 1u) ? Value::matrix(cols, 1u, ValueType::DOUBLE, mr) : Value();
+        keel::discard(stem::signal::aryule_cols(
+            keel::MatRef<keel::f64>(xv, rows, cols), p,
+            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(aOut.doubleDataMut(), cols * (up + 1u)), cols, up + 1u),
+            (outs.size() > 1u) ? keel::MutArrayRef<keel::f64>(gOut.doubleDataMut(), cols) : keel::MutArrayRef<keel::f64>{},
+            {}, scratch.allocator()));
+        outs[0] = keel::move(aOut);
+        if (outs.size() > 1u) outs[1] = keel::move(gOut);
+        return;
+    }
     auto resOpt = stem::signal::aryule(xv, p, scratch.allocator());
     const stem::signal::LevinsonResult res =
         resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::LevinsonResult(scratch.allocator());
@@ -119,36 +241,78 @@ void ac2rc(const Value &r, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     argcheck::checkNargout(outs.size(), 2u, "ac2rc");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const keel::usize rows = r.dims().rows();
+    const keel::usize cols = r.dims().cols();
+    const keel::i32 p = keel::max(keel::as<keel::i32>(r.numel()) - 1, keel::i32{0});
+    if (r.isComplex()) {
+        const auto rv = r.viewComplex(scratch);
+        auto resOpt = stem::signal::levinson(rv, p, scratch.allocator());
+        const stem::signal::LevinsonComplexResult res =
+            resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::LevinsonComplexResult(scratch.allocator());
+        outs[0] = Value::fromCol(res.k.as_ref(), mr);
+        if (outs.size() > 1u) {
+            Value r0 = Value::complexMatrix(cols, 1u, mr);
+            stem::signal::copy_row0(keel::MatRef<keel::c64>(rv, rows, cols),
+                                    keel::MutArrayRef<keel::c64>(r0.complexDataMut(), cols));
+            outs[1] = keel::move(r0);
+        }
+        return;
+    }
     const auto rv = r.viewDouble(scratch);
-    const keel::i32 p = keel::max(keel::as<keel::i32>(rv.size()) - 1, keel::i32{0});
     auto resOpt = stem::signal::levinson(rv, p, scratch.allocator());
     const stem::signal::LevinsonResult res =
         resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::LevinsonResult(scratch.allocator());
     outs[0] = Value::fromCol(res.k.as_ref(), mr);
-    if (outs.size() > 1u) outs[1] = Value::scalar(rv.empty() ? 0.0 : rv[0], mr);
+    if (outs.size() > 1u) {
+        Value r0 = Value::matrix(cols, 1u, ValueType::DOUBLE, mr);
+        stem::signal::copy_row0(keel::MatRef<keel::f64>(rv, rows, cols),
+                                keel::MutArrayRef<keel::f64>(r0.doubleDataMut(), cols));
+        outs[1] = keel::move(r0);
+    }
 }
 
-Value schurrc(const Value &r, keel::Allocator *mr)
+void schurrc(const Value &r, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
+    argcheck::checkNargout(outs.size(), 2u, "schurrc");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto rv = r.viewDouble(scratch);
+    const keel::usize rows = r.dims().rows();
+    const keel::usize cols = r.dims().cols();
+    if (rows > 1u && cols > 1u) {
+        const keel::usize kLen = (rows > 1u) ? (rows - 1u) : 0u;
+        Value kOut = Value::matrix(kLen, cols, ValueType::DOUBLE, mr);
+        Value eOut = (outs.size() > 1u) ? Value::matrix(cols, 1u, ValueType::DOUBLE, mr) : Value();
+        keel::discard(stem::signal::schurrc_cols(
+            keel::MatRef<keel::f64>(rv, rows, cols),
+            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(kOut.doubleDataMut(), kLen * cols), kLen, cols),
+            (outs.size() > 1u) ? keel::MutArrayRef<keel::f64>(eOut.doubleDataMut(), cols)
+                               : keel::MutArrayRef<keel::f64>{},
+            scratch.allocator()));
+        outs[0] = keel::move(kOut);
+        if (outs.size() > 1u) outs[1] = keel::move(eOut);
+        return;
+    }
     const keel::usize kLen = (rv.size() > 1u) ? (rv.size() - 1u) : 0u;
-    Value out = Value::matrix(kLen, 1u, ValueType::DOUBLE, mr);
+    Value kOut = Value::matrix(kLen, 1u, ValueType::DOUBLE, mr);
+    keel::f64 eVal = rv.empty() ? 0.0 : rv[0];
     if (kLen > 0u) {
         keel::discard(stem::signal::schurrc(
-            rv, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), kLen), scratch.allocator()));
+            rv, keel::MutArrayRef<keel::f64>(kOut.doubleDataMut(), kLen), &eVal, scratch.allocator()));
     }
-    return out;
+    outs[0] = keel::move(kOut);
+    if (outs.size() > 1u) outs[1] = Value::scalar(eVal, mr);
 }
 
 Value rc2ac(const Value &k, const Value &r0Val, keel::Allocator *mr)
 {
-    const keel::f64 r0 = (!r0Val.isUnset() && !r0Val.isEmpty())
-        ? argcheck::expectedReal(r0Val, 2, "r0", "rc2ac") : 1.0;
+    if (r0Val.isUnset() || r0Val.isEmpty())
+        throw Error("rc2ac: zero-lag autocorrelation r0 is required",
+                    0, 0, "rc2ac", "", "numkit:rc2ac:notEnoughInputs");
+    const keel::f64 r0 = argcheck::expectedReal(r0Val, 2, "r0", "rc2ac");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto kv = k.viewDouble(scratch);
     const keel::usize rLen = kv.size() + 1u;
-    Value out = Value::matrix(1u, rLen, ValueType::DOUBLE, mr);
+    Value out = Value::matrix(rLen, 1u, ValueType::DOUBLE, mr);
     keel::discard(stem::signal::rc2ac(
         kv, r0, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), rLen), scratch.allocator()));
     return out;
@@ -160,13 +324,29 @@ void poly2rc(const Value &a, const Value &efinalVal, keel::MutArrayRef<Value> ou
     const keel::f64 efinal = (!efinalVal.isUnset() && !efinalVal.isEmpty())
         ? argcheck::expectedReal(efinalVal, 2, "efinal", "poly2rc") : 0.0;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
+    if (a.isComplex()) {
+        const auto av = a.viewComplex(scratch);
+        const keel::usize kLen = (av.size() > 1u) ? (av.size() - 1u) : 0u;
+        Value kOut = Value::complexMatrix(kLen, 1u, mr);
+        const auto r0Res = stem::signal::poly2rc(
+            av, efinal, keel::MutArrayRef<keel::c64>(kOut.complexDataMut(), kLen), scratch.allocator());
+        if (!r0Res.is_ok())
+            throw Error("poly2rc: leading polynomial coefficient must be nonzero and finite",
+                        0, 0, "poly2rc", "", "numkit:poly2rc:zeroLeading");
+        outs[0] = keel::move(kOut);
+        if (outs.size() > 1u) outs[1] = Value::scalar(*r0Res, mr);
+        return;
+    }
     const auto av = a.viewDouble(scratch);
     const keel::usize kLen = (av.size() > 1u) ? (av.size() - 1u) : 0u;
     Value kOut = Value::matrix(kLen, 1u, ValueType::DOUBLE, mr);
     const auto r0Res = stem::signal::poly2rc(
         av, efinal, keel::MutArrayRef<keel::f64>(kOut.doubleDataMut(), kLen), scratch.allocator());
+    if (!r0Res.is_ok())
+        throw Error("poly2rc: leading polynomial coefficient must be nonzero and finite",
+                    0, 0, "poly2rc", "", "numkit:poly2rc:zeroLeading");
     outs[0] = keel::move(kOut);
-    if (outs.size() > 1u) outs[1] = Value::scalar(r0Res.value_or(efinal), mr);
+    if (outs.size() > 1u) outs[1] = Value::scalar(*r0Res, mr);
 }
 
 void rc2poly(const Value &k, const Value &r0Val, keel::MutArrayRef<Value> outs, keel::Allocator *mr)

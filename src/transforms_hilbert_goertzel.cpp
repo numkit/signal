@@ -33,8 +33,9 @@ Value hilbert(const Value &xr, const Value &nArg, keel::Allocator *mr)
     const keel::usize N = hasN ? nOpt : L;
     const Dims outDims = (dim < inDims.ndims()) ? inDims.withDim(dim, N) : inDims;
 
+    const bool wantSingle = (xr.type() == ValueType::SINGLE || xr.type() == ValueType::COMPLEX_SINGLE);
     if (outDims.numel() == 0u || L == 0u)
-        return Value::forDims(outDims, ValueType::DOUBLE, mr);
+        return numkit::narrowDoubleToSingleIf(Value::forDims(outDims, ValueType::DOUBLE, mr), wantSingle, mr);
 
     Value out = Value::forDims(outDims, ValueType::COMPLEX, mr);
     const keel::usize nSlices = outDims.numel() / N;
@@ -47,7 +48,7 @@ Value hilbert(const Value &xr, const Value &nArg, keel::Allocator *mr)
     }
     keel::discard(stem::signal::hilbert_slices(realAll.as_ref(), L, N, nSlices,
                                        {out.complexDataMut(), out.numel()}, scratch.allocator()));
-    return out;
+    return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
 }
 
 void envelope(const Value &x, const Value &flArg, const Value &methodArg,
@@ -106,30 +107,35 @@ void envelope(const Value &x, const Value &flArg, const Value &methodArg,
 
 Value goertzel(const Value &x, const Value &indArg, const Value &dimArg, keel::Allocator *mr)
 {
-    keel::unused(dimArg);
     argcheck::requireFloat(x, "goertzel");
-    const keel::usize n = x.numel();
+    const keel::i32 dimVal = (dimArg.isUnset() || dimArg.isEmpty())
+        ? x.dims().firstNonSingletonDim()
+        : argcheck::dimArg(dimArg, "goertzel");
+    const auto ext = numkit::bnoExtentForDim(x.dims(), dimVal);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
 
     Value ind = Value();
     if (indArg.isUnset() || indArg.isEmpty()) {
-        ind = Value::matrix(x.dims().rows(), x.dims().cols(), ValueType::DOUBLE, scratch.allocator());
-        stem::signal::iota_1based({ind.doubleDataMut(), n});
+        ind = Value::matrix(1u, ext.N, ValueType::DOUBLE, scratch.allocator());
+        stem::signal::iota_1based({ind.doubleDataMut(), ext.N});
     } else {
         argcheck::requireNumericOrLogical(indArg, "goertzel", "ind", 2);
         ind = indArg;
     }
 
     const keel::usize m = ind.numel();
-    auto r = Value::complexMatrix(ind.dims().rows(), ind.dims().cols(), mr);
-    if (n == 0u || m == 0u) return r;
+    const Dims outDims = x.dims().withDim(dimVal - 1, m);
+    Value r = Value::forDims(outDims, ValueType::COMPLEX, mr);
+    if (ext.N == 0u || m == 0u || outDims.numel() == 0u) return r;
 
     auto id = ind.viewDouble(scratch);
-    keel::MutArrayRef<keel::c64> od(r.complexDataMut(), m);
+    keel::MutArrayRef<keel::c64> od(r.complexDataMut(), r.numel());
     if (x.isComplex()) {
-        keel::discard(stem::signal::goertzel(x.viewComplex(scratch), id, od));
+        keel::discard(stem::signal::goertzel_bno(
+            x.viewComplex(scratch), ext.B, ext.N, ext.O, id, od, scratch.allocator()));
     } else {
-        keel::discard(stem::signal::goertzel(x.viewDouble(scratch), id, od));
+        keel::discard(stem::signal::goertzel_bno(
+            x.viewDouble(scratch), ext.B, ext.N, ext.O, id, od, scratch.allocator()));
     }
     return r;
 }

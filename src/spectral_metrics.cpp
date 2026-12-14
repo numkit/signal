@@ -154,10 +154,19 @@ Value medfreq(const Value &x, const Value &arg2, const Value &arg3, const Value 
 
 Value enbw(const Value &win, const Value &fs, keel::Allocator *mr)
 {
+    keel::f64 fsVal = 0.0;
+    if (!fs.isUnset() && !fs.isEmpty()) {
+        fsVal = argcheck::expectedReal(fs, 2, "fs", "enbw");
+        if (!keel::is_finite(fsVal) || fsVal <= 0.0)
+            throw Error("enbw: sampling frequency fs must be positive and finite",
+                        0, 0, "enbw", "", "numkit:enbw:badFs");
+    }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto wv = win.viewDouble(scratch);
-    const keel::f64 out = stem::signal::enbw(wv, fsScalarOr(fs, 0.0)).value_or(0.0);
-    return Value::scalar(out, mr);
+    const auto res = stem::signal::enbw(wv, fsVal);
+    if (!res.is_ok())
+        throw Error("enbw: invalid arguments", 0, 0, "enbw", "", "numkit:enbw:badArgs");
+    return Value::scalar(*res, mr);
 }
 
 void obw(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs,

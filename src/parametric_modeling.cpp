@@ -17,25 +17,43 @@ namespace numkit::signal {
 namespace {
 
 template <typename Fn>
-Value mapParamVector(const Value &in, Fn &&kernel, keel::Allocator *mr)
+Value mapParamVector(const Value &in, const char *fn, Fn &&kernel, keel::Allocator *mr)
 {
+    if (in.isComplex())
+        throw Error(keel::format("{}: input must be real", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:complexUnsupported", fn));
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto v = in.viewDouble(scratch);
-    Value out = Value::matrix(v.size(), 1u, ValueType::DOUBLE, mr);
-    if (!v.empty())
-        keel::discard(kernel(v, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), v.size())));
+    Value out = Value::forDims(in.dims(), ValueType::DOUBLE, mr);
+    if (!v.empty()) {
+        const keel::Error err = kernel(v, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), v.size()));
+        if (!err.is_ok())
+            throw Error(keel::format("{}: reflection coefficients must satisfy |k| < 1", fn),
+                        0, 0, fn, "", keel::format("numkit:{}:invalidRange", fn));
+    }
     return out;
 }
 
-template <typename Fn>
+template <typename RealFn, typename CplxFn>
 void runArCovMethod(const Value &x, const Value &pVal, keel::MutArrayRef<Value> outs,
-                    const char *fn, Fn &&kernel, keel::Allocator *mr)
+                    const char *fn, RealFn &&realKernel, CplxFn &&cplxKernel, keel::Allocator *mr)
 {
     argcheck::checkNargout(outs.size(), 2u, fn);
-    const keel::i32 p = argcheck::expectedInteger(argcheck::expectedReal(pVal, 2, "p", fn), 2, "p", fn);
+    const keel::i32 p = argcheck::expectedPositiveInteger(argcheck::expectedReal(pVal, 2, "p", fn), 2, "p", fn);
+    if (keel::as<keel::usize>(p) >= x.numel())
+        throw Error(keel::format("{}: order p must be strictly less than signal length", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:orderTooLarge", fn));
     keel::ArenaTemp scratch = keel::get_scratch(mr);
+    if (x.isComplex()) {
+        auto resOpt = cplxKernel(x.viewComplex(scratch), p, scratch.allocator());
+        const stem::signal::ArComplexResult res =
+            resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::ArComplexResult(scratch.allocator());
+        outs[0] = Value::fromRow(res.a.as_ref(), mr);
+        if (outs.size() > 1u) outs[1] = Value::scalar(res.e, mr);
+        return;
+    }
     const auto xv = x.viewDouble(scratch);
-    auto resOpt = kernel(xv, p, scratch.allocator());
+    auto resOpt = realKernel(xv, p, scratch.allocator());
     const stem::signal::ArResult res =
         resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::ArResult(scratch.allocator());
     outs[0] = Value::fromRow(res.a.as_ref(), mr);
@@ -173,28 +191,31 @@ void runStmcbCore(const Value &y, const Value &x, keel::i32 nb, keel::i32 na,
 
 Value is2rc(const Value &invSin, keel::Allocator *mr)
 {
-    return mapParamVector(invSin, stem::signal::is2rc, mr);
+    return mapParamVector(invSin, "is2rc", stem::signal::is2rc, mr);
 }
 
 Value rc2is(const Value &k, keel::Allocator *mr)
 {
-    return mapParamVector(k, stem::signal::rc2is, mr);
+    return mapParamVector(k, "rc2is", stem::signal::rc2is, mr);
 }
 
 Value lar2rc(const Value &g, keel::Allocator *mr)
 {
-    return mapParamVector(g, stem::signal::lar2rc, mr);
+    return mapParamVector(g, "lar2rc", stem::signal::lar2rc, mr);
 }
 
 Value rc2lar(const Value &k, keel::Allocator *mr)
 {
-    return mapParamVector(k, stem::signal::rc2lar, mr);
+    return mapParamVector(k, "rc2lar", stem::signal::rc2lar, mr);
 }
 
 void arcov(const Value &x, const Value &p, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     runArCovMethod(x, p, outs, "arcov",
                    [](keel::ArrayRef<keel::f64> xv, keel::i32 ord, keel::Allocator *a) {
+                       return stem::signal::arcov(xv, ord, a);
+                   },
+                   [](keel::ArrayRef<keel::c64> xv, keel::i32 ord, keel::Allocator *a) {
                        return stem::signal::arcov(xv, ord, a);
                    }, mr);
 }
@@ -203,6 +224,9 @@ void armcov(const Value &x, const Value &p, keel::MutArrayRef<Value> outs, keel:
 {
     runArCovMethod(x, p, outs, "armcov",
                    [](keel::ArrayRef<keel::f64> xv, keel::i32 ord, keel::Allocator *a) {
+                       return stem::signal::armcov(xv, ord, a);
+                   },
+                   [](keel::ArrayRef<keel::c64> xv, keel::i32 ord, keel::Allocator *a) {
                        return stem::signal::armcov(xv, ord, a);
                    }, mr);
 }
@@ -248,44 +272,95 @@ void stmcb(const Value &x, const Value &qOrU, const Value &p, const Value &arg4,
     runStmcbCore(x, Value(), nb, na, niter, arg5, outs, mr);
 }
 
-Value corrmtx(const Value &x, const Value &mVal, const Value &method, keel::Allocator *mr)
+void corrmtx(const Value &x, const Value &mVal, const Value &method,
+             keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    keel::unused(method);
-    const keel::i32 m = argcheck::expectedPositiveInteger(
-        argcheck::expectedReal(mVal, 2, "m", "corrmtx"), 2, "m", "corrmtx");
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
-    const keel::usize rows = xv.size() + keel::as<keel::usize>(m);
-    const keel::usize cols = keel::as<keel::usize>(m + 1);
-    Value X = Value::matrix(rows, cols, ValueType::DOUBLE, mr);
-    if (rows > 0u && cols > 0u) {
-        keel::discard(stem::signal::corrmtx(
-            xv, m, keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(X.doubleDataMut(), rows * cols), rows, cols)));
+    argcheck::checkNargout(outs.size(), 2u, "corrmtx");
+    const keel::f64 mReal = argcheck::expectedReal(mVal, 2, "m", "corrmtx");
+    argcheck::expectedNonNegative(mReal, 2, "m", "corrmtx");
+    const keel::i32 m = argcheck::expectedInteger(mReal, 2, "m", "corrmtx");
+
+    stem::signal::CorrmtxMethod meth = stem::signal::CorrmtxMethod::Autocorrelation;
+    if (!method.isUnset() && !method.isEmpty()) {
+        if (!method.isText() || method.asStringRef().empty())
+            throw Error("corrmtx: method must be a valid option string",
+                        0, 0, "corrmtx", "", "numkit:corrmtx:invalidMethod");
+        static const keel::StringRef kMethods[5] = {
+            "autocorrelation", "prewindowed", "postwindowed", "covariance", "modified"
+        };
+        const keel::i32 idx = argcheck::matchStringChoice(method, keel::ArrayRef<keel::StringRef>(kMethods, 5u));
+        if (idx < 0)
+            throw Error(keel::format("corrmtx: unknown method '{}'", method.asStringRef()),
+                        0, 0, "corrmtx", "", "numkit:corrmtx:invalidMethod");
+        meth = static_cast<stem::signal::CorrmtxMethod>(idx);
     }
-    return X;
+
+    const keel::usize rows = stem::signal::corrmtx_rows(x.numel(), m, meth);
+    const keel::usize cols = keel::as<keel::usize>(m + 1);
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    if (x.isComplex()) {
+        Value X = Value::complexMatrix(rows, cols, mr);
+        Value R = (outs.size() > 1u) ? Value::complexMatrix(cols, cols, mr) : Value();
+        const keel::Error err = stem::signal::corrmtx(
+            x.viewComplex(scratch), m, meth,
+            keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(X.complexDataMut(), rows * cols), rows, cols),
+            (outs.size() > 1u)
+                ? keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(R.complexDataMut(), cols * cols), cols, cols)
+                : keel::MutMatRef<keel::c64>{});
+        if (!err.is_ok())
+            throw Error("corrmtx: model order m must be less than signal length",
+                        0, 0, "corrmtx", "", "numkit:corrmtx:badOrder");
+        outs[0] = keel::move(X);
+        if (outs.size() > 1u) outs[1] = keel::move(R);
+        return;
+    }
+
+    Value X = Value::matrix(rows, cols, ValueType::DOUBLE, mr);
+    Value R = (outs.size() > 1u) ? Value::matrix(cols, cols, ValueType::DOUBLE, mr) : Value();
+    const keel::Error err = stem::signal::corrmtx(
+        x.viewDouble(scratch), m, meth,
+        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(X.doubleDataMut(), rows * cols), rows, cols),
+        (outs.size() > 1u)
+            ? keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(R.doubleDataMut(), cols * cols), cols, cols)
+            : keel::MutMatRef<keel::f64>{});
+    if (!err.is_ok())
+        throw Error("corrmtx: model order m must be less than signal length",
+                    0, 0, "corrmtx", "", "numkit:corrmtx:badOrder");
+    outs[0] = keel::move(X);
+    if (outs.size() > 1u) outs[1] = keel::move(R);
 }
 
 Value poly2lsf(const Value &a, keel::Allocator *mr)
 {
+    if (a.isComplex())
+        throw Error("poly2lsf: input polynomial must be real",
+                    0, 0, "poly2lsf", "", "numkit:poly2lsf:complexUnsupported");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto av = a.viewDouble(scratch);
     const keel::usize lsfLen = (av.size() > 1u) ? (av.size() - 1u) : 0u;
     Value out = Value::matrix(lsfLen, 1u, ValueType::DOUBLE, mr);
-    if (lsfLen > 0u) {
-        keel::discard(stem::signal::poly2lsf(
-            av, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), lsfLen), scratch.allocator()));
-    }
+    const keel::Error err = stem::signal::poly2lsf(
+        av, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), lsfLen), scratch.allocator());
+    if (!err.is_ok())
+        throw Error("poly2lsf: input polynomial must be minimum-phase with roots inside unit circle",
+                    0, 0, "poly2lsf", "", "numkit:poly2lsf:unstablePoly");
     return out;
 }
 
 Value lsf2poly(const Value &lsf, keel::Allocator *mr)
 {
+    if (lsf.isComplex())
+        throw Error("lsf2poly: input line spectral frequencies must be real",
+                    0, 0, "lsf2poly", "", "numkit:lsf2poly:complexUnsupported");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto lv = lsf.viewDouble(scratch);
     const keel::usize aLen = lv.size() + 1u;
     Value out = Value::matrix(1u, aLen, ValueType::DOUBLE, mr);
-    keel::discard(stem::signal::lsf2poly(
-        lv, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), aLen), scratch.allocator()));
+    const keel::Error err = stem::signal::lsf2poly(
+        lv, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), aLen), scratch.allocator());
+    if (!err.is_ok())
+        throw Error("lsf2poly: line spectral frequencies must be finite and within [0, pi]",
+                    0, 0, "lsf2poly", "", "numkit:lsf2poly:outOfRange");
     return out;
 }
 

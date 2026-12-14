@@ -9,6 +9,8 @@
 #include <keel/core.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
+#include <numkit/value/coercions.hpp>
+#include <numkit/value/slice_iter.hpp>
 #include <stem/signal.h>
 
 namespace numkit::signal {
@@ -33,53 +35,74 @@ Value dftmtx(const Value &nArg, keel::Allocator *mr)
     auto out = Value::complexMatrix(n, n, mr);
     keel::discard(stem::signal::dftmtx(
         keel::MutMatRef<keel::c64>({out.complexDataMut(), n * n}, n, n)));
-    return out;
+    return numkit::narrowComplexIfReal(out, mr);
 }
 
 void bitrevorder(const Value &x, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     argcheck::requireNumericOrLogical(x, "bitrevorder");
-    const keel::usize n = x.numel();
-    if (n == 0u || !keel::is_power_of_two(n))
+    const keel::i32 dim0 = x.dims().firstNonSingletonDim() - 1;
+    const keel::usize nSlice = (dim0 < x.dims().ndim()) ? x.dims().dim(dim0) : 0u;
+    if (nSlice == 0u || !keel::is_power_of_two(nSlice))
         throw Error("bitrevorder: input length must be a power of two",
                     0, 0, "bitrevorder", "", "numkit:bitrevorder:badLength");
 
-    const bool isRow = (x.dims().rows() == 1u);
-    const Dims outDims(isRow ? 1u : n, isRow ? n : 1u);
     Value y = Value::transformByElemWidthToDims(
-        x, outDims, mr, []<class Elem>(keel::ArrayRef<Elem> in, keel::MutArrayRef<Elem> out) {
-            keel::discard(stem::signal::bitrevorder_elems(in, out));
+        x, x.dims(), mr, [nSlice]<class Elem>(keel::ArrayRef<Elem> in, keel::MutArrayRef<Elem> out) {
+            keel::discard(stem::signal::bitrevorder_slices(in, nSlice, out));
         });
 
     if (!outs.empty()) outs[0] = keel::move(y);
     if (outs.size() > 1u) {
-        Value idx = isRow ? Value::matrix(1u, n, ValueType::DOUBLE, mr)
-                          : Value::matrix(n, 1u, ValueType::DOUBLE, mr);
-        keel::discard(stem::signal::bitrev_indices_1based({idx.doubleDataMut(), n}));
+        const bool isRow = (x.dims().ndim() <= 2 && x.dims().rows() == 1u && x.dims().cols() > 1u);
+        Value idx = isRow ? Value::matrix(1u, nSlice, ValueType::DOUBLE, mr)
+                          : Value::matrix(nSlice, 1u, ValueType::DOUBLE, mr);
+        keel::discard(stem::signal::bitrev_indices_1based({idx.doubleDataMut(), nSlice}));
         outs[1] = keel::move(idx);
     }
 }
 
+namespace {
+
+template <typename KernelFn>
+Value runDstCommon(const Value &x, const Value &nArg, const char *fn, KernelFn &&kernel,
+                   keel::Allocator *mr)
+{
+    const bool hasN = !nArg.isUnset() && !nArg.isEmpty();
+    const keel::usize defN = (x.dims().rows() == 1u) ? x.dims().cols() : x.dims().rows();
+    keel::usize nOut = defN;
+    if (hasN) {
+        const keel::f64 nv = argcheck::expectedReal(nArg, 2, "n", fn);
+        argcheck::expectedNonNegative(nv, 2, "n", fn);
+        nOut = keel::as<keel::usize>(argcheck::expectedInteger(nv, 2, "n", fn));
+    }
+    return numkit::transformVecOrCols(
+        x, nOut, mr, [&](keel::usize, keel::ArrayRef<keel::f64> in, keel::MutArrayRef<keel::f64> out,
+                         keel::Allocator *) {
+            keel::discard(kernel(in, nOut, out));
+        });
+}
+
+} // namespace
+
 Value dst(const Value &x, const Value &nArg, keel::Allocator *mr)
 {
-    keel::unused(nArg);
-    const keel::usize n = x.numel();
-    auto out = Value::matrix(n, 1u, ValueType::DOUBLE, mr);
-    if (n == 0u) return out;
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    keel::discard(stem::signal::dst(x.viewDouble(scratch), {out.doubleDataMut(), n}));
-    return out;
+    return runDstCommon(
+        x, nArg, "dst",
+        [](keel::ArrayRef<keel::f64> in, keel::usize nOut, keel::MutArrayRef<keel::f64> out) {
+            return stem::signal::dst(in, nOut, out);
+        },
+        mr);
 }
 
 Value idst(const Value &y, const Value &nArg, keel::Allocator *mr)
 {
-    keel::unused(nArg);
-    const keel::usize n = y.numel();
-    auto out = Value::matrix(n, 1u, ValueType::DOUBLE, mr);
-    if (n == 0u) return out;
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    keel::discard(stem::signal::idst(y.viewDouble(scratch), {out.doubleDataMut(), n}));
-    return out;
+    return runDstCommon(
+        y, nArg, "idst",
+        [](keel::ArrayRef<keel::f64> in, keel::usize nOut, keel::MutArrayRef<keel::f64> out) {
+            return stem::signal::idst(in, nOut, out);
+        },
+        mr);
 }
 
 void rceps(const Value &x, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
@@ -108,14 +131,17 @@ void rceps(const Value &x, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 
 void cceps(const Value &x, const Value &ndArg, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    keel::unused(ndArg);
-    const keel::usize n = x.numel();
+    const bool hasN = !ndArg.isUnset() && !ndArg.isEmpty();
+    const keel::usize nOut = hasN
+        ? keel::as<keel::usize>(argcheck::expectedPositiveInteger(
+              argcheck::expectedReal(ndArg, 2, "n", "cceps"), 2, "n", "cceps"))
+        : x.numel();
     keel::f64 nd = 0.0;
-    Value out = cepRealLike(x, n, mr);
-    if (n > 0u) {
+    Value out = cepRealLike(x, nOut, mr);
+    if (nOut > 0u) {
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         const auto res = stem::signal::cceps(
-            x.viewDouble(scratch), {out.doubleDataMut(), n}, scratch.allocator());
+            x.viewDouble(scratch), nOut, {out.doubleDataMut(), nOut}, scratch.allocator());
         if (res.is_ok()) nd = *res;
     }
     if (!outs.empty()) outs[0] = keel::move(out);
