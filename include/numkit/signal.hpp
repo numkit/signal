@@ -3377,21 +3377,55 @@ template <keel::usize N> requires (N >= 2u && N <= 4u) [[nodiscard]] inline Valu
 /// @return             Decibel values.
 [[nodiscard]] NUMKIT_SIGNAL_API Value pow2db(const Value &y, keel::Allocator *mr = nullptr);
 
-/// @brief Estimate histogram state levels (`statelevels(x[, nbins[, method[, bounds]]])`).
+/// @brief Estimate histogram state levels (`[levels, hist, binlevels] = statelevels(x[, nbins[, method[, bounds]]])`).
+/// @param x            Bilevel waveform vector.
+/// @param nbins        Optional histogram bin count.
+/// @param method       Optional `'mode'` or `'mean'`.
+/// @param bounds       Optional two-element `[lo, hi]` bounds.
+/// @param outs         Output slice `[levels[, hist[, binlevels]]]`.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_SIGNAL_API void statelevels(const Value &x, const Value &nbins, const Value &method, const Value &bounds, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+
+/// @overload
 /// @param x            Bilevel waveform vector.
 /// @param nbins        Optional histogram bin count.
 /// @param method       Optional `'mode'` or `'mean'`.
 /// @param bounds       Optional two-element `[lo, hi]` bounds.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             Two-element `[low, high]` state levels.
-[[nodiscard]] NUMKIT_SIGNAL_API Value statelevels(const Value &x, const Value &nbins = Value(), const Value &method = Value(), const Value &bounds = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] inline Value statelevels(const Value &x, const Value &nbins = Value(), const Value &method = Value(), const Value &bounds = Value(), keel::Allocator *mr = nullptr) { Value o; statelevels(x, nbins, method, bounds, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
-/// @brief Mid-reference level crossing instants (`midcross(x, ...)`).
+/// @brief Typed multi-output @ref statelevels.
+/// @tparam N            Number of outputs (`N >= 2u && N <= 3u`).
+/// @param x            Bilevel waveform vector.
+/// @param nbins        Optional histogram bin count.
+/// @param method       Optional `'mode'` or `'mean'`.
+/// @param bounds       Optional two-element `[lo, hi]` bounds.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+/// @return             Structured tuple `[levels, hist, binlevels]`.
+template <keel::usize N> requires (N >= 2u && N <= 3u) [[nodiscard]] inline ValueOut<N> statelevels(const Value &x, const Value &nbins = Value(), const Value &method = Value(), const Value &bounds = Value(), keel::Allocator *mr = nullptr) { Value outBuf_[N]; statelevels(x, nbins, method, bounds, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
+
+/// @brief Mid-reference level crossing instants (`[c, midlev] = midcross(x, ...)`).
+/// @param x            Bilevel waveform vector.
+/// @param opts         Trailing optional positional or Name-Value arguments.
+/// @param outs         Output slice `[c[, midlev]]`.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_SIGNAL_API void midcross(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+
+/// @overload
 /// @param x            Bilevel waveform vector.
 /// @param opts         Trailing optional positional or Name-Value arguments.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             Mid-reference crossing times.
-[[nodiscard]] NUMKIT_SIGNAL_API Value midcross(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] inline Value midcross(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value o; midcross(x, opts, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
+
+/// @brief Typed multi-output @ref midcross.
+/// @tparam N            Number of outputs (`N == 2u`).
+/// @param x            Bilevel waveform vector.
+/// @param opts         Trailing optional positional or Name-Value arguments.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+/// @return             Structured tuple `[c, midlev]`.
+template <keel::usize N> requires (N == 2u) [[nodiscard]] inline ValueOut<N> midcross(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; midcross(x, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief Positive-transition rise times (`[r, lt, ut, ll, ul] = risetime(x, ...)`).
 /// @param x            Waveform vector.
@@ -3437,61 +3471,181 @@ NUMKIT_SIGNAL_API void falltime(const Value &x, keel::ArrayRef<Value> opts, keel
 /// @return             Structured tuple `Output slice `[f[, lt[, ut[, ll[, ul]]]]]`.`.
 template <keel::usize N> requires (N >= 2u && N <= 5u) [[nodiscard]] inline ValueOut<N> falltime(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; falltime(x, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
-/// @brief Transition slew rate (`slewrate(x, ...)`).
+/// @brief Transition slew rate (`[s, lt, ut, ll, ul] = slewrate(x, ...)`).
+/// @param x            Waveform vector.
+/// @param opts         Trailing optional positional or Name-Value arguments.
+/// @param outs         Output slice `[s[, lt[, ut[, ll[, ul]]]]]`.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_SIGNAL_API void slewrate(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+
+/// @overload
 /// @param x            Waveform vector.
 /// @param opts         Trailing optional positional or Name-Value arguments.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             Slew rates.
-[[nodiscard]] NUMKIT_SIGNAL_API Value slewrate(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] inline Value slewrate(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value o; slewrate(x, opts, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
-/// @brief Post-transition overshoot percentage (`overshoot(x, ...)`).
+/// @brief Typed multi-output @ref slewrate.
+/// @tparam N            Number of outputs (`N >= 2u && N <= 5u`).
+/// @param x            Waveform vector.
+/// @param opts         Trailing optional positional or Name-Value arguments.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+/// @return             Structured tuple `[s, lt, ut, ll, ul]`.
+template <keel::usize N> requires (N >= 2u && N <= 5u) [[nodiscard]] inline ValueOut<N> slewrate(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; slewrate(x, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
+
+/// @brief Post-transition overshoot percentage (`[os, oslev, osinst] = overshoot(x, ...)`).
+/// @param x            Waveform vector.
+/// @param opts         Trailing optional positional or Name-Value arguments.
+/// @param outs         Output slice `[os[, oslev[, osinst]]]`.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_SIGNAL_API void overshoot(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+
+/// @overload
 /// @param x            Waveform vector.
 /// @param opts         Trailing optional positional or Name-Value arguments.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             Overshoot percentages.
-[[nodiscard]] NUMKIT_SIGNAL_API Value overshoot(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] inline Value overshoot(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value o; overshoot(x, opts, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
-/// @brief Pre-/post-transition undershoot percentage (`undershoot(x, ...)`).
+/// @brief Typed multi-output @ref overshoot.
+/// @tparam N            Number of outputs (`N >= 2u && N <= 3u`).
+/// @param x            Waveform vector.
+/// @param opts         Trailing optional positional or Name-Value arguments.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+/// @return             Structured tuple `[os, oslev, osinst]`.
+template <keel::usize N> requires (N >= 2u && N <= 3u) [[nodiscard]] inline ValueOut<N> overshoot(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; overshoot(x, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
+
+/// @brief Pre-/post-transition undershoot percentage (`[us, uslev, usinst] = undershoot(x, ...)`).
+/// @param x            Waveform vector.
+/// @param opts         Trailing optional positional or Name-Value arguments.
+/// @param outs         Output slice `[us[, uslev[, usinst]]]`.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_SIGNAL_API void undershoot(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+
+/// @overload
 /// @param x            Waveform vector.
 /// @param opts         Trailing optional positional or Name-Value arguments.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             Undershoot percentages.
-[[nodiscard]] NUMKIT_SIGNAL_API Value undershoot(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] inline Value undershoot(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value o; undershoot(x, opts, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
-/// @brief Time to settle within tolerance (`settlingtime(x, ...)`).
+/// @brief Typed multi-output @ref undershoot.
+/// @tparam N            Number of outputs (`N >= 2u && N <= 3u`).
+/// @param x            Waveform vector.
+/// @param opts         Trailing optional positional or Name-Value arguments.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+/// @return             Structured tuple `[us, uslev, usinst]`.
+template <keel::usize N> requires (N >= 2u && N <= 3u) [[nodiscard]] inline ValueOut<N> undershoot(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; undershoot(x, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
+
+/// @brief Time to settle within tolerance (`[s, slev, sinst] = settlingtime(x, ...)`).
+/// @param x            Step-response waveform vector.
+/// @param opts         Trailing optional positional or Name-Value arguments.
+/// @param outs         Output slice `[s[, slev[, sinst]]]`.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_SIGNAL_API void settlingtime(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+
+/// @overload
 /// @param x            Step-response waveform vector.
 /// @param opts         Trailing optional positional or Name-Value arguments.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             Settling time durations.
-[[nodiscard]] NUMKIT_SIGNAL_API Value settlingtime(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] inline Value settlingtime(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value o; settlingtime(x, opts, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
-/// @brief Pulse duration between mid-crossings (`pulsewidth(x, ...)`).
+/// @brief Typed multi-output @ref settlingtime.
+/// @tparam N            Number of outputs (`N >= 2u && N <= 3u`).
+/// @param x            Step-response waveform vector.
+/// @param opts         Trailing optional positional or Name-Value arguments.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+/// @return             Structured tuple `[s, slev, sinst]`.
+template <keel::usize N> requires (N >= 2u && N <= 3u) [[nodiscard]] inline ValueOut<N> settlingtime(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; settlingtime(x, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
+
+/// @brief Pulse duration between mid-crossings (`[w, initcross, finalcross, midlev] = pulsewidth(x, ...)`).
+/// @param x            Pulse waveform vector.
+/// @param opts         Trailing optional positional or Name-Value arguments.
+/// @param outs         Output slice `[w[, initcross[, finalcross[, midlev]]]]`.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_SIGNAL_API void pulsewidth(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+
+/// @overload
 /// @param x            Pulse waveform vector.
 /// @param opts         Trailing optional positional or Name-Value arguments.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             Pulse widths.
-[[nodiscard]] NUMKIT_SIGNAL_API Value pulsewidth(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] inline Value pulsewidth(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value o; pulsewidth(x, opts, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
-/// @brief Period between consecutive like transitions (`pulseperiod(x, ...)`).
+/// @brief Typed multi-output @ref pulsewidth.
+/// @tparam N            Number of outputs (`N >= 2u && N <= 4u`).
+/// @param x            Pulse waveform vector.
+/// @param opts         Trailing optional positional or Name-Value arguments.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+/// @return             Structured tuple `[w, initcross, finalcross, midlev]`.
+template <keel::usize N> requires (N >= 2u && N <= 4u) [[nodiscard]] inline ValueOut<N> pulsewidth(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; pulsewidth(x, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
+
+/// @brief Period between consecutive like transitions (`[p, initcross, finalcross, nextcross, midlev] = pulseperiod(x, ...)`).
+/// @param x            Pulse train vector.
+/// @param opts         Trailing optional positional or Name-Value arguments.
+/// @param outs         Output slice `[p[, initcross[, finalcross[, nextcross[, midlev]]]]]`.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_SIGNAL_API void pulseperiod(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+
+/// @overload
 /// @param x            Pulse train vector.
 /// @param opts         Trailing optional positional or Name-Value arguments.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             Pulse periods.
-[[nodiscard]] NUMKIT_SIGNAL_API Value pulseperiod(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] inline Value pulseperiod(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value o; pulseperiod(x, opts, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
-/// @brief Time separation between consecutive pulses (`pulsesep(x, ...)`).
+/// @brief Typed multi-output @ref pulseperiod.
+/// @tparam N            Number of outputs (`N >= 2u && N <= 5u`).
+/// @param x            Pulse train vector.
+/// @param opts         Trailing optional positional or Name-Value arguments.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+/// @return             Structured tuple `[p, initcross, finalcross, nextcross, midlev]`.
+template <keel::usize N> requires (N >= 2u && N <= 5u) [[nodiscard]] inline ValueOut<N> pulseperiod(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; pulseperiod(x, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
+
+/// @brief Time separation between consecutive pulses (`[s, initcross, finalcross, nextcross, midlev] = pulsesep(x, ...)`).
+/// @param x            Pulse train vector.
+/// @param opts         Trailing optional positional or Name-Value arguments.
+/// @param outs         Output slice `[s[, initcross[, finalcross[, nextcross[, midlev]]]]]`.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_SIGNAL_API void pulsesep(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+
+/// @overload
 /// @param x            Pulse train vector.
 /// @param opts         Trailing optional positional or Name-Value arguments.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             Pulse separations.
-[[nodiscard]] NUMKIT_SIGNAL_API Value pulsesep(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] inline Value pulsesep(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value o; pulsesep(x, opts, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
 
-/// @brief Ratio of pulse width to pulse period (`dutycycle(x, ...)`).
+/// @brief Typed multi-output @ref pulsesep.
+/// @tparam N            Number of outputs (`N >= 2u && N <= 5u`).
+/// @param x            Pulse train vector.
+/// @param opts         Trailing optional positional or Name-Value arguments.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+/// @return             Structured tuple `[s, initcross, finalcross, nextcross, midlev]`.
+template <keel::usize N> requires (N >= 2u && N <= 5u) [[nodiscard]] inline ValueOut<N> pulsesep(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; pulsesep(x, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
+
+/// @brief Ratio of pulse width to pulse period (`[d, initcross, finalcross, nextcross, midlev] = dutycycle(x, ...)`).
+/// @param x            Pulse train vector.
+/// @param opts         Trailing optional positional or Name-Value arguments.
+/// @param outs         Output slice `[d[, initcross[, finalcross[, nextcross[, midlev]]]]]`.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_SIGNAL_API void dutycycle(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+
+/// @overload
 /// @param x            Pulse train vector.
 /// @param opts         Trailing optional positional or Name-Value arguments.
 /// @param mr           Memory resource for output allocation (`nullptr` for process default).
 /// @return             Duty cycle ratios.
-[[nodiscard]] NUMKIT_SIGNAL_API Value dutycycle(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] inline Value dutycycle(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value o; dutycycle(x, opts, keel::MutArrayRef<Value>(&o, 1u), mr); return o; }
+
+/// @brief Typed multi-output @ref dutycycle.
+/// @tparam N            Number of outputs (`N >= 2u && N <= 5u`).
+/// @param x            Pulse train vector.
+/// @param opts         Trailing optional positional or Name-Value arguments.
+/// @param mr           Memory resource for output allocation (`nullptr` for process default).
+/// @return             Structured tuple `[d, initcross, finalcross, nextcross, midlev]`.
+template <keel::usize N> requires (N >= 2u && N <= 5u) [[nodiscard]] inline ValueOut<N> dutycycle(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) { Value outBuf_[N]; dutycycle(x, opts, keel::MutArrayRef<Value>(outBuf_, N), mr); return moveValueOut<N>(outBuf_); }
 
 /// @brief Convert binary mask to ROI `[start, stop]` index matrix (`binmask2sigroi(msk)`).
 /// @param msk          Logical or binary mask vector.

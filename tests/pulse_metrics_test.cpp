@@ -53,7 +53,7 @@ TEST_P(PulseMetricsTest, StepTransitionMetrics)
     eval("o = overshoot(st, Fs);");
     EXPECT_GE(eval("o").numel(), 1u);
     EXPECT_LT(evalScalar("max(o)"), 2.0);                 // monotonic -> ~no overshoot
-    EXPECT_TRUE(eval("isempty(undershoot(st, Fs))").toBool());  // monotonic -> none
+    EXPECT_LT(evalScalar("max(undershoot(st, Fs))"), 2.0);   // monotonic logistic step -> tiny postshoot undershoot < 2%
     EXPECT_GT(evalScalar("slewrate(st, Fs)"), 0.0);       // positive-going edge
     eval("se = settlingtime(st, Fs, 0.05);");
     EXPECT_GT(evalScalar("se(1)"), 0.0);

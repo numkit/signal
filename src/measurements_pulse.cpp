@@ -1,4 +1,4 @@
-// src/measurements_pulse.cpp — Pulse & transition waveform metrics.
+// src/measurements_pulse.cpp — Pulse & transition waveform metrics (IEEE-181).
 
 #include "signal_internal.hpp"
 #include <numkit/signal.hpp>
@@ -7,139 +7,375 @@
 #include <keel/arena.h>
 #include <keel/array.h>
 #include <keel/core.h>
+#include <keel/format.h>
+#include <keel/math.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
+#include <keel/string.h>
 #include <stem/signal.h>
 
 namespace numkit::signal {
 
 namespace {
 
-keel::f64 fsFromOpts(keel::ArrayRef<Value> opts, keel::f64 dflt)
+constexpr argcheck::EnumChoice<stem::signal::PulseRegion> kPulseRegion[] = {
+    {"postshoot", stem::signal::PulseRegion::Postshoot},
+    {"preshoot",  stem::signal::PulseRegion::Preshoot},
+};
+
+constexpr argcheck::EnumChoice<stem::signal::PulsePolarity> kPulsePolarity[] = {
+    {"positive", stem::signal::PulsePolarity::Positive},
+    {"negative", stem::signal::PulsePolarity::Negative},
+};
+
+Value colFromArr(keel::ArrayRef<keel::f64> a, keel::Allocator *mr)
 {
-    if (opts.empty() || opts[0].isUnset() || opts[0].isEmpty() || opts[0].isText())
-        return dflt;
-    return opts[0].toScalar();
+    if (a.empty()) return Value::matrix(0u, 1u, ValueType::DOUBLE, mr);
+    return Value::fromCol(a, mr);
 }
 
-Value colResult(const keel::Result<keel::Array<keel::f64>> &res, keel::Allocator *mr)
+void parseFsOrT(const Value *v, keel::usize nx, keel::ArrayRef<keel::f64> &tOut, keel::f64 &fsOut,
+                const char *fn, keel::ArenaTemp &scratch)
 {
-    if (!res.is_ok()) return Value::matrix(0u, 1u, ValueType::DOUBLE, mr);
-    return Value::fromCol(res->as_ref(), mr);
+    if (!v || v->isUnset() || v->isEmpty()) {
+        tOut = {};
+        fsOut = 0.0;
+        return;
+    }
+    if (!v->isNumeric() || v->isComplex())
+        throw Error(keel::format("{}: sample rate Fs or time vector t must be real numeric", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:badTime", fn));
+    if (v->numel() == 1u) {
+        fsOut = v->toScalar();
+        if (!keel::is_finite(fsOut) || !(fsOut > 0.0))
+            throw Error(keel::format("{}: sample rate Fs must be positive finite", fn),
+                        0, 0, fn, "", keel::format("numkit:{}:badFs", fn));
+        tOut = {};
+        return;
+    }
+    if (v->numel() != nx || !v->dims().isVector())
+        throw Error(keel::format("{}: time vector t must match length of signal x", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:badTime", fn));
+    tOut = v->viewDouble(scratch);
+    fsOut = 0.0;
 }
 
-void evalPulseRiseFall(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs,
-                       bool rising, const char *fn, keel::Allocator *mr)
+void applyStateLevelsOpt(const Value &val, stem::signal::PulseOptions &popts, const char *fn,
+                         keel::ArenaTemp &scratch)
+{
+    if (val.isUnset() || val.isEmpty()) return;
+    argcheck::requireRealFloat(val, fn, "StateLevels", 0);
+    if (val.numel() != 2u || !val.dims().isVector())
+        throw Error(keel::format("{}: StateLevels must be a 2-element real vector [low high]", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:badStateLevels", fn));
+    const auto v = val.viewDouble(scratch);
+    if (!keel::is_finite(v[0]) || !keel::is_finite(v[1]) || !(v[0] < v[1]))
+        throw Error(keel::format("{}: StateLevels must satisfy low < high", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:badStateLevels", fn));
+    popts.has_state_levels = true;
+    popts.low = v[0];
+    popts.high = v[1];
+}
+
+void applyPctRefOpt(const Value &val, stem::signal::PulseOptions &popts, const char *fn,
+                    keel::ArenaTemp &scratch)
+{
+    if (val.isUnset() || val.isEmpty()) return;
+    argcheck::requireRealFloat(val, fn, "PercentReferenceLevels", 0);
+    if (val.numel() != 2u || !val.dims().isVector())
+        throw Error(keel::format("{}: PercentReferenceLevels must be a 2-element vector [low high]", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:badPctRef", fn));
+    const auto v = val.viewDouble(scratch);
+    if (!keel::is_finite(v[0]) || !keel::is_finite(v[1]) || !(v[0] > 0.0) || !(v[0] < v[1]) || !(v[1] < 100.0))
+        throw Error(keel::format("{}: PercentReferenceLevels must satisfy 0 < low < high < 100", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:badPctRef", fn));
+    popts.pct_low = v[0];
+    popts.pct_high = v[1];
+}
+
+void evalPulseRiseFallOrSlew(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs,
+                             bool isSlew, bool rising, const char *fn, keel::Allocator *mr)
 {
     argcheck::checkNargout(outs.size(), 5u, fn);
+    argcheck::requireRealFloat(x, fn, "x", 1);
+
+    argcheck::ArgParser ap(opts, fn, 1u);
+    const Value *pos0 = ap.consumePositionalNonText();
+    if (!ap.atEnd() && !ap.peek().isText() && !ap.peek().isStruct())
+        throw Error(keel::format("{}: too many input arguments", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:TooManyInputs", fn));
+
+    stem::signal::PulseOptions popts;
+    Value stVal, pctVal;
+    ap.parse(
+        argcheck::optValue(stVal, "StateLevels"),
+        argcheck::optReal(popts.tolerance, "Tolerance", 0.0, 50.0, false, false),
+        argcheck::optValue(pctVal, "PercentReferenceLevels"));
+
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto xv = x.viewDouble(scratch);
-    auto resOpt = stem::signal::risetime_full(xv, fsFromOpts(opts, 1.0), rising, scratch.allocator());
-    const stem::signal::RiseFallResult res =
-        resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::RiseFallResult(scratch.allocator());
-    outs[0] = Value::fromCol(res.dur.as_ref(), mr);
-    if (outs.size() > 1u) outs[1] = Value::fromCol(res.lt.as_ref(), mr);
-    if (outs.size() > 2u) outs[2] = Value::fromCol(res.ut.as_ref(), mr);
-    if (outs.size() > 3u) outs[3] = Value::scalar(res.ll, mr);
-    if (outs.size() > 4u) outs[4] = Value::scalar(res.ul, mr);
+    keel::ArrayRef<keel::f64> tv;
+    keel::f64 fs = 0.0;
+    parseFsOrT(pos0, xv.size(), tv, fs, fn, scratch);
+    applyStateLevelsOpt(stVal, popts, fn, scratch);
+    applyPctRefOpt(pctVal, popts, fn, scratch);
+
+    const auto res = isSlew
+        ? stem::signal::slewrate_ext(xv, tv, fs, popts, scratch.allocator())
+        : stem::signal::risetime_ext(xv, tv, fs, rising, popts, scratch.allocator());
+    if (!res.is_ok())
+        throw Error(keel::format("{}: invalid parameters or signal", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:failed", fn));
+    outs[0] = colFromArr(res->dur.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = colFromArr(res->lt.as_ref(), mr);
+    if (outs.size() > 2u) outs[2] = colFromArr(res->ut.as_ref(), mr);
+    if (outs.size() > 3u) outs[3] = Value::scalar(res->ll, mr);
+    if (outs.size() > 4u) outs[4] = Value::scalar(res->ul, mr);
+}
+
+void evalShoot(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs,
+               bool isOver, const char *fn, keel::Allocator *mr)
+{
+    argcheck::checkNargout(outs.size(), 3u, fn);
+    argcheck::requireRealFloat(x, fn, "x", 1);
+
+    argcheck::ArgParser ap(opts, fn, 1u);
+    const Value *pos0 = ap.consumePositionalNonText();
+    if (!ap.atEnd() && !ap.peek().isText() && !ap.peek().isStruct())
+        throw Error(keel::format("{}: too many input arguments", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:TooManyInputs", fn));
+
+    stem::signal::PulseOptions popts;
+    Value stVal, pctVal;
+    ap.parse(
+        argcheck::optValue(stVal, "StateLevels"),
+        argcheck::optReal(popts.tolerance, "Tolerance", 0.0, 50.0, false, false),
+        argcheck::optValue(pctVal, "PercentReferenceLevels"),
+        argcheck::optEnum(popts.region, "Region", kPulseRegion),
+        argcheck::optReal(popts.seek_factor, "SeekFactor", 0.0, 1e9, false, true));
+
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const auto xv = x.viewDouble(scratch);
+    keel::ArrayRef<keel::f64> tv;
+    keel::f64 fs = 0.0;
+    parseFsOrT(pos0, xv.size(), tv, fs, fn, scratch);
+    applyStateLevelsOpt(stVal, popts, fn, scratch);
+    applyPctRefOpt(pctVal, popts, fn, scratch);
+
+    const auto res = isOver
+        ? stem::signal::overshoot_ext(xv, tv, fs, popts, scratch.allocator())
+        : stem::signal::undershoot_ext(xv, tv, fs, popts, scratch.allocator());
+    if (!res.is_ok())
+        throw Error(keel::format("{}: invalid parameters or signal", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:failed", fn));
+    outs[0] = colFromArr(res->pct.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = colFromArr(res->lev.as_ref(), mr);
+    if (outs.size() > 2u) outs[2] = colFromArr(res->inst.as_ref(), mr);
+}
+
+void evalPulseTiming(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs,
+                     stem::signal::PulseTimingKind kind, keel::usize maxOuts, const char *fn,
+                     keel::Allocator *mr)
+{
+    argcheck::checkNargout(outs.size(), maxOuts, fn);
+    argcheck::requireRealFloat(x, fn, "x", 1);
+
+    argcheck::ArgParser ap(opts, fn, 1u);
+    const Value *pos0 = ap.consumePositionalNonText();
+    if (!ap.atEnd() && !ap.peek().isText() && !ap.peek().isStruct())
+        throw Error(keel::format("{}: too many input arguments", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:TooManyInputs", fn));
+
+    stem::signal::PulseOptions popts;
+    Value stVal;
+    ap.parse(
+        argcheck::optValue(stVal, "StateLevels"),
+        argcheck::optReal(popts.tolerance, "Tolerance", 0.0, 50.0, false, false),
+        argcheck::optReal(popts.mid_pct, "MidPercentReferenceLevel", 0.0, 100.0, false, false),
+        argcheck::optEnum(popts.polarity, "Polarity", kPulsePolarity));
+
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const auto xv = x.viewDouble(scratch);
+    keel::ArrayRef<keel::f64> tv;
+    keel::f64 fs = 0.0;
+    parseFsOrT(pos0, xv.size(), tv, fs, fn, scratch);
+    applyStateLevelsOpt(stVal, popts, fn, scratch);
+
+    const auto res = stem::signal::pulse_timing_ext(xv, tv, fs, kind, popts, scratch.allocator());
+    if (!res.is_ok())
+        throw Error(keel::format("{}: invalid parameters or signal", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:failed", fn));
+    outs[0] = colFromArr(res->val.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = colFromArr(res->initcross.as_ref(), mr);
+    if (outs.size() > 2u) outs[2] = colFromArr(res->finalcross.as_ref(), mr);
+    if (maxOuts == 4u) {
+        if (outs.size() > 3u) outs[3] = Value::scalar(res->midlev, mr);
+    } else {
+        if (outs.size() > 3u) outs[3] = colFromArr(res->nextcross.as_ref(), mr);
+        if (outs.size() > 4u) outs[4] = Value::scalar(res->midlev, mr);
+    }
 }
 
 } // namespace
 
-Value statelevels(const Value &x, const Value &nbins, const Value &method, const Value &bounds,
-                  keel::Allocator *mr)
+void statelevels(const Value &x, const Value &nbinsArg, const Value &methodArg, const Value &boundsArg,
+                 keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    keel::unused(nbins);
-    keel::unused(method);
-    keel::unused(bounds);
+    argcheck::checkNargout(outs.size(), 3u, "statelevels");
+    argcheck::requireRealFloat(x, "statelevels", "x", 1);
+
+    const keel::i32 nbins = (!nbinsArg.isUnset() && !nbinsArg.isEmpty())
+        ? argcheck::expectedPositiveInteger(argcheck::expectedReal(nbinsArg, 2, "nbins", "statelevels"), 2, "nbins", "statelevels")
+        : 100;
+
+    stem::signal::StateLevelMethod method = stem::signal::StateLevelMethod::Mode;
+    if (!methodArg.isUnset() && !methodArg.isEmpty()) {
+        if (!methodArg.isText())
+            throw Error("statelevels: METHOD must be 'mode' or 'mean'", 0, 0, "statelevels", "", "numkit:statelevels:badMethod");
+        const auto mStr = methodArg.toString();
+        if (mStr.equals_ignore_ascii_case("mode")) method = stem::signal::StateLevelMethod::Mode;
+        else if (mStr.equals_ignore_ascii_case("mean")) method = stem::signal::StateLevelMethod::Mean;
+        else throw Error("statelevels: unknown method; expected 'mode' or 'mean'", 0, 0, "statelevels", "", "numkit:statelevels:badMethod");
+    }
+
     keel::ArenaTemp scratch = keel::get_scratch(mr);
+    bool hasBounds = false;
+    keel::f64 bLo = 0.0, bHi = 0.0;
+    if (!boundsArg.isUnset() && !boundsArg.isEmpty()) {
+        argcheck::requireRealFloat(boundsArg, "statelevels", "bounds", 4);
+        if (boundsArg.numel() != 2u || !boundsArg.dims().isVector())
+            throw Error("statelevels: BOUNDS must be a 2-element real vector", 0, 0, "statelevels", "", "numkit:statelevels:badBounds");
+        const auto bv = boundsArg.viewDouble(scratch);
+        bLo = bv[0];
+        bHi = bv[1];
+        hasBounds = true;
+    }
+
     const auto xv = x.viewDouble(scratch);
-    const auto lh = stem::signal::statelevels(xv).value_or(stem::signal::StateLevels{});
-    Value out = Value::matrix(1u, 2u, ValueType::DOUBLE, mr);
-    out.doubleDataMut()[0] = lh.low;
-    out.doubleDataMut()[1] = lh.high;
-    return out;
+    const auto res = stem::signal::statelevels_ext(xv, nbins, method, hasBounds, bLo, bHi, scratch.allocator());
+    if (!res.is_ok())
+        throw Error("statelevels: invalid input arguments", 0, 0, "statelevels", "", "numkit:statelevels:failed");
+
+    Value lvOut = Value::matrix(1u, 2u, ValueType::DOUBLE, mr);
+    lvOut.doubleDataMut()[0] = res->levels.low;
+    lvOut.doubleDataMut()[1] = res->levels.high;
+    outs[0] = keel::move(lvOut);
+    if (outs.size() > 1u) outs[1] = colFromArr(res->hist.as_ref(), mr);
+    if (outs.size() > 2u) outs[2] = colFromArr(res->binlevels.as_ref(), mr);
 }
 
-Value midcross(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
+void midcross(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
+    argcheck::checkNargout(outs.size(), 2u, "midcross");
+    argcheck::requireRealFloat(x, "midcross", "x", 1);
+
+    argcheck::ArgParser ap(opts, "midcross", 1u);
+    const Value *pos0 = ap.consumePositionalNonText();
+    if (!ap.atEnd() && !ap.peek().isText() && !ap.peek().isStruct())
+        throw Error("midcross: too many input arguments", 0, 0, "midcross", "", "numkit:midcross:TooManyInputs");
+
+    stem::signal::PulseOptions popts;
+    Value stVal;
+    ap.parse(
+        argcheck::optValue(stVal, "StateLevels"),
+        argcheck::optReal(popts.tolerance, "Tolerance", 0.0, 50.0, false, false),
+        argcheck::optReal(popts.mid_pct, "MidPercentReferenceLevel", 0.0, 100.0, false, false));
+
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto xv = x.viewDouble(scratch);
-    return colResult(stem::signal::midcross(xv, fsFromOpts(opts, 0.0), scratch.allocator()), mr);
+    keel::ArrayRef<keel::f64> tv;
+    keel::f64 fs = 0.0;
+    parseFsOrT(pos0, xv.size(), tv, fs, "midcross", scratch);
+    applyStateLevelsOpt(stVal, popts, "midcross", scratch);
+
+    const auto res = stem::signal::midcross_ext(xv, tv, fs, popts, scratch.allocator());
+    if (!res.is_ok())
+        throw Error("midcross: invalid parameters or signal", 0, 0, "midcross", "", "numkit:midcross:failed");
+    outs[0] = colFromArr(res->crossings.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = Value::scalar(res->midlev, mr);
 }
 
 void risetime(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    evalPulseRiseFall(x, opts, outs, true, "risetime", mr);
+    evalPulseRiseFallOrSlew(x, opts, outs, false, true, "risetime", mr);
 }
 
 void falltime(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    evalPulseRiseFall(x, opts, outs, false, "falltime", mr);
+    evalPulseRiseFallOrSlew(x, opts, outs, false, false, "falltime", mr);
 }
 
-Value slewrate(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
+void slewrate(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
-    return colResult(stem::signal::slewrate(xv, fsFromOpts(opts, 1.0), scratch.allocator()), mr);
+    evalPulseRiseFallOrSlew(x, opts, outs, true, true, "slewrate", mr);
 }
 
-Value overshoot(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
+void overshoot(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    keel::unused(opts);
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
-    return colResult(stem::signal::overshoot(xv, scratch.allocator()), mr);
+    evalShoot(x, opts, outs, true, "overshoot", mr);
 }
 
-Value undershoot(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
+void undershoot(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    keel::unused(opts);
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
-    return colResult(stem::signal::undershoot(xv, scratch.allocator()), mr);
+    evalShoot(x, opts, outs, false, "undershoot", mr);
 }
 
-Value settlingtime(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
+void settlingtime(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    const keel::f64 fs = fsFromOpts(opts, 1.0);
-    const keel::f64 tol = (opts.size() >= 2u && !opts[1].isUnset() && !opts[1].isEmpty()
-                           && !opts[1].isText())
-        ? opts[1].toScalar()
-        : 0.02;
+    argcheck::checkNargout(outs.size(), 3u, "settlingtime");
+    argcheck::requireRealFloat(x, "settlingtime", "x", 1);
+
+    argcheck::ArgParser ap(opts, "settlingtime", 1u);
+    const Value *pos0 = ap.consumePositionalNonText();
+    const Value *pos1 = ap.consumePositionalNonText();
+    if (!pos0 || (!ap.atEnd() && !ap.peek().isText() && !ap.peek().isStruct()))
+        throw Error("settlingtime: expected settlingtime(x, [Fs|t,] d, ...)", 0, 0, "settlingtime", "", "numkit:settlingtime:arity");
+
+    const Value *timeVal = pos1 ? pos0 : nullptr;
+    const Value *dVal = pos1 ? pos1 : pos0;
+    const keel::f64 d = argcheck::expectedReal(*dVal, pos1 ? 3 : 2, "d", "settlingtime");
+    argcheck::expectedPositive(d, pos1 ? 3 : 2, "d", "settlingtime");
+
+    stem::signal::PulseOptions popts;
+    Value stVal;
+    ap.parse(
+        argcheck::optValue(stVal, "StateLevels"),
+        argcheck::optReal(popts.tolerance, "Tolerance", 0.0, 50.0, false, false),
+        argcheck::optReal(popts.mid_pct, "MidPercentReferenceLevel", 0.0, 100.0, false, false));
+
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto xv = x.viewDouble(scratch);
-    return colResult(stem::signal::settlingtime(xv, fs, tol, scratch.allocator()), mr);
+    keel::ArrayRef<keel::f64> tv;
+    keel::f64 fs = 0.0;
+    parseFsOrT(timeVal, xv.size(), tv, fs, "settlingtime", scratch);
+    applyStateLevelsOpt(stVal, popts, "settlingtime", scratch);
+
+    const auto res = stem::signal::settlingtime_ext(xv, tv, fs, d, popts, scratch.allocator());
+    if (!res.is_ok())
+        throw Error("settlingtime: invalid parameters or signal", 0, 0, "settlingtime", "", "numkit:settlingtime:failed");
+    outs[0] = colFromArr(res->s.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = colFromArr(res->slev.as_ref(), mr);
+    if (outs.size() > 2u) outs[2] = colFromArr(res->sinst.as_ref(), mr);
 }
 
-Value pulsewidth(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
+void pulsewidth(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
-    return colResult(stem::signal::pulsewidth(xv, fsFromOpts(opts, 1.0), scratch.allocator()), mr);
+    evalPulseTiming(x, opts, outs, stem::signal::PulseTimingKind::Width, 4u, "pulsewidth", mr);
 }
 
-Value pulseperiod(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
+void pulseperiod(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
-    return colResult(stem::signal::pulseperiod(xv, fsFromOpts(opts, 1.0), scratch.allocator()), mr);
+    evalPulseTiming(x, opts, outs, stem::signal::PulseTimingKind::Period, 5u, "pulseperiod", mr);
 }
 
-Value pulsesep(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
+void pulsesep(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
-    return colResult(stem::signal::pulsesep(xv, fsFromOpts(opts, 1.0), scratch.allocator()), mr);
+    evalPulseTiming(x, opts, outs, stem::signal::PulseTimingKind::Sep, 5u, "pulsesep", mr);
 }
 
-Value dutycycle(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
+void dutycycle(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    keel::unused(opts);
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
-    return colResult(stem::signal::dutycycle(xv, scratch.allocator()), mr);
+    evalPulseTiming(x, opts, outs, stem::signal::PulseTimingKind::DutyCycle, 5u, "dutycycle", mr);
 }
 
 } // namespace numkit::signal
