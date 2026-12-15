@@ -14,6 +14,7 @@
 #include <stem/signal.h>
 #include <numkit/value/datatypes.hpp>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/cell_ops.hpp>
 
 namespace numkit::signal {
 
@@ -113,9 +114,9 @@ void cell2sos(const Value &c, keel::MutArrayRef<Value> outs, keel::Allocator *mr
 
     keel::f64 g = 1.0;
     keel::usize startIdx = 0u;
-    const Value &first = c.cellAt(0u);
+    const Value &first = cells::at(c, 0u);
     if (first.isCell() && first.numel() == 2u) {
-        const Value &b0 = first.cellAt(0u), &a0 = first.cellAt(1u);
+        const Value &b0 = cells::at(first, 0u), &a0 = cells::at(first, 1u);
         if (b0.numel() == 1u && a0.numel() == 1u && a0.toScalar() != 0.0) {
             g = b0.toScalar() / a0.toScalar();
             startIdx = 1u;
@@ -129,11 +130,11 @@ void cell2sos(const Value &c, keel::MutArrayRef<Value> outs, keel::Allocator *mr
         keel::fill(sd, sd + outRows * 6u, 0.0);
         keel::MutMatRef<keel::f64> sosRef({sd, outRows * 6u}, outRows, 6u);
         keel::ArenaTemp scratch = keel::get_scratch(mr);
-        forEachCell(c, [&](keel::usize idx, const Value &pair) {
+        cells::forEach(c, [&](keel::usize idx, const Value &pair) {
             if (idx < startIdx) return;
             if (!pair.isCell() || pair.numel() != 2u)
                 throw Error("cell2sos: each cell must be {B, A} pair", 0, 0, "cell2sos", "", "numkit:cell2sos:BadPair");
-            const Value &bv = pair.cellAt(0u), &av = pair.cellAt(1u);
+            const Value &bv = cells::at(pair, 0u), &av = cells::at(pair, 1u);
             if (bv.numel() > 3u || av.numel() > 3u)
                 throw Error("cell2sos: each B/A must have at most 3 elements", 0, 0, "cell2sos", "", "numkit:cell2sos:OrderTooHigh");
             stem::signal::pack_sos_row(bv.viewDouble(scratch), av.viewDouble(scratch), idx - startIdx, sosRef);

@@ -18,6 +18,7 @@
 #include <numkit/dsp.hpp>
 #include <numkit/signal.hpp>
 #include <numkit/value/value.hpp>
+#include <numkit/value/cell_ops.hpp>
 
 #include <cmath>
 
@@ -549,7 +550,7 @@ TEST_F(ArgcheckSignalTest, DirectCApiContracts)
 {
     keel::Allocator *mr = keel::default_allocator();
     try {
-        (void)signal::downsample(Value::cell(1, 2, mr), Value::scalar(2.0, mr), Value::scalar(0.0, mr), mr);
+        (void)signal::downsample(cells::create(1, 2, mr), Value::scalar(2.0, mr), Value::scalar(0.0, mr), mr);
         FAIL() << "expected downsample inputType";
     } catch (const Error &e) {
         EXPECT_EQ(e.identifier(), "numkit:downsample:inputType");

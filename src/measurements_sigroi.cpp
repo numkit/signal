@@ -13,6 +13,7 @@
 #include <keel/ref.h>
 #include <stem/signal.h>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/cell_ops.hpp>
 
 namespace numkit::signal {
 
@@ -67,12 +68,12 @@ void assignRoiCell(keel::usize idx, keel::usize start, keel::usize len, void *op
 {
     auto *c = static_cast<ExtractRoiCellCtx *>(opaque);
     if (c->isComplex) {
-        c->out->cellAt(idx) = (len == 0u)
+        cells::atMut(*c->out, idx) = (len == 0u)
             ? createComplexMatrix(0u, 1u, c->mr)
             : fromBuffer(Dims{len, 1u}, keel::ArrayRef<keel::c64>(c->xd + start, len),
                                 ValueType::COMPLEX, c->mr);
     } else {
-        c->out->cellAt(idx) = (len == 0u)
+        cells::atMut(*c->out, idx) = (len == 0u)
             ? Value::matrix(0u, 0u, c->realType, c->mr)
             : fromBuffer(Dims{len, 1u}, c->xv.slice(start, len), c->realType, c->mr);
     }
@@ -205,7 +206,7 @@ Value extractsigroi(const Value &x, const Value &roi, const Value &concatArg, ke
     }
 
     const keel::usize N = rois.size();
-    Value out = Value::cell(N, N == 0u ? 0u : 1u, mr);
+    Value out = cells::create(N, N == 0u ? 0u : 1u, mr);
     const auto xcv = xComplex ? x.viewComplex(scratch) : keel::ArrayRef<keel::c64>{};
     ExtractRoiCellCtx ctx{
         &out, xComplex, realOutType,

@@ -13,6 +13,7 @@
 #include <keel/string.h>
 #include <stem/signal.h>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/cell_ops.hpp>
 
 namespace numkit::signal {
 
@@ -325,13 +326,13 @@ void kaiserord(const Value &fArg, const Value &aArg, const Value &devArg, const 
     else if (r.ftype == stem::signal::KaiserBandType::Dc1) ft = "DC-1";
 
     if (cellMode) {
-        Value c = Value::cell(1u, 5u, mr);
-        c.cellAt(0u) = Value::scalar(keel::as<keel::f64>(r.order), mr);
-        c.cellAt(1u) = fromRow(r.wn.as_ref(), mr);
-        c.cellAt(2u) = Value::fromString(ft, mr);
-        c.cellAt(3u) = kaiser(Value::scalar(keel::as<keel::f64>(r.order + 1), mr),
+        Value c = cells::create(1u, 5u, mr);
+        cells::atMut(c, 0u) = Value::scalar(keel::as<keel::f64>(r.order), mr);
+        cells::atMut(c, 1u) = fromRow(r.wn.as_ref(), mr);
+        cells::atMut(c, 2u) = Value::fromString(ft, mr);
+        cells::atMut(c, 3u) = kaiser(Value::scalar(keel::as<keel::f64>(r.order + 1), mr),
                               Value::scalar(r.beta, mr), mr);
-        c.cellAt(4u) = Value::fromString("noscale", mr);
+        cells::atMut(c, 4u) = Value::fromString("noscale", mr);
         if (!outs.empty()) outs[0] = keel::move(c);
         return;
     }
@@ -367,11 +368,11 @@ void firpmord(const Value &fArg, const Value &aArg, const Value &devArg, const V
     const stem::signal::FirpmOrdResult r = res.is_ok() ? keel::move(*res) : stem::signal::FirpmOrdResult(scratch.allocator());
 
     if (cellMode) {
-        Value c = Value::cell(1u, 4u, mr);
-        c.cellAt(0u) = Value::scalar(keel::as<keel::f64>(r.order), mr);
-        c.cellAt(1u) = fromCol(r.f.as_ref(), mr);
-        c.cellAt(2u) = fromCol(r.a.as_ref(), mr);
-        c.cellAt(3u) = fromCol(r.w.as_ref(), mr);
+        Value c = cells::create(1u, 4u, mr);
+        cells::atMut(c, 0u) = Value::scalar(keel::as<keel::f64>(r.order), mr);
+        cells::atMut(c, 1u) = fromCol(r.f.as_ref(), mr);
+        cells::atMut(c, 2u) = fromCol(r.a.as_ref(), mr);
+        cells::atMut(c, 3u) = fromCol(r.w.as_ref(), mr);
         if (!outs.empty()) outs[0] = keel::move(c);
         return;
     }
