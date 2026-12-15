@@ -16,6 +16,7 @@
 #include <numkit/sys/plugin.hpp>
 #include <stem/signal_stream.h>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/object.hpp>
 
 namespace numkit::signal {
 
@@ -73,7 +74,7 @@ void vfdStepImpl(Value &self, keel::ArrayRef<Value> args,
 {
     argcheck::checkNargin(args.size(), 2u, 2u, "dsp.VariableFractionalDelay.step");
     auto *mr = detail::allocOf(ctx);
-    ObjectState *os = self.objectStateMut();
+    ObjectState *os = objects::stateMut(self);
     if (!os || !os->native)
         throw Error("dsp.VariableFractionalDelay: invalid object state.", 0, 0, "step", "", "numkit:dsp:InvalidObject");
     auto &p = *static_cast<VarFracDelayPayload *>(os->native.get());
@@ -121,7 +122,7 @@ BuiltinClass makeVarFracDelayClass()
     cls.methods.put(keel::String::from("clone"), &detail::cloneObjectMethod<kVfdClassName>);
     cls.propGet = [](const Value &self, keel::StringRef name, Value &out, CallContext &ctx) -> bool {
         auto *mr = detail::allocOf(ctx);
-        const ObjectState *os = self.objectStateConst();
+        const ObjectState *os = objects::stateConst(self);
         if (!os || !os->native) return false;
         const auto &p = *static_cast<const VarFracDelayPayload *>(os->native.get());
         if (name.equals_ignore_ascii_case("InterpolationMethod")) { out = Value::fromString(p.interpMethod, mr); return true; }
@@ -130,7 +131,7 @@ BuiltinClass makeVarFracDelayClass()
         return false;
     };
     cls.propSet = [](Value &self, keel::StringRef name, const Value &val, CallContext &) -> bool {
-        ObjectState *os = self.objectStateMut();
+        ObjectState *os = objects::stateMut(self);
         if (!os || !os->native) return false;
         auto &p = *static_cast<VarFracDelayPayload *>(os->native.get());
         if (name.equals_ignore_ascii_case("InterpolationMethod")) { p.interpMethod = val.toString(); return true; }
@@ -228,7 +229,7 @@ BuiltinClass makeArrayPlotClass()
     cls.methods.put(keel::String::from("clone"), &detail::cloneObjectMethod<kArrayPlotClassName>);
     cls.propGet = [](const Value &self, keel::StringRef name, Value &out, CallContext &ctx) -> bool {
         auto *mr = detail::allocOf(ctx);
-        const ObjectState *os = self.objectStateConst();
+        const ObjectState *os = objects::stateConst(self);
         if (!os || !os->native) return false;
         const auto &p = *static_cast<const ArrayPlotPayload *>(os->native.get());
         if (name.equals_ignore_ascii_case("NumInputPorts")) { out = Value::scalar(keel::as<keel::f64>(p.numInputPorts), mr); return true; }
@@ -245,7 +246,7 @@ BuiltinClass makeArrayPlotClass()
     };
     cls.propSet = [](Value &self, keel::StringRef name, const Value &val, CallContext &ctx) -> bool {
         auto *mr = detail::allocOf(ctx);
-        ObjectState *os = self.objectStateMut();
+        ObjectState *os = objects::stateMut(self);
         if (!os || !os->native) return false;
         auto &p = *static_cast<ArrayPlotPayload *>(os->native.get());
         if (name.equals_ignore_ascii_case("NumInputPorts")) { p.numInputPorts = keel::max(1, keel::as<keel::i32>(keel::round_i64(val.toScalar()))); return true; }
@@ -284,7 +285,7 @@ Value variableFractionalDelay(keel::ArrayRef<Value> opts, keel::Allocator *mr)
     vfdApplyOpts(*payload, opts);
     auto st = keel::make_arc_in<ObjectState>(a, a);
     st->native = keel::move(payload);
-    return Value::object(kVfdClassName, keel::move(st), true, a);
+    return objects::create(kVfdClassName, keel::move(st), true, a);
 }
 
 Value arrayPlot(keel::ArrayRef<Value> opts, keel::Allocator *mr)
@@ -294,7 +295,7 @@ Value arrayPlot(keel::ArrayRef<Value> opts, keel::Allocator *mr)
     arrayPlotApplyOpts(*payload, opts, a);
     auto st = keel::make_arc_in<ObjectState>(a, a);
     st->native = keel::move(payload);
-    return Value::object(kArrayPlotClassName, keel::move(st), true, a);
+    return objects::create(kArrayPlotClassName, keel::move(st), true, a);
 }
 
 } // namespace numkit::signal

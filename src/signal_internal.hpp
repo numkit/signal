@@ -23,6 +23,7 @@
 #include <numkit/value/value.hpp>
 #include <numkit/value/value_factory.hpp>
 #include <numkit/value/value_type.hpp>
+#include <numkit/value/object.hpp>
 
 namespace numkit::signal::detail {
 
@@ -46,7 +47,7 @@ template <typename PayloadT>
 void resetPayloadMethod(Value &self, keel::ArrayRef<Value>, keel::usize,
                         keel::MutArrayRef<Value> outs, CallContext &)
 {
-    if (ObjectState *os = self.objectStateMut(); os && os->native)
+    if (ObjectState *os = numkit::objects::stateMut(self); os && os->native)
         static_cast<PayloadT *>(os->native.get())->resetStates();
     if (!outs.empty()) outs[0] = Value();
 }
@@ -56,8 +57,8 @@ void cloneObjectMethod(Value &self, keel::ArrayRef<Value>, keel::usize,
                        keel::MutArrayRef<Value> outs, CallContext &ctx)
 {
     keel::Allocator *mr = allocOf(ctx);
-    if (const ObjectState *os = self.objectStateConst())
-        outs[0] = Value::object(ClassName, os->deepCopy(mr), true, mr);
+    if (const ObjectState *os = numkit::objects::stateConst(self))
+        outs[0] = numkit::objects::create(ClassName, os->deepCopy(mr), true, mr);
 }
 
 inline keel::Array<keel::f64> readPolyAsDouble(const Value &p, const char *fn, keel::Allocator *mr)

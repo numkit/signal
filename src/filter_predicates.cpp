@@ -11,6 +11,7 @@
 #include <keel/ref.h>
 #include <numkit/sys/plugin.hpp>
 #include <stem/signal.h>
+#include <numkit/value/fn_handle.hpp>
 
 namespace numkit::signal {
 
@@ -33,7 +34,7 @@ Value isstable(const Value &b, const Value &aArg, const Value &tolArg,
 {
     if (b.isStruct() || b.isObject()) {
         if (ctx) {
-            return ctx->callFunctionHandle(Value::funcHandle("control.isstable", mr),
+            return ctx->callFunctionHandle(fn_handle::create("control.isstable", mr),
                                            keel::ArrayRef<Value>(&b, 1u));
         }
     }

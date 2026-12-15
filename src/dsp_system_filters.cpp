@@ -16,6 +16,7 @@
 #include <numkit/sys/plugin.hpp>
 #include <stem/signal_stream.h>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/object.hpp>
 
 namespace numkit::signal {
 
@@ -80,7 +81,7 @@ void iirStepImpl(Value &self, keel::ArrayRef<Value> args,
 {
     argcheck::checkNargin(args.size(), 1u, 1u, "dsp.IIRFilter.step");
     auto *mr = detail::allocOf(ctx);
-    ObjectState *os = self.objectStateMut();
+    ObjectState *os = objects::stateMut(self);
     if (!os || !os->native)
         throw Error("dsp.IIRFilter: invalid object state.", 0, 0, "step", "", "numkit:dsp:InvalidObject");
     auto &p = *static_cast<IirFilterPayload *>(os->native.get());
@@ -160,7 +161,7 @@ void firInterpStepImpl(Value &self, keel::ArrayRef<Value> args,
 {
     argcheck::checkNargin(args.size(), 1u, 1u, "dsp.FIRInterpolator.step");
     auto *mr = detail::allocOf(ctx);
-    ObjectState *os = self.objectStateMut();
+    ObjectState *os = objects::stateMut(self);
     if (!os || !os->native)
         throw Error("dsp.FIRInterpolator: invalid object state.", 0, 0, "step", "", "numkit:dsp:InvalidObject");
     auto &p = *static_cast<FirInterpPayload *>(os->native.get());
@@ -209,7 +210,7 @@ BuiltinClass makeIirFilterClass()
     cls.methods.put(keel::String::from("clone"), &detail::cloneObjectMethod<kIirClassName>);
     cls.propGet = [](const Value &self, keel::StringRef name, Value &out, CallContext &ctx) -> bool {
         auto *mr = detail::allocOf(ctx);
-        const ObjectState *os = self.objectStateConst();
+        const ObjectState *os = objects::stateConst(self);
         if (!os || !os->native) return false;
         const auto &p = *static_cast<const IirFilterPayload *>(os->native.get());
         if (name.equals_ignore_ascii_case("Structure")) { out = Value::fromString(p.structure, mr); return true; }
@@ -219,7 +220,7 @@ BuiltinClass makeIirFilterClass()
     };
     cls.propSet = [](Value &self, keel::StringRef name, const Value &val, CallContext &ctx) -> bool {
         auto *mr = detail::allocOf(ctx);
-        ObjectState *os = self.objectStateMut();
+        ObjectState *os = objects::stateMut(self);
         if (!os || !os->native) return false;
         auto &p = *static_cast<IirFilterPayload *>(os->native.get());
         if (name.equals_ignore_ascii_case("Structure")) { p.structure = val.toString(); return true; }
@@ -245,7 +246,7 @@ BuiltinClass makeFirInterpClass()
     cls.methods.put(keel::String::from("clone"), &detail::cloneObjectMethod<kFirInterpClassName>);
     cls.propGet = [](const Value &self, keel::StringRef name, Value &out, CallContext &ctx) -> bool {
         auto *mr = detail::allocOf(ctx);
-        const ObjectState *os = self.objectStateConst();
+        const ObjectState *os = objects::stateConst(self);
         if (!os || !os->native) return false;
         const auto &p = *static_cast<const FirInterpPayload *>(os->native.get());
         if (name.equals_ignore_ascii_case("InterpolationFactor")) { out = Value::scalar(keel::as<keel::f64>(p.bank.factor), mr); return true; }
@@ -254,7 +255,7 @@ BuiltinClass makeFirInterpClass()
     };
     cls.propSet = [](Value &self, keel::StringRef name, const Value &val, CallContext &ctx) -> bool {
         auto *mr = detail::allocOf(ctx);
-        ObjectState *os = self.objectStateMut();
+        ObjectState *os = objects::stateMut(self);
         if (!os || !os->native) return false;
         auto &p = *static_cast<FirInterpPayload *>(os->native.get());
         if (name.equals_ignore_ascii_case("InterpolationFactor")) {
@@ -277,7 +278,7 @@ Value iirFilter(keel::ArrayRef<Value> opts, keel::Allocator *mr)
     iirApplyOpts(*payload, opts, a);
     auto st = keel::make_arc_in<ObjectState>(a, a);
     st->native = keel::move(payload);
-    return Value::object(kIirClassName, keel::move(st), true, a);
+    return objects::create(kIirClassName, keel::move(st), true, a);
 }
 
 Value firInterpolator(keel::ArrayRef<Value> opts, keel::Allocator *mr)
@@ -287,7 +288,7 @@ Value firInterpolator(keel::ArrayRef<Value> opts, keel::Allocator *mr)
     firInterpApplyOpts(*payload, opts, a);
     auto st = keel::make_arc_in<ObjectState>(a, a);
     st->native = keel::move(payload);
-    return Value::object(kFirInterpClassName, keel::move(st), true, a);
+    return objects::create(kFirInterpClassName, keel::move(st), true, a);
 }
 
 } // namespace numkit::signal
