@@ -136,7 +136,7 @@ Value decimate(const Value &x, const Value &rArg, const Value &nArg, const Value
         Value out = createLike(yr, ValueType::COMPLEX, mr);
         stem::signal::interleave_complex({yr.data<keel::f64>(), yr.numel()}, {yi.data<keel::f64>(), yi.numel()},
                                          {out.dataMut<keel::c64>(), out.numel()});
-        return numkit::narrowDoubleToSingleIf(keel::move(out), x.type() == ValueType::COMPLEX_SINGLE, mr);
+        return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), x.type() == ValueType::COMPLEX_SINGLE, mr);
     }
 
     const bool xSingle = (x.type() == ValueType::SINGLE);
@@ -149,7 +149,7 @@ Value decimate(const Value &x, const Value &rArg, const Value &nArg, const Value
     const keel::usize outLen = outRes->size();
     Value out = sameOrient(x, outLen, ValueType::DOUBLE, mr);
     if (outLen > 0u) keel::copy_n(outRes->data(), outLen, out.dataMut<keel::f64>());
-    return numkit::narrowDoubleToSingleIf(keel::move(out), xSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), xSingle, mr);
 }
 
 void resample(const Value &x, const Value &pOrTx, keel::ArrayRef<Value> opts,
@@ -207,7 +207,7 @@ void resample(const Value &x, const Value &pOrTx, keel::ArrayRef<Value> opts,
             stem::signal::interleave_complex({ro[0].data<keel::f64>(), ro[0].numel()},
                                              {io[0].data<keel::f64>(), io[0].numel()},
                                              {yOut.dataMut<keel::c64>(), yOut.numel()});
-            outs[0] = numkit::narrowDoubleToSingleIf(keel::move(yOut), isSingle, mr);
+            outs[0] = numkit::coerce::narrowDoubleToSingleIf(keel::move(yOut), isSingle, mr);
             if (outs.size() > 1u) outs[1] = keel::move(ro[1]);
             if (outs.size() > 2u) outs[2] = keel::move(ro[2]);
             return;
@@ -222,7 +222,7 @@ void resample(const Value &x, const Value &pOrTx, keel::ArrayRef<Value> opts,
         const Dims outDims = (x.dims().rows() == 1u && opDim == 2 && x.dims().ndim() <= 2)
             ? Dims(1u, nOutDim)
             : x.dims().withDim(opDim - 1, nOutDim);
-        outs[0] = numkit::narrowDoubleToSingleIf(
+        outs[0] = numkit::coerce::narrowDoubleToSingleIf(
             fromBuffer(outDims, outFlat.as_ref(), ValueType::DOUBLE, mr), isSingle, mr);
         if (outs.size() > 1u) outs[1] = sameOrient(pOrTx, tyArr.size(), ValueType::DOUBLE, mr);
         if (outs.size() > 1u && !tyArr.empty()) keel::copy_n(tyArr.data(), tyArr.size(), outs[1].dataMut<keel::f64>());
@@ -257,7 +257,7 @@ void resample(const Value &x, const Value &pOrTx, keel::ArrayRef<Value> opts,
         stem::signal::interleave_complex({ro[0].data<keel::f64>(), ro[0].numel()},
                                          {io[0].data<keel::f64>(), io[0].numel()},
                                          {yOut.dataMut<keel::c64>(), yOut.numel()});
-        outs[0] = numkit::narrowDoubleToSingleIf(keel::move(yOut), isSingle, mr);
+        outs[0] = numkit::coerce::narrowDoubleToSingleIf(keel::move(yOut), isSingle, mr);
         if (outs.size() > 1u) outs[1] = keel::move(ro[1]);
         return;
     }
@@ -275,7 +275,7 @@ void resample(const Value &x, const Value &pOrTx, keel::ArrayRef<Value> opts,
         if (!err.is_ok())
             throw Error("resample: rational resampling failed", 0, 0, "resample", "", "numkit:resample:failed");
     }
-    outs[0] = numkit::narrowDoubleToSingleIf(keel::move(yOut), isSingle, mr);
+    outs[0] = numkit::coerce::narrowDoubleToSingleIf(keel::move(yOut), isSingle, mr);
     if (outs.size() > 1u) outs[1] = fromBuffer(Dims{1u, bArr.size()}, bArr.as_ref(), ValueType::DOUBLE, mr);
 }
 
@@ -407,7 +407,7 @@ void interp(const Value &x, const Value &rArg, const Value &lArg, const Value &a
         stem::signal::interleave_complex({ro[0].data<keel::f64>(), ro[0].numel()},
                                          {io[0].data<keel::f64>(), io[0].numel()},
                                          {yOut.dataMut<keel::c64>(), yOut.numel()});
-        outs[0] = numkit::narrowDoubleToSingleIf(keel::move(yOut), isSingle, mr);
+        outs[0] = numkit::coerce::narrowDoubleToSingleIf(keel::move(yOut), isSingle, mr);
         if (outs.size() > 1u) outs[1] = keel::move(ro[1]);
         return;
     }
@@ -417,7 +417,7 @@ void interp(const Value &x, const Value &rArg, const Value &lArg, const Value &a
         throw Error("interp: interpolation failed", 0, 0, "interp", "", "numkit:interp:failed");
     Value yOut = sameOrient(x, res->y.size(), ValueType::DOUBLE, mr);
     if (!res->y.empty()) keel::copy_n(res->y.data(), res->y.size(), yOut.dataMut<keel::f64>());
-    outs[0] = numkit::narrowDoubleToSingleIf(keel::move(yOut), isSingle, mr);
+    outs[0] = numkit::coerce::narrowDoubleToSingleIf(keel::move(yOut), isSingle, mr);
     if (outs.size() > 1u) outs[1] = fromCol(res->b.as_ref(), mr);
 }
 

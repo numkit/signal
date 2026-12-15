@@ -28,7 +28,7 @@ keel::MatRef<keel::f64> prepareSos(const Value &sos, Value &sosD, keel::StringRe
         throw Error(keel::format("{}: sos matrix must be DOUBLE or SINGLE", fn),
                     0, 0, fn, "", keel::format("numkit:{}:sosType", fn));
 
-    sosD = numkit::widenSingleToDouble(sos, mr);
+    sosD = numkit::coerce::widenSingleToDouble(sos, mr);
     const keel::usize L = sosD.dims().rows();
     keel::MatRef<keel::f64> sosMat(keel::ArrayRef<keel::f64>(sosD.data<keel::f64>(), L * 6u), L, 6u);
     if (stem::signal::sos_has_zero_a0(sosMat))
@@ -158,17 +158,17 @@ Value runSpecFilterImpl(const Value &x, const Value &fArg, keel::ArrayRef<Value>
             throw Error(keel::format("{}: filtering failed", fn), 0, 0, fn, "", keel::format("numkit:{}:failed", fn));
         Value out = createLike(x, ValueType::COMPLEX, mr);
         stem::signal::interleave_complex({yr.data<keel::f64>(), n}, {yi.data<keel::f64>(), n}, {out.dataMut<keel::c64>(), n});
-        return numkit::narrowDoubleToSingleIf(keel::move(out), isSingle, mr);
+        return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), isSingle, mr);
     }
 
-    Value xD = numkit::widenSingleToDouble(x, scratch.allocator());
+    Value xD = numkit::coerce::widenSingleToDouble(x, scratch.allocator());
     Value out = createLike(x, ValueType::DOUBLE, mr);
     const keel::Error err = stem::signal::spec_filter_cols(
         keel::MatRef<keel::f64>({xD.data<keel::f64>(), xD.numel()}, rows, cols), sfOpts,
         keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), out.numel()}, rows, cols), scratch.allocator());
     if (!err.is_ok())
         throw Error(keel::format("{}: filtering failed", fn), 0, 0, fn, "", keel::format("numkit:{}:failed", fn));
-    return numkit::narrowDoubleToSingleIf(keel::move(out), isSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), isSingle, mr);
 }
 
 } // namespace
@@ -203,20 +203,20 @@ Value sosfilt(const Value &sos, const Value &x, const Value &dim, keel::Allocato
         Value out = createLike(x, ValueType::COMPLEX, mr);
         stem::signal::interleave_complex(
             {yr.data<keel::f64>(), n}, {yi.data<keel::f64>(), n}, {out.dataMut<keel::c64>(), n});
-        return numkit::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
+        return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
     }
 
     if (x.isEmpty())
         return createLike(x, anySingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
 
-    Value xD = numkit::widenSingleToDouble(x, mr);
+    Value xD = numkit::coerce::widenSingleToDouble(x, mr);
     Value out = createLike(x, ValueType::DOUBLE, mr);
     const keel::i32 opDim = (dimVal > 0) ? dimVal : xD.dims().firstNonSingletonDim();
     const numkit::BnoExtent bno = numkit::bnoExtentForDim(xD.dims(), opDim);
     keel::discard(stem::signal::sosfilt_bno(
         sosMat, {xD.data<keel::f64>(), xD.numel()}, bno.B, bno.N, bno.O,
         {out.dataMut<keel::f64>(), out.numel()}, mr));
-    return numkit::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
 }
 
 Value sosfiltfilt(const Value &sos, const Value &x, keel::Allocator *mr)
@@ -233,18 +233,18 @@ Value sosfiltfilt(const Value &sos, const Value &x, keel::Allocator *mr)
     if (x.isEmpty())
         return createLike(x, anySingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
 
-    Value xD = numkit::widenSingleToDouble(x, mr);
+    Value xD = numkit::coerce::widenSingleToDouble(x, mr);
     Value out = createLike(x, ValueType::DOUBLE, mr);
     if (xD.dims().isVector()) {
         const keel::usize n = xD.numel();
         keel::discard(stem::signal::sosfiltfilt(sosMat, {xD.data<keel::f64>(), n}, {out.dataMut<keel::f64>(), n}, mr));
-        return numkit::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
+        return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
     }
     const keel::usize r = xD.dims().rows(), c = xD.dims().cols();
     keel::discard(stem::signal::sosfiltfilt_cols(
         sosMat, keel::MatRef<keel::f64>({xD.data<keel::f64>(), r * c}, r, c),
         keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), r * c}, r, c), mr));
-    return numkit::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
 }
 
 Value lowpass(const Value &x, const Value &fpass, keel::ArrayRef<Value> opts, keel::Allocator *mr)

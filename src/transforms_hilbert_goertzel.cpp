@@ -35,7 +35,7 @@ Value hilbert(const Value &xr, const Value &nArg, keel::Allocator *mr)
 
     const bool wantSingle = (xr.type() == ValueType::SINGLE || xr.type() == ValueType::COMPLEX_SINGLE);
     if (outDims.numel() == 0u || L == 0u)
-        return numkit::narrowDoubleToSingleIf(Value::forDims(outDims, ValueType::DOUBLE, mr), wantSingle, mr);
+        return numkit::coerce::narrowDoubleToSingleIf(Value::forDims(outDims, ValueType::DOUBLE, mr), wantSingle, mr);
 
     Value out = Value::forDims(outDims, ValueType::COMPLEX, mr);
     const keel::usize nSlices = outDims.numel() / N;
@@ -48,7 +48,7 @@ Value hilbert(const Value &xr, const Value &nArg, keel::Allocator *mr)
     }
     keel::discard(stem::signal::hilbert_slices(realAll.as_ref(), L, N, nSlices,
                                        {out.dataMut<keel::c64>(), out.numel()}, scratch.allocator()));
-    return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(out, wantSingle, mr);
 }
 
 void envelope(const Value &x, const Value &flArg, const Value &methodArg,
@@ -145,7 +145,7 @@ Value unwrap(const Value &p, const Value &tol, const Value &dim, keel::Allocator
     argcheck::require(p, "unwrap", "P", 1, argcheck::kRealFloat | argcheck::ClsLog | argcheck::ClsChr, argcheck::Attr::Real);
     const bool isSingle = (p.type() == ValueType::SINGLE);
     if (p.isEmpty())
-        return isSingle ? createLike(p, ValueType::SINGLE, mr) : numkit::toDoubleArray(p, mr);
+        return isSingle ? createLike(p, ValueType::SINGLE, mr) : numkit::coerce::toDoubleValue(p, mr);
 
     const keel::f64 tolVal = (tol.isUnset() || tol.isEmpty())
         ? keel::kPi
@@ -154,14 +154,14 @@ Value unwrap(const Value &p, const Value &tol, const Value &dim, keel::Allocator
         ? p.dims().firstNonSingletonDim()
         : argcheck::dimArg(dim, "unwrap");
 
-    Value out = numkit::toDoubleArray(p, mr);
+    Value out = numkit::coerce::toDoubleValue(p, mr);
     if (keel::as<keel::usize>(dimVal) > keel::as<keel::usize>(out.dims().ndim()))
-        return isSingle ? numkit::narrowDoubleToSingle(out, mr) : out;
+        return isSingle ? numkit::coerce::narrowDoubleToSingle(out, mr) : out;
     const auto ext = bnoExtentForDim(out.dims(), dimVal);
     if (ext.N <= 1u || ext.B == 0u || ext.O == 0u)
-        return isSingle ? numkit::narrowDoubleToSingle(out, mr) : out;
+        return isSingle ? numkit::coerce::narrowDoubleToSingle(out, mr) : out;
     keel::vmath::unwrap_bno_f64(out.dataMut<keel::f64>(), ext.B, ext.N, ext.O, keel::abs(tolVal));
-    return isSingle ? numkit::narrowDoubleToSingle(out, mr) : out;
+    return isSingle ? numkit::coerce::narrowDoubleToSingle(out, mr) : out;
 }
 
 } // namespace numkit::signal

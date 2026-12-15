@@ -253,7 +253,7 @@ Value bandpowerPsdImpl(const Value &pxx, const Value &f, const Value &freqrange,
         coerce::viewDouble(f, scratch), fLo, fHi, outVals.as_mut_ref()),
         "bandpower", "numkit:bandpower:freqRange");
     Value out = mat ? fromRow(outVals.as_ref(), mr) : Value::scalar(outVals[0], mr);
-    return numkit::narrowDoubleToSingleIf(out, anySingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(out, anySingle, mr);
 }
 
 Value evalSpectralNvScalar(const Value &x, keel::ArrayRef<Value> opts,
@@ -313,7 +313,7 @@ Value bandpower(const Value &x, const Value &arg2, const Value &arg3, const Valu
     argcheck::requireFloat(x, "bandpower", "x", 1);
     const bool mat = isMatrix2d(x);
     if (arg2.isUnset() || arg2.isEmpty()) {
-        if (x.isEmpty()) return numkit::narrowDoubleToSingleIf(Value::scalar(0.0, mr), xSingle, mr);
+        if (x.isEmpty()) return numkit::coerce::narrowDoubleToSingleIf(Value::scalar(0.0, mr), xSingle, mr);
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         const keel::usize nRows = mat ? x.dims().rows() : x.numel();
         const keel::usize nCols = mat ? x.dims().cols() : 1u;
@@ -323,7 +323,7 @@ Value bandpower(const Value &x, const Value &arg2, const Value &arg3, const Valu
             : stem::signal::bandpower_cols(keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), nRows, nCols), outVals.as_mut_ref());
         throwOnStemError(err, "bandpower", "numkit:bandpower:badArgs");
         Value out = mat ? fromRow(outVals.as_ref(), mr) : Value::scalar(outVals[0], mr);
-        return numkit::narrowDoubleToSingleIf(out, xSingle, mr);
+        return numkit::coerce::narrowDoubleToSingleIf(out, xSingle, mr);
     }
 
     if (arg3.isUnset() || arg3.isEmpty())
@@ -353,7 +353,7 @@ Value bandpower(const Value &x, const Value &arg2, const Value &arg3, const Valu
                                             fsv, frv[0], frv[1], outVals.as_mut_ref(), scratch.allocator());
     throwOnStemError(err, "bandpower", "numkit:bandpower:badArgs");
     Value out = mat ? fromRow(outVals.as_ref(), mr) : Value::scalar(outVals[0], mr);
-    return numkit::narrowDoubleToSingleIf(out, xSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(out, xSingle, mr);
 }
 
 void meanfreq(const Value &x, const Value &arg2, const Value &arg3, const Value &arg4,

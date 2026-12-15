@@ -53,7 +53,7 @@ Value roisToValue(keel::ArrayRef<stem::signal::SigRoi> rois, bool narrowSingle, 
         stem::signal::sigroi_to_col_pairs(
             rois, keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), m * 2u), m, 2u));
     }
-    return numkit::narrowDoubleToSingleIf(keel::move(out), narrowSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), narrowSingle, mr);
 }
 
 struct ExtractRoiCellCtx {

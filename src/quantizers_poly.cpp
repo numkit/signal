@@ -119,7 +119,7 @@ Value polyscale(const Value &p, const Value &scale, keel::Allocator *mr)
             coerce::viewDouble(p, scratch), coerce::viewDouble(scale, scratch),
             keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), total}, m, m),
             scratch.allocator()));
-        return numkit::narrowDoubleToSingleIf(keel::move(out), pSingle, mr);
+        return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), pSingle, mr);
     }
 
     const bool pIsVec = p.dims().isVector();
@@ -148,7 +148,7 @@ Value polyscale(const Value &p, const Value &scale, keel::Allocator *mr)
         coerce::viewDouble(scale, scratch),
         keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), total}, m, n),
         scratch.allocator()));
-    return numkit::narrowDoubleToSingleIf(keel::move(out), pSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), pSingle, mr);
 }
 
 Value polystab(const Value &a, keel::Allocator *mr)
@@ -170,7 +170,7 @@ Value polystab(const Value &a, keel::Allocator *mr)
 
     keel::Array<keel::f64> res(scratch.allocator());
     keel::discard(stem::signal::polystab_trim(coerce::viewDouble(a, scratch), res, scratch.allocator()));
-    return numkit::narrowDoubleToSingleIf(fromRow(res.as_ref(), mr), aSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(fromRow(res.as_ref(), mr), aSingle, mr);
 }
 
 } // namespace numkit::signal

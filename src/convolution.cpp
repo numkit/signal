@@ -54,7 +54,7 @@ Value cconv(const Value &a, const Value &b, const Value &n, keel::Allocator *mr)
     const bool isCplx = a.isComplex() || b.isComplex();
     if (nEff == 0u) {
         Value empty = Value::forDims(outDims, isCplx ? ValueType::COMPLEX : ValueType::DOUBLE, mr);
-        return numkit::narrowDoubleToSingleIf(keel::move(empty), wantSingle, mr);
+        return numkit::coerce::narrowDoubleToSingleIf(keel::move(empty), wantSingle, mr);
     }
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
@@ -64,7 +64,7 @@ Value cconv(const Value &a, const Value &b, const Value &n, keel::Allocator *mr)
             coerce::viewComplex(a, scratch), coerce::viewComplex(b, scratch), nEff,
             keel::MutArrayRef<keel::c64>(out.dataMut<keel::c64>(), nEff),
             scratch.allocator()));
-        return numkit::narrowDoubleToSingleIf(keel::move(out), wantSingle, mr);
+        return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), wantSingle, mr);
     }
 
     Value out = Value::forDimsUninit(outDims, ValueType::DOUBLE, mr);
@@ -72,7 +72,7 @@ Value cconv(const Value &a, const Value &b, const Value &n, keel::Allocator *mr)
         coerce::viewDouble(a, scratch), coerce::viewDouble(b, scratch), nEff,
         keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), nEff),
         scratch.allocator()));
-    return numkit::narrowDoubleToSingleIf(keel::move(out), wantSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), wantSingle, mr);
 }
 
 Value convmtx(const Value &h, const Value &nArg, keel::Allocator *mr)
@@ -130,7 +130,7 @@ Value xcorr2(const Value &a, const Value &bArg, keel::Allocator *mr)
         keel::MatRef<keel::f64>(coerce::viewDouble(b, scratch), rB, cB),
         keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), rOut * cOut}, rOut, cOut),
         scratch.allocator()));
-    return numkit::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
 }
 
 Value finddelay(const Value &x, const Value &y, const Value &maxlagArg, keel::Allocator *mr)

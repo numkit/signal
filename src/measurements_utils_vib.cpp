@@ -253,7 +253,7 @@ Value rms(const Value &x, const Value &dim, const Value &nanflag, keel::Allocato
     if (!vecdimSet.empty()) {
         if (vecdim::coversAllDims(vecdimSet, work)) {
             Value flat = (work.numel() == 0u) ? Value::matrix(1u, 0u, ValueType::DOUBLE, scratch.allocator())
-                                              : orientVector(numkit::toDoubleArray(work, scratch.allocator()), false, scratch.allocator());
+                                              : orientVector(numkit::coerce::toDoubleValue(work, scratch.allocator()), false, scratch.allocator());
             out = reduceOne(flat, 2, mr);
         } else if (work.isEmpty()) {
             const keel::i32 rank = vecdim::realRank(work);
@@ -274,7 +274,7 @@ Value rms(const Value &x, const Value &dim, const Value &nanflag, keel::Allocato
     } else {
         out = reduceOne(work, scalarDim, mr);
     }
-    return numkit::narrowDoubleToSingleIf(keel::move(out), isSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), isSingle, mr);
 }
 
 Value rssq(const Value &x, const Value &dim, keel::Allocator *mr)
@@ -286,7 +286,7 @@ Value rssq(const Value &x, const Value &dim, keel::Allocator *mr)
         [](keel::usize, const keel::f64 *slice, keel::usize n) {
             return stem::signal::slice_rssq(keel::ArrayRef<keel::f64>(slice, n));
         }, mr);
-    return numkit::narrowDoubleToSingleIf(keel::move(out), isSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), isSingle, mr);
 }
 
 Value peak2peak(const Value &x, const Value &dim, keel::Allocator *mr)
@@ -296,7 +296,7 @@ Value peak2peak(const Value &x, const Value &dim, keel::Allocator *mr)
         [](keel::usize, const keel::f64 *slice, keel::usize n) {
             return stem::signal::slice_peak2peak(keel::ArrayRef<keel::f64>(slice, n));
         }, mr);
-    return numkit::narrowDoubleToSingleIf(keel::move(out), isSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), isSingle, mr);
 }
 
 Value peak2rms(const Value &x, const Value &dim, keel::Allocator *mr)
@@ -308,7 +308,7 @@ Value peak2rms(const Value &x, const Value &dim, keel::Allocator *mr)
         [](keel::usize, const keel::f64 *slice, keel::usize n) {
             return stem::signal::slice_peak2rms(keel::ArrayRef<keel::f64>(slice, n));
         }, mr);
-    return numkit::narrowDoubleToSingleIf(keel::move(out), isSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), isSingle, mr);
 }
 
 void envspectrum(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr)

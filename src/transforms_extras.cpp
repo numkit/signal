@@ -37,7 +37,7 @@ Value dftmtx(const Value &nArg, keel::Allocator *mr)
     auto out = createComplexMatrix(n, n, mr);
     keel::discard(stem::signal::dftmtx(
         keel::MutMatRef<keel::c64>({out.dataMut<keel::c64>(), n * n}, n, n)));
-    return numkit::narrowComplexIfReal(out, mr);
+    return numkit::coerce::narrowComplex(out, mr);
 }
 
 void bitrevorder(const Value &x, keel::MutArrayRef<Value> outs, keel::Allocator *mr)

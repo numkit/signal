@@ -231,10 +231,10 @@ void tf2sos(const Value &b, const Value &a, const Value &order, const Value &sca
         throw Error("zp2sos: complex root has no conjugate in input", 0, 0, "zp2sos", "", "numkit:zp2sos:noConj");
 
     Value sos = fromBuffer(Dims{res->num_sections, 6u}, res->sos.as_ref(), ValueType::DOUBLE, mr);
-    sos = numkit::narrowDoubleToSingleIf(keel::move(sos), anySingle, mr);
+    sos = numkit::coerce::narrowDoubleToSingleIf(keel::move(sos), anySingle, mr);
     if (outs.size() > 1u) {
         outs[0] = keel::move(sos);
-        outs[1] = numkit::narrowDoubleToSingleIf(Value::scalar(res->gain, mr), anySingle, mr);
+        outs[1] = numkit::coerce::narrowDoubleToSingleIf(Value::scalar(res->gain, mr), anySingle, mr);
         return;
     }
     foldGainIntoFirstSection(sos, res->gain);
@@ -264,10 +264,10 @@ void zp2sos(const Value &z, const Value &p, const Value &kArg, const Value &orde
         throw Error("zp2sos: complex root has no conjugate in input", 0, 0, "zp2sos", "", "numkit:zp2sos:noConj");
 
     Value sos = fromBuffer(Dims{res->num_sections, 6u}, res->sos.as_ref(), ValueType::DOUBLE, mr);
-    sos = numkit::narrowDoubleToSingleIf(keel::move(sos), anySingle, mr);
+    sos = numkit::coerce::narrowDoubleToSingleIf(keel::move(sos), anySingle, mr);
     if (outs.size() > 1u) {
         outs[0] = keel::move(sos);
-        outs[1] = numkit::narrowDoubleToSingleIf(Value::scalar(res->gain, mr), anySingle, mr);
+        outs[1] = numkit::coerce::narrowDoubleToSingleIf(Value::scalar(res->gain, mr), anySingle, mr);
         return;
     }
     foldGainIntoFirstSection(sos, res->gain);

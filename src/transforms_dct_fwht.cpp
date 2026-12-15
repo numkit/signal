@@ -56,7 +56,7 @@ Value runDctCommon(const Value &x, keel::ArrayRef<Value> opts, bool inverse,
     const auto dtype = resolveDctType(typeVal, fn);
 
     const bool wantSingle = (x.type() == ValueType::SINGLE || x.type() == ValueType::COMPLEX_SINGLE);
-    if (x.numel() == 0u) return numkit::narrowDoubleToSingleIf(createLike(x, ValueType::DOUBLE, mr), wantSingle, mr);
+    if (x.numel() == 0u) return numkit::coerce::narrowDoubleToSingleIf(createLike(x, ValueType::DOUBLE, mr), wantSingle, mr);
     if (n == 0 && dim == 0 && dtype == stem::signal::DctType::Type2 && !(x.dims().rows() > 1u && x.dims().cols() > 1u)) {
         Value out = createLike(x, ValueType::DOUBLE, mr);
         keel::ArenaTemp scratch = keel::get_scratch(mr);
@@ -64,7 +64,7 @@ Value runDctCommon(const Value &x, keel::ArrayRef<Value> opts, bool inverse,
         keel::MutArrayRef<keel::f64> dst(out.dataMut<keel::f64>(), out.numel());
         if (inverse) keel::discard(stem::signal::idct(xv, dst, scratch.allocator()));
         else         keel::discard(stem::signal::dct(xv, dst, scratch.allocator()));
-        return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
+        return numkit::coerce::narrowDoubleToSingleIf(out, wantSingle, mr);
     }
 
     const keel::i32 effDim = (dim != 0) ? dim : ((x.dims().rows() > 1u) ? 1 : 2);
@@ -81,7 +81,7 @@ Value runDctCommon(const Value &x, keel::ArrayRef<Value> opts, bool inverse,
         keel::MatRef<keel::f64>(xv, R, C), nOut, effDim, dtype, inverse,
         keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), out.numel()}, out.dims().rows(), out.dims().cols()),
         scratch.allocator()));
-    return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(out, wantSingle, mr);
 }
 
 stem::signal::FwhtOrdering parseFwhtOrdering(const Value &v, keel::StringRef fn)

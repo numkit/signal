@@ -244,7 +244,7 @@ void modulate(const Value &x, const Value &fcArg, const Value &fsArg,
                                      keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), len * cols}, len, cols),
                                      scratch.allocator()));
     }
-    outs[0] = numkit::narrowDoubleToSingleIf(keel::move(out), xSingle, mr);
+    outs[0] = numkit::coerce::narrowDoubleToSingleIf(keel::move(out), xSingle, mr);
     if (outs.size() > 1u) outs[1] = buildModTimeAxis(len, isRow, fs, mr);
 }
 
@@ -287,8 +287,8 @@ void demod(const Value &y, const Value &fcArg, const Value &fsArg,
             keel::MatRef<keel::f64>(coerce::viewDouble(y, scratch), len, cols), fc, fs,
             keel::MutMatRef<keel::f64>({out1.dataMut<keel::f64>(), len * cols}, len, cols),
             o2Ref, scratch.allocator()));
-        outs[0] = numkit::narrowDoubleToSingleIf(keel::move(out1), ySingle, mr);
-        if (outs.size() > 1u) outs[1] = numkit::narrowDoubleToSingleIf(keel::move(out2), ySingle, mr);
+        outs[0] = numkit::coerce::narrowDoubleToSingleIf(keel::move(out1), ySingle, mr);
+        if (outs.size() > 1u) outs[1] = numkit::coerce::narrowDoubleToSingleIf(keel::move(out2), ySingle, mr);
         return;
     }
     const keel::Optional<keel::f64> optScalar =
@@ -297,7 +297,7 @@ void demod(const Value &y, const Value &fcArg, const Value &fsArg,
                               fc, fs, km, optScalar,
                               keel::MutMatRef<keel::f64>({out1.dataMut<keel::f64>(), len * cols}, len, cols),
                               scratch.allocator()));
-    outs[0] = numkit::narrowDoubleToSingleIf(keel::move(out1), ySingle, mr);
+    outs[0] = numkit::coerce::narrowDoubleToSingleIf(keel::move(out1), ySingle, mr);
 }
 
 Value rectpuls(const Value &t, const Value &wArg, keel::Allocator *mr)

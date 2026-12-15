@@ -381,14 +381,14 @@ void stft(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> o
         outs[0] = keel::move(S);
     }
     if (outs.size() > 1u)
-        outs[1] = numkit::narrowDoubleToSingleIf(buildStftFreqAxis(NFFT, rng, fsGiven, fs, mr), anySingle, mr);
+        outs[1] = numkit::coerce::narrowDoubleToSingleIf(buildStftFreqAxis(NFFT, rng, fsGiven, fs, mr), anySingle, mr);
     if (outs.size() > 2u) {
         const keel::f64 tscale = fsGiven ? fs : 1.0;
         Value T = Value::matrix(K, 1u, ValueType::DOUBLE, mr);
         stem::signal::lin_grid(0.5 * keel::as<keel::f64>(M) / tscale,
                                keel::as<keel::f64>(hop) / tscale,
                                keel::MutArrayRef<keel::f64>(T.dataMut<keel::f64>(), K));
-        outs[2] = numkit::narrowDoubleToSingleIf(keel::move(T), anySingle, mr);
+        outs[2] = numkit::coerce::narrowDoubleToSingleIf(keel::move(T), anySingle, mr);
     }
 }
 
@@ -446,7 +446,7 @@ void istft(const Value &s, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> 
         keel::MatRef<keel::c64>(coerce::toComplexArray(s, scratch.allocator()).as_ref(), inRows, K),
         win.as_ref(), OL, NFFT, rng, method, conjSym,
         keel::MutArrayRef<keel::c64>(cOut.dataMut<keel::c64>(), Nout), &isReal, scratch.allocator()));
-    outs[0] = isReal ? numkit::narrowComplexIfReal(cOut, mr) : keel::move(cOut);
+    outs[0] = isReal ? numkit::coerce::narrowComplex(cOut, mr) : keel::move(cOut);
     if (outs.size() > 1u) {
         const keel::f64 tscale = fsGiven ? fs : 1.0;
         Value T = Value::matrix(Nout, 1u, ValueType::DOUBLE, mr);

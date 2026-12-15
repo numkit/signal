@@ -39,7 +39,7 @@ Value mapDbTransform(const Value &x, FnReal &&fnReal, FnCplx &&fnCplx, keel::All
             stem::signal::add_scalar(keel::ArrayRef<keel::f64>(out.data<keel::f64>(), n), addOffset, dst);
         }
     }
-    return numkit::narrowDoubleToSingleIf(keel::move(out), isSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), isSingle, mr);
 }
 
 void requireNonNegRealForPower(const Value &x, const char *fn, const char *errId, keel::Allocator *mr)
@@ -151,10 +151,10 @@ void findpeaks(const Value &y, keel::ArrayRef<Value> opts, keel::MutArrayRef<Val
         keel::copy_n(res.prominences.data(), keepN, proms.dataMut<keel::f64>());
     }
 
-    outs[0] = numkit::narrowDoubleToSingleIf(keel::move(vals), yIsSingle, mr);
-    if (outs.size() > 1u) outs[1] = numkit::narrowDoubleToSingleIf(keel::move(locs), locIsSingle, mr);
-    if (outs.size() > 2u) outs[2] = numkit::narrowDoubleToSingleIf(keel::move(wids), locIsSingle, mr);
-    if (outs.size() > 3u) outs[3] = numkit::narrowDoubleToSingleIf(keel::move(proms), yIsSingle, mr);
+    outs[0] = numkit::coerce::narrowDoubleToSingleIf(keel::move(vals), yIsSingle, mr);
+    if (outs.size() > 1u) outs[1] = numkit::coerce::narrowDoubleToSingleIf(keel::move(locs), locIsSingle, mr);
+    if (outs.size() > 2u) outs[2] = numkit::coerce::narrowDoubleToSingleIf(keel::move(wids), locIsSingle, mr);
+    if (outs.size() > 3u) outs[3] = numkit::coerce::narrowDoubleToSingleIf(keel::move(proms), yIsSingle, mr);
 }
 
 Value db(const Value &x, const Value &signaltype, const Value &rVal, keel::Allocator *mr)
