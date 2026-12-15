@@ -71,7 +71,7 @@ inline keel::Array<keel::f64> readPolyAsDouble(const Value &p, const char *fn, k
     if (!p.dims().isVector() && !p.isScalar() && !p.isEmpty())
         throw Error(keel::format("{}: argument must be a vector", fn),
                     0, 0, fn, "", keel::format("numkit:{}:notVector", fn));
-    return p.toDoubleArray(mr);
+    return numkit::coerce::toDoubleArray(p, mr);
 }
 
 inline keel::Array<keel::c64> readVecAsComplex(const Value &v, const char *fn, keel::Allocator *mr)
@@ -79,14 +79,14 @@ inline keel::Array<keel::c64> readVecAsComplex(const Value &v, const char *fn, k
     if (!v.dims().isVector() && !v.isScalar() && !v.isEmpty())
         throw Error(keel::format("{}: argument must be a vector", fn),
                     0, 0, fn, "", keel::format("numkit:{}:notVector", fn));
-    return v.toComplexArray(mr);
+    return numkit::coerce::toComplexArray(v, mr);
 }
 
 inline Value realColIfFlat(const keel::c64 *v, keel::usize n, keel::Allocator *mr)
 {
     if (!stem::poly::has_significant_imag(keel::ArrayRef<keel::c64>(v, n))) {
         Value out = Value::matrixUninit(n, 1u, ValueType::DOUBLE, mr);
-        if (n > 0u) keel::vmath::real(v, out.doubleDataMut(), n);
+        if (n > 0u) keel::vmath::real(v, out.dataMut<keel::f64>(), n);
         return out;
     }
     return fromCol(keel::ArrayRef<keel::c64>(v, n), mr);

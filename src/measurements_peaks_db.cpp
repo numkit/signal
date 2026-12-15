@@ -14,6 +14,7 @@
 #include <keel/ref.h>
 #include <keel/string.h>
 #include <stem/signal.h>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::signal {
 
@@ -27,15 +28,15 @@ Value mapDbTransform(const Value &x, FnReal &&fnReal, FnCplx &&fnCplx, keel::All
     Value out = createLike(x, ValueType::DOUBLE, mr);
     const keel::usize n = x.numel();
     if (n > 0u) {
-        keel::MutArrayRef<keel::f64> dst(out.doubleDataMut(), n);
+        keel::MutArrayRef<keel::f64> dst(out.dataMut<keel::f64>(), n);
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         if (x.isComplex()) {
-            fnCplx(x.viewComplex(scratch), dst);
+            fnCplx(coerce::viewComplex(x, scratch), dst);
         } else {
-            fnReal(x.viewDouble(scratch), dst);
+            fnReal(coerce::viewDouble(x, scratch), dst);
         }
         if (addOffset != 0.0) {
-            stem::signal::add_scalar(keel::ArrayRef<keel::f64>(out.doubleData(), n), addOffset, dst);
+            stem::signal::add_scalar(keel::ArrayRef<keel::f64>(out.data<keel::f64>(), n), addOffset, dst);
         }
     }
     return numkit::narrowDoubleToSingleIf(keel::move(out), isSingle, mr);
@@ -48,7 +49,7 @@ void requireNonNegRealForPower(const Value &x, const char *fn, const char *errId
                     0, 0, fn, "", errId);
     if (x.isEmpty()) return;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    if (stem::signal::has_negative(x.viewDouble(scratch)))
+    if (stem::signal::has_negative(coerce::viewDouble(x, scratch)))
         throw Error(keel::format("{}: power input must be non-negative", fn),
                     0, 0, fn, "", errId);
 }
@@ -89,7 +90,7 @@ void findpeaks(const Value &y, keel::ArrayRef<Value> opts, keel::MutArrayRef<Val
                 throw Error("findpeaks: X must be a vector with the same length as Y",
                             0, 0, "findpeaks", "", "numkit:findpeaks:badX");
             locIsCol = (second->dims().ndim() == 2u && second->dims().dim(0u) > 1u && second->dims().dim(1u) == 1u);
-            locRef = second->viewDouble(scratch);
+            locRef = coerce::viewDouble(*second, scratch);
         }
         hasCustomLoc = true;
     }
@@ -123,7 +124,7 @@ void findpeaks(const Value &y, keel::ArrayRef<Value> opts, keel::MutArrayRef<Val
         argcheck::optEnum(annotateDummy, "Annotate", kAnnotateChoices));
     keel::unused(annotateDummy);
 
-    const auto xRef = y.viewDouble(scratch);
+    const auto xRef = coerce::viewDouble(y, scratch);
     auto resOpt = stem::signal::findpeaks(xRef, locRef, kopt, scratch.allocator());
     const stem::signal::PeakResult res =
         resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::PeakResult(scratch.allocator());
@@ -139,15 +140,15 @@ void findpeaks(const Value &y, keel::ArrayRef<Value> opts, keel::MutArrayRef<Val
     Value wids = allocVec(locIsCol, keepN);
     Value proms = allocVec(yIsCol, keepN);
     if (keepN > 0u) {
-        keel::copy_n(res.values.data(), keepN, vals.doubleDataMut());
-        keel::MutArrayRef<keel::f64> locsMut(locs.doubleDataMut(), keepN);
+        keel::copy_n(res.values.data(), keepN, vals.dataMut<keel::f64>());
+        keel::MutArrayRef<keel::f64> locsMut(locs.dataMut<keel::f64>(), keepN);
         if (!hasCustomLoc) {
             stem::signal::add_scalar(res.locations.as_ref(), 1.0, locsMut);
         } else {
-            keel::copy_n(res.locations.data(), keepN, locs.doubleDataMut());
+            keel::copy_n(res.locations.data(), keepN, locs.dataMut<keel::f64>());
         }
-        keel::copy_n(res.widths.data(), keepN, wids.doubleDataMut());
-        keel::copy_n(res.prominences.data(), keepN, proms.doubleDataMut());
+        keel::copy_n(res.widths.data(), keepN, wids.dataMut<keel::f64>());
+        keel::copy_n(res.prominences.data(), keepN, proms.dataMut<keel::f64>());
     }
 
     outs[0] = numkit::narrowDoubleToSingleIf(keel::move(vals), yIsSingle, mr);

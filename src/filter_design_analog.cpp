@@ -11,6 +11,7 @@
 #include <keel/ref.h>
 #include <stem/signal.h>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::signal {
 
@@ -51,7 +52,7 @@ void emitSsResult(const keel::Result<stem::signal::StateSpaceResult> &res, const
 Value stripLeadingExactZeros(const Value &b, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto bv = b.viewDouble(scratch);
+    const auto bv = coerce::viewDouble(b, scratch);
     const keel::usize n = bv.size();
     if (n <= 1u) return b;
     const auto *it = keel::find_if(bv.data(), bv.data() + n - 1u, [](keel::f64 x) { return x != 0.0; });
@@ -70,8 +71,8 @@ void dispatchLp2x1(const char *fnName, const Value &a, const Value &b, const Val
             throw Error(keel::format("{}: SS form requires (A, B, C, D, Wo)", fnName),
                         0, 0, fnName, "", keel::format("numkit:{}:nargin", fnName));
         const keel::usize n = a.dims().rows();
-        const auto res = ssFn(a.viewMatDouble(scratch), b.viewDouble(scratch),
-                              c.viewDouble(scratch), d.toScalar(), e.toScalar(), scratch.allocator());
+        const auto res = ssFn(coerce::viewMatDouble(a, scratch), coerce::viewDouble(b, scratch),
+                              coerce::viewDouble(c, scratch), d.toScalar(), e.toScalar(), scratch.allocator());
         keel::unused(n);
         emitSsResult(res, fnName, outs, mr);
         return;
@@ -79,7 +80,7 @@ void dispatchLp2x1(const char *fnName, const Value &a, const Value &b, const Val
     if (d.isUnset() || d.isEmpty()) {
         const keel::f64 wo = c.toScalar();
         auto [z0, p0, k0] = detail::polyTf2Zp(a, b, scratch.allocator());
-        const auto res = fn(z0.viewComplex(scratch), p0.viewComplex(scratch),
+        const auto res = fn(coerce::viewComplex(z0, scratch), coerce::viewComplex(p0, scratch),
                             k0.toScalar(), wo, scratch.allocator());
         if (!res.is_ok())
             throw Error(keel::format("{}: invalid cutoff frequency Wo", fnName),
@@ -93,7 +94,7 @@ void dispatchLp2x1(const char *fnName, const Value &a, const Value &b, const Val
         return;
     }
     const keel::f64 wo = d.toScalar();
-    emitZpkResult(fn(a.viewComplex(scratch), b.viewComplex(scratch), c.toScalar(), wo, scratch.allocator()), fnName, outs, mr);
+    emitZpkResult(fn(coerce::viewComplex(a, scratch), coerce::viewComplex(b, scratch), c.toScalar(), wo, scratch.allocator()), fnName, outs, mr);
 }
 
 template <class ZpkFn, class SsFn>
@@ -106,8 +107,8 @@ void dispatchLp2x2(const char *fnName, const Value &a, const Value &b, const Val
         if (e.isUnset() || f.isUnset())
             throw Error(keel::format("{}: SS form requires (A, B, C, D, Wo, Bw)", fnName),
                         0, 0, fnName, "", keel::format("numkit:{}:nargin", fnName));
-        const auto res = ssFn(a.viewMatDouble(scratch), b.viewDouble(scratch),
-                              c.viewDouble(scratch), d.toScalar(), e.toScalar(), f.toScalar(), scratch.allocator());
+        const auto res = ssFn(coerce::viewMatDouble(a, scratch), coerce::viewDouble(b, scratch),
+                              coerce::viewDouble(c, scratch), d.toScalar(), e.toScalar(), f.toScalar(), scratch.allocator());
         emitSsResult(res, fnName, outs, mr);
         return;
     }
@@ -117,7 +118,7 @@ void dispatchLp2x2(const char *fnName, const Value &a, const Value &b, const Val
                         0, 0, fnName, "", keel::format("numkit:{}:nargin", fnName));
         const keel::f64 wo = c.toScalar(), bw = d.toScalar();
         auto [z0, p0, k0] = detail::polyTf2Zp(a, b, scratch.allocator());
-        const auto res = fn(z0.viewComplex(scratch), p0.viewComplex(scratch),
+        const auto res = fn(coerce::viewComplex(z0, scratch), coerce::viewComplex(p0, scratch),
                             k0.toScalar(), wo, bw, scratch.allocator());
         if (!res.is_ok())
             throw Error(keel::format("{}: invalid Wo/Bw specification", fnName),
@@ -131,7 +132,7 @@ void dispatchLp2x2(const char *fnName, const Value &a, const Value &b, const Val
         return;
     }
     const keel::f64 wo = d.toScalar(), bw = e.toScalar();
-    emitZpkResult(fn(a.viewComplex(scratch), b.viewComplex(scratch), c.toScalar(), wo, bw, scratch.allocator()), fnName, outs, mr);
+    emitZpkResult(fn(coerce::viewComplex(a, scratch), coerce::viewComplex(b, scratch), c.toScalar(), wo, bw, scratch.allocator()), fnName, outs, mr);
 }
 
 } // namespace
@@ -231,8 +232,8 @@ void bilinear(const Value &b, const Value &a, const Value &fsArg, const Value &f
         const keel::f64 fs = p5.toScalar();
         const keel::f64 fp = (!p6.isUnset() && !p6.isEmpty()) ? p6.toScalar() : 0.0;
         const auto res = stem::signal::bilinear_ss(
-            b.viewMatDouble(scratch), a.viewDouble(scratch),
-            fsArg.viewDouble(scratch), fpArg.toScalar(), fs, fp, scratch.allocator());
+            coerce::viewMatDouble(b, scratch), coerce::viewDouble(a, scratch),
+            coerce::viewDouble(fsArg, scratch), fpArg.toScalar(), fs, fp, scratch.allocator());
         emitSsResult(res, "bilinear", outs, mr);
         return;
     }
@@ -244,13 +245,13 @@ void bilinear(const Value &b, const Value &a, const Value &fsArg, const Value &f
         const keel::f64 fs = fpArg.toScalar();
         const keel::f64 fp = (!p5.isUnset() && !p5.isEmpty()) ? p5.toScalar() : 0.0;
         const auto res = stem::signal::bilinear_zpk(
-            b.viewComplex(scratch), a.viewComplex(scratch), k, fs, fp, scratch.allocator());
+            coerce::viewComplex(b, scratch), coerce::viewComplex(a, scratch), k, fs, fp, scratch.allocator());
         emitZpkResult(res, "bilinear", outs, mr);
         return;
     }
     const keel::f64 fs = fsArg.toScalar();
     const keel::f64 fp = (!fpArg.isUnset() && !fpArg.isEmpty()) ? fpArg.toScalar() : 0.0;
-    const auto res = stem::signal::bilinear(b.viewDouble(scratch), a.viewDouble(scratch), fs, fp, scratch.allocator());
+    const auto res = stem::signal::bilinear(coerce::viewDouble(b, scratch), coerce::viewDouble(a, scratch), fs, fp, scratch.allocator());
     if (!res.is_ok())
         throw Error("bilinear: invalid sample or prewarp frequency",
                     0, 0, "bilinear", "", "numkit:bilinear:invalidSpec");
@@ -265,7 +266,7 @@ void impinvar(const Value &b, const Value &a, const Value &fsArg, const Value &t
     const keel::f64 fs = (!fsArg.isUnset() && !fsArg.isEmpty()) ? fsArg.toScalar() : 1.0;
     const keel::f64 tol = (!tolArg.isUnset() && !tolArg.isEmpty()) ? tolArg.toScalar() : 1e-3;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto res = stem::signal::impinvar(b.viewDouble(scratch), a.viewDouble(scratch), fs, tol, scratch.allocator());
+    const auto res = stem::signal::impinvar(coerce::viewDouble(b, scratch), coerce::viewDouble(a, scratch), fs, tol, scratch.allocator());
     if (!res.is_ok()) throw Error("impinvar: invalid filter order or parameters", 0, 0, "impinvar", "", "numkit:impinvar:badSpec");
     if (!outs.empty()) outs[0] = fromRow(res->b.as_ref(), mr);
     if (outs.size() > 1u) outs[1] = fromRow(res->a.as_ref(), mr);
@@ -283,9 +284,9 @@ void freqs(const Value &b, const Value &a, const Value &wArg,
             : keel::max(2, argcheck::expectedPositiveInteger(
                   argcheck::expectedReal(wArg, 3, "n", "freqs"), 3, "n", "freqs"));
         const auto g = isCplx
-            ? stem::signal::freqs_auto_grid(b.viewComplex(scratch), a.viewComplex(scratch), npts,
+            ? stem::signal::freqs_auto_grid(coerce::viewComplex(b, scratch), coerce::viewComplex(a, scratch), npts,
                                             scratch.allocator())
-            : stem::signal::freqs_auto_grid(b.viewDouble(scratch), a.viewDouble(scratch), npts,
+            : stem::signal::freqs_auto_grid(coerce::viewDouble(b, scratch), coerce::viewDouble(a, scratch), npts,
                                             scratch.allocator());
         wVal = g.is_ok() ? fromBuffer(Dims{g->size(), 1u}, g->as_ref(), ValueType::DOUBLE, mr)
                          : Value::matrix(keel::as<keel::usize>(npts), 1u, ValueType::DOUBLE, mr);
@@ -293,16 +294,16 @@ void freqs(const Value &b, const Value &a, const Value &wArg,
         wVal = wArg;
     }
 
-    const auto wv = wVal.viewDouble(scratch);
+    const auto wv = coerce::viewDouble(wVal, scratch);
     const keel::usize r = (wVal.dims().rows() == 1u && wVal.dims().cols() == wv.size()) ? 1u : wv.size();
     const keel::usize c = (r == 1u) ? wv.size() : 1u;
     Value h = createComplexMatrix(r, c, mr);
     if (isCplx) {
         keel::discard(stem::signal::freqs(
-            b.viewComplex(scratch), a.viewComplex(scratch), wv, {h.complexDataMut(), wv.size()}));
+            coerce::viewComplex(b, scratch), coerce::viewComplex(a, scratch), wv, {h.dataMut<keel::c64>(), wv.size()}));
     } else {
         keel::discard(stem::signal::freqs(
-            b.viewDouble(scratch), a.viewDouble(scratch), wv, {h.complexDataMut(), wv.size()}));
+            coerce::viewDouble(b, scratch), coerce::viewDouble(a, scratch), wv, {h.dataMut<keel::c64>(), wv.size()}));
     }
     if (!outs.empty()) outs[0] = keel::move(h);
     if (outs.size() > 1u) outs[1] = keel::move(wVal);

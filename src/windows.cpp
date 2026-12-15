@@ -12,6 +12,7 @@
 #include <keel/memory.h>
 #include <keel/ref.h>
 #include <stem/signal.h>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::signal {
 
@@ -65,12 +66,12 @@ Value buildSimpleWindow(const Value &lVal, const Value &opt1, const Value &opt2,
 
     Value out = Value::matrix(L, 1u, ValueType::DOUBLE, mr);
     if (!periodic) {
-        fillSym(keel::MutArrayRef<keel::f64>(out.doubleDataMut(), L));
+        fillSym(keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), L));
     } else {
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         keel::Array<keel::f64> tmp(L + 1u, 0.0, scratch.allocator());
         fillSym(tmp.as_mut_ref());
-        keel::copy_n(tmp.data(), L, out.doubleDataMut());
+        keel::copy_n(tmp.data(), L, out.dataMut<keel::f64>());
     }
     return numkit::narrowDoubleToSingleIf(keel::move(out), wantSingle, mr);
 }
@@ -171,7 +172,7 @@ Value kaiser(const Value &l, const Value &betaVal, keel::Allocator *mr)
                     0, 0, "kaiser", "", "numkit:kaiser:invalidBeta");
     Value out = Value::matrix(L, 1u, ValueType::DOUBLE, mr);
     if (L == 0u) return out;
-    auto err = stem::signal::kaiser(beta, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), L));
+    auto err = stem::signal::kaiser(beta, keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), L));
     if (err.is_err())
         throw Error("kaiser: invalid parameters", 0, 0, "kaiser", "", "numkit:kaiser:invalidInput");
     return out;
@@ -183,7 +184,7 @@ Value tukeywin(const Value &l, const Value &rVal, keel::Allocator *mr)
     const keel::f64 r = checkRealParam(rVal, 2, "r", "tukeywin", 0.5);
     Value out = Value::matrix(L, 1u, ValueType::DOUBLE, mr);
     if (L == 0u) return out;
-    auto err = stem::signal::tukeywin(r, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), L));
+    auto err = stem::signal::tukeywin(r, keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), L));
     if (err.is_err())
         throw Error("tukeywin: taper fraction r must be finite",
                     0, 0, "tukeywin", "", "numkit:tukeywin:invalidRatio");
@@ -199,7 +200,7 @@ Value gausswin(const Value &l, const Value &alphaVal, keel::Allocator *mr)
                     0, 0, "gausswin", "", "numkit:gausswin:invalidAlpha");
     Value out = Value::matrix(L, 1u, ValueType::DOUBLE, mr);
     if (L == 0u) return out;
-    auto err = stem::signal::gausswin(alpha, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), L));
+    auto err = stem::signal::gausswin(alpha, keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), L));
     if (err.is_err())
         throw Error("gausswin: invalid parameters", 0, 0, "gausswin", "", "numkit:gausswin:invalidInput");
     return out;
@@ -227,7 +228,7 @@ Value chebwin(const Value &l, const Value &rVal, const Value &opt, keel::Allocat
 
     Value out = Value::matrix(L, 1u, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto err = stem::signal::chebwin(r, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), L),
+    auto err = stem::signal::chebwin(r, keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), L),
                                      scratch.allocator());
     if (err.is_err())
         throw Error("chebwin: invalid parameters", 0, 0, "chebwin", "", "numkit:chebwin:invalidInput");
@@ -251,7 +252,7 @@ Value taylorwin(const Value &l, const Value &nbarVal, const Value &sllVal, keel:
     if (L == 0u) return out;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto err = stem::signal::taylorwin(nbar, sll,
-                                       keel::MutArrayRef<keel::f64>(out.doubleDataMut(), L),
+                                       keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), L),
                                        scratch.allocator());
     if (err.is_err())
         throw Error("taylorwin: invalid parameters", 0, 0, "taylorwin", "", "numkit:taylorwin:invalidInput");
@@ -292,7 +293,7 @@ void dpss(const Value &nVal, const Value &nwVal, const Value &kVal, const Value 
             checkMethod(kVal);
         } else {
             argcheck::requireRealFloat(kVal, "dpss", "k", 3, argcheck::Attr::None, detail::kInputRealVoice);
-            const auto kv = kVal.viewDouble(scratch);
+            const auto kv = coerce::viewDouble(kVal, scratch);
             if (kv.size() == 1u) {
                 const keel::i64 ki = keel::round_i64(kv[0]);
                 if (ki < 1 || keel::as<keel::usize>(ki) > N)
@@ -326,8 +327,8 @@ void dpss(const Value &nVal, const Value &nwVal, const Value &kVal, const Value 
         Value V = Value::matrix(kOut, 1u, ValueType::DOUBLE, mr);
         auto err = stem::signal::dpss(
             N, nw,
-            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(E.doubleDataMut(), N * kOut), N, kOut),
-            keel::MutArrayRef<keel::f64>(V.doubleDataMut(), kOut),
+            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(E.dataMut<keel::f64>(), N * kOut), N, kOut),
+            keel::MutArrayRef<keel::f64>(V.dataMut<keel::f64>(), kOut),
             scratch.allocator());
         if (err.is_err())
             throw Error("dpss: computation failed", 0, 0, "dpss", "", "numkit:dpss:failed");
@@ -349,8 +350,8 @@ void dpss(const Value &nVal, const Value &nwVal, const Value &kVal, const Value 
     Value E = Value::matrix(N, kOut, ValueType::DOUBLE, mr);
     Value V = Value::matrix(kOut, 1u, ValueType::DOUBLE, mr);
     const keel::usize colOff = kStart - 1u;
-    keel::copy_n(fullE.data() + colOff * N, kOut * N, E.doubleDataMut());
-    keel::copy_n(fullV.data() + colOff, kOut, V.doubleDataMut());
+    keel::copy_n(fullE.data() + colOff * N, kOut * N, E.dataMut<keel::f64>());
+    keel::copy_n(fullV.data() + colOff, kOut, V.dataMut<keel::f64>());
     outs[0] = keel::move(E);
     if (outs.size() > 1u) outs[1] = keel::move(V);
 }

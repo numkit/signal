@@ -17,6 +17,7 @@
 #include <stem/signal_stream.h>
 #include <numkit/value/value_factory.hpp>
 #include <numkit/value/object.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::signal {
 
@@ -91,17 +92,17 @@ void vfdStepImpl(Value &self, keel::ArrayRef<Value> args,
 
     Value y = Value::matrix(nRows, nCols, outComplex ? ValueType::COMPLEX : ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto dRef = dVal.viewDouble(scratch);
+    const auto dRef = coerce::viewDouble(dVal, scratch);
     if (outComplex) {
-        const auto xc = x.viewComplex(scratch);
+        const auto xc = coerce::viewComplex(x, scratch);
         keel::discard(p.bank.step_complex(
             keel::MatRef<keel::c64>(xc, nRows, nCols), dRef,
-            keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(y.complexDataMut(), nRows * nCols), nRows, nCols),
+            keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(y.dataMut<keel::c64>(), nRows * nCols), nRows, nCols),
             mr));
     } else {
         keel::discard(p.bank.step_real(
-            keel::MatRef<keel::f64>(x.viewDouble(scratch), nRows, nCols), dRef,
-            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(y.doubleDataMut(), nRows * nCols), nRows, nCols),
+            keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), nRows, nCols), dRef,
+            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(y.dataMut<keel::f64>(), nRows * nCols), nRows, nCols),
             mr));
     }
     outs[0] = keel::move(y);
@@ -202,8 +203,8 @@ void arrayPlotApplyOpts(ArrayPlotPayload &p, keel::ArrayRef<Value> args, keel::A
         else if (k.equals_ignore_ascii_case("XLabel")) p.xLabel = v.toString();
         else if (k.equals_ignore_ascii_case("YLabel")) p.yLabel = v.toString();
         else if (k.equals_ignore_ascii_case("Name")) p.name = v.toString();
-        else if (k.equals_ignore_ascii_case("YLimits")) p.yLimits = v.toDoubleArray(mr);
-        else if (k.equals_ignore_ascii_case("Position")) p.position = v.toDoubleArray(mr);
+        else if (k.equals_ignore_ascii_case("YLimits")) p.yLimits = coerce::toDoubleArray(v, mr);
+        else if (k.equals_ignore_ascii_case("Position")) p.position = coerce::toDoubleArray(v, mr);
     });
 }
 
@@ -257,8 +258,8 @@ BuiltinClass makeArrayPlotClass()
         if (name.equals_ignore_ascii_case("XLabel")) { p.xLabel = val.toString(); return true; }
         if (name.equals_ignore_ascii_case("YLabel")) { p.yLabel = val.toString(); return true; }
         if (name.equals_ignore_ascii_case("Name")) { p.name = val.toString(); return true; }
-        if (name.equals_ignore_ascii_case("YLimits")) { p.yLimits = val.toDoubleArray(mr); return true; }
-        if (name.equals_ignore_ascii_case("Position")) { p.position = val.toDoubleArray(mr); return true; }
+        if (name.equals_ignore_ascii_case("YLimits")) { p.yLimits = coerce::toDoubleArray(val, mr); return true; }
+        if (name.equals_ignore_ascii_case("Position")) { p.position = coerce::toDoubleArray(val, mr); return true; }
         return false;
     };
     return cls;

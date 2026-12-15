@@ -12,6 +12,7 @@
 #include <keel/string.h>
 #include <stem/signal.h>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::signal {
 
@@ -56,16 +57,16 @@ ParsedFilterArgs parseFilterArgs(const Value &b, const Value &aArg, keel::ArrayR
     keel::Array<const Value *> trail(scratch.allocator());
     if (isSos) {
         p.isCtfOrSos = true;
-        const auto bv = b.viewDouble(scratch);
+        const auto bv = coerce::viewDouble(b, scratch);
         const keel::usize L = b.dims().rows();
         p.bRows = keel::MatRef<keel::f64>(bv.slice(0u, 3u * L), L, 3u);
         p.aRows = keel::MatRef<keel::f64>(bv.slice(3u * L, 3u * L), L, 3u);
         trail.push_back(&aArg);
     } else if (ctfFlag) {
         p.isCtfOrSos = true;
-        const auto bv = b.viewDouble(scratch);
-        const auto av = aArg.isUnset() || aArg.isEmpty() ? detail::defaultDen(Value(), mr).viewDouble(scratch)
-                                                         : aArg.viewDouble(scratch);
+        const auto bv = coerce::viewDouble(b, scratch);
+        const auto av = aArg.isUnset() || aArg.isEmpty() ? coerce::viewDouble(detail::defaultDen(Value(), mr), scratch)
+                                                         : coerce::viewDouble(aArg, scratch);
         const keel::usize kb = b.dims().rows(), nb = b.dims().cols();
         const keel::usize ka = (aArg.isUnset() || aArg.isEmpty()) ? 1u : aArg.dims().rows();
         const keel::usize na = (aArg.isUnset() || aArg.isEmpty()) ? 1u : aArg.dims().cols();
@@ -75,11 +76,11 @@ ParsedFilterArgs parseFilterArgs(const Value &b, const Value &aArg, keel::ArrayR
         p.aStorage = detail::defaultDen(aArg, mr);
         if (b.isComplex() || p.aStorage.isComplex()) {
             p.isCplxTf = true;
-            p.bc = b.viewComplex(scratch);
-            p.ac = p.aStorage.viewComplex(scratch);
+            p.bc = coerce::viewComplex(b, scratch);
+            p.ac = coerce::viewComplex(p.aStorage, scratch);
         } else {
-            const auto bv = b.viewDouble(scratch);
-            const auto av = p.aStorage.viewDouble(scratch);
+            const auto bv = coerce::viewDouble(b, scratch);
+            const auto av = coerce::viewDouble(p.aStorage, scratch);
             p.bRows = keel::MatRef<keel::f64>(bv, 1u, bv.size());
             p.aRows = keel::MatRef<keel::f64>(av, 1u, av.size());
         }
@@ -119,9 +120,9 @@ void buildRespGrid(const ParsedFilterArgs &p, bool forceColW, keel::Array<keel::
         const keel::usize n = p.wVec->numel();
         const keel::usize r = p.wVec->dims().rows(), c = p.wVec->dims().cols();
         outDims = forceColW ? Dims{n, 1u} : Dims{r, c};
-        const auto fv = p.wVec->viewDouble(scratch);
+        const auto fv = coerce::viewDouble(*p.wVec, scratch);
         wOut = Value::matrix(outDims.rows(), outDims.cols(), ValueType::DOUBLE, mr);
-        if (n > 0u) keel::copy_n(fv.data(), n, wOut.doubleDataMut());
+        if (n > 0u) keel::copy_n(fv.data(), n, wOut.dataMut<keel::f64>());
         wRad.resize(n);
         stem::signal::hz_to_rad(fv, p.fs, wRad.as_mut_ref());
         return;
@@ -130,7 +131,7 @@ void buildRespGrid(const ParsedFilterArgs &p, bool forceColW, keel::Array<keel::
     wOut = Value::matrix(p.npts, 1u, ValueType::DOUBLE, mr);
     wRad.resize(p.npts);
     stem::signal::make_freq_grid(p.npts, p.whole, p.fs, wRad.as_mut_ref(),
-                                 keel::MutArrayRef<keel::f64>(wOut.doubleDataMut(), p.npts));
+                                 keel::MutArrayRef<keel::f64>(wOut.dataMut<keel::f64>(), p.npts));
 }
 
 Value evalFreqzH(const ParsedFilterArgs &p, keel::ArrayRef<keel::f64> wRad, const Dims &outDims,
@@ -139,7 +140,7 @@ Value evalFreqzH(const ParsedFilterArgs &p, keel::ArrayRef<keel::f64> wRad, cons
     const keel::usize n = wRad.size();
     Value H = createComplexMatrix(outDims.rows(), outDims.cols(), mr);
     if (n == 0u) return H;
-    keel::MutArrayRef<keel::c64> hRef(H.complexDataMut(), n);
+    keel::MutArrayRef<keel::c64> hRef(H.dataMut<keel::c64>(), n);
     if (p.isCplxTf) keel::discard(stem::signal::freqz(p.bc, p.ac, wRad, hRef));
     else            keel::discard(stem::signal::freqz_ctf(p.bRows, p.aRows, wRad, hRef));
     return H;
@@ -174,8 +175,8 @@ void phasez(const Value &b, const Value &aArg, const Value &wOrN, const Value &f
     buildRespGrid(p, false, wRad, outDims, W, scratch, mr);
     Value H = evalFreqzH(p, wRad.as_ref(), outDims, mr);
     Value phi = Value::matrix(outDims.rows(), outDims.cols(), ValueType::DOUBLE, mr);
-    stem::signal::phasez_from_h(keel::ArrayRef<keel::c64>(H.complexData(), H.numel()),
-                                keel::MutArrayRef<keel::f64>(phi.doubleDataMut(), phi.numel()));
+    stem::signal::phasez_from_h(keel::ArrayRef<keel::c64>(H.data<keel::c64>(), H.numel()),
+                                keel::MutArrayRef<keel::f64>(phi.dataMut<keel::f64>(), phi.numel()));
     if (!outs.empty()) outs[0] = keel::move(phi);
     if (outs.size() > 1u) outs[1] = keel::move(W);
 }
@@ -201,7 +202,7 @@ void grpdelay(const Value &b, const Value &aArg, const Value &wOrN, const Value 
     if (!wRad.empty()) {
         keel::discard(stem::signal::grpdelay_ctf(
             p.bRows, p.aRows, wRad.as_ref(),
-            keel::MutArrayRef<keel::f64>(gd.doubleDataMut(), gd.numel()), scratch.allocator()));
+            keel::MutArrayRef<keel::f64>(gd.dataMut<keel::f64>(), gd.numel()), scratch.allocator()));
     }
     if (!outs.empty()) outs[0] = keel::move(gd);
     if (outs.size() > 1u) outs[1] = keel::move(W);
@@ -232,7 +233,7 @@ void impz(const Value &b, const Value &aArg, const Value &nArg, const Value &fsA
     Value h = Value::matrix(n, 1u, ValueType::DOUBLE, mr);
     Value t = Value::matrix(n, 1u, ValueType::DOUBLE, mr);
     keel::discard(stem::signal::impz_ctf(
-        p.bRows, p.aRows, n, p.fs, {h.doubleDataMut(), n}, {t.doubleDataMut(), n}, scratch.allocator()));
+        p.bRows, p.aRows, n, p.fs, {h.dataMut<keel::f64>(), n}, {t.dataMut<keel::f64>(), n}, scratch.allocator()));
     if (!outs.empty()) outs[0] = keel::move(h);
     if (outs.size() > 1u) outs[1] = keel::move(t);
 }
@@ -250,7 +251,7 @@ void stepz(const Value &b, const Value &aArg, const Value &nArg, const Value &fs
     Value s = Value::matrix(n, 1u, ValueType::DOUBLE, mr);
     Value t = Value::matrix(n, 1u, ValueType::DOUBLE, mr);
     keel::discard(stem::signal::stepz_ctf(
-        p.bRows, p.aRows, n, p.fs, {s.doubleDataMut(), n}, {t.doubleDataMut(), n}, scratch.allocator()));
+        p.bRows, p.aRows, n, p.fs, {s.dataMut<keel::f64>(), n}, {t.dataMut<keel::f64>(), n}, scratch.allocator()));
     if (!outs.empty()) outs[0] = keel::move(s);
     if (outs.size() > 1u) outs[1] = keel::move(t);
 }
@@ -267,10 +268,10 @@ void phasedelay(const Value &b, const Value &aArg, const Value &wOrN, const Valu
     buildRespGrid(p, false, wRad, outDims, W, scratch, mr);
     Value H = evalFreqzH(p, wRad.as_ref(), outDims, mr);
     keel::Array<keel::f64> phi(wRad.size(), 0.0, scratch.allocator());
-    stem::signal::phasez_from_h(keel::ArrayRef<keel::c64>(H.complexData(), H.numel()), phi.as_mut_ref());
+    stem::signal::phasez_from_h(keel::ArrayRef<keel::c64>(H.data<keel::c64>(), H.numel()), phi.as_mut_ref());
     Value pd = Value::matrix(outDims.rows(), outDims.cols(), ValueType::DOUBLE, mr);
-    stem::signal::phasedelay_from_phi(phi.as_ref(), keel::ArrayRef<keel::f64>(W.doubleData(), W.numel()),
-                                      keel::MutArrayRef<keel::f64>(pd.doubleDataMut(), pd.numel()));
+    stem::signal::phasedelay_from_phi(phi.as_ref(), keel::ArrayRef<keel::f64>(W.data<keel::f64>(), W.numel()),
+                                      keel::MutArrayRef<keel::f64>(pd.dataMut<keel::f64>(), pd.numel()));
     if (!outs.empty()) outs[0] = keel::move(pd);
     if (outs.size() > 1u) outs[1] = keel::move(W);
 }
@@ -289,11 +290,11 @@ void zerophase(const Value &b, const Value &aArg, const Value &wOrN, const Value
     Value hr = Value::matrix(outDims.rows(), outDims.cols(), ValueType::DOUBLE, mr);
     Value phi = (outs.size() > 2u) ? Value::matrix(outDims.rows(), outDims.cols(), ValueType::DOUBLE, mr) : Value();
     keel::MutArrayRef<keel::f64> phiRef = (outs.size() > 2u)
-        ? keel::MutArrayRef<keel::f64>(phi.doubleDataMut(), phi.numel())
+        ? keel::MutArrayRef<keel::f64>(phi.dataMut<keel::f64>(), phi.numel())
         : keel::MutArrayRef<keel::f64>{};
     keel::discard(stem::signal::zerophase_ctf(
         p.bRows, p.aRows, wRad.as_ref(),
-        keel::MutArrayRef<keel::f64>(hr.doubleDataMut(), hr.numel()), phiRef, scratch.allocator()));
+        keel::MutArrayRef<keel::f64>(hr.dataMut<keel::f64>(), hr.numel()), phiRef, scratch.allocator()));
     if (!outs.empty()) outs[0] = keel::move(hr);
     if (outs.size() > 1u) outs[1] = keel::move(W);
     if (outs.size() > 2u) outs[2] = keel::move(phi);

@@ -42,12 +42,12 @@ Value hilbert(const Value &xr, const Value &nArg, keel::Allocator *mr)
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     keel::Array<keel::f64> realAll(xr.numel(), 0.0, scratch.allocator());
     if (xr.isComplex()) {
-        keel::vmath::real(xr.viewComplex(scratch).data(), realAll.data(), xr.numel());
+        keel::vmath::real(coerce::viewComplex(xr, scratch).data(), realAll.data(), xr.numel());
     } else {
-        xr.copyAsDouble(realAll.as_mut_ref());
+        coerce::copyAsDouble(xr, realAll.as_mut_ref());
     }
     keel::discard(stem::signal::hilbert_slices(realAll.as_ref(), L, N, nSlices,
-                                       {out.complexDataMut(), out.numel()}, scratch.allocator()));
+                                       {out.dataMut<keel::c64>(), out.numel()}, scratch.allocator()));
     return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
 }
 
@@ -79,8 +79,8 @@ void envelope(const Value &x, const Value &flArg, const Value &methodArg,
     Value yupper = createLike(x, ValueType::DOUBLE, mr);
     if (outs.size() <= 1u) {
         if (N > 0u) {
-            const auto v = x.viewDouble(scratch);
-            keel::MutArrayRef<keel::f64> uRef(yupper.doubleDataMut(), N);
+            const auto v = coerce::viewDouble(x, scratch);
+            keel::MutArrayRef<keel::f64> uRef(yupper.dataMut<keel::f64>(), N);
             keel::MutArrayRef<keel::f64> lEmpty;
             if (mode == 3)      keel::discard(stem::signal::envelope_peak(v, n, uRef, lEmpty, scratch.allocator()));
             else if (mode == 2) keel::discard(stem::signal::envelope_rms(v, n, uRef, lEmpty));
@@ -93,9 +93,9 @@ void envelope(const Value &x, const Value &flArg, const Value &methodArg,
 
     Value ylower = createLike(x, ValueType::DOUBLE, mr);
     if (N > 0u) {
-        const auto v = x.viewDouble(scratch);
-        keel::MutArrayRef<keel::f64> uRef(yupper.doubleDataMut(), N);
-        keel::MutArrayRef<keel::f64> lRef(ylower.doubleDataMut(), N);
+        const auto v = coerce::viewDouble(x, scratch);
+        keel::MutArrayRef<keel::f64> uRef(yupper.dataMut<keel::f64>(), N);
+        keel::MutArrayRef<keel::f64> lRef(ylower.dataMut<keel::f64>(), N);
         if (mode == 3)      keel::discard(stem::signal::envelope_peak(v, n, uRef, lRef, scratch.allocator()));
         else if (mode == 2) keel::discard(stem::signal::envelope_rms(v, n, uRef, lRef));
         else if (mode == 1) keel::discard(stem::signal::envelope_fir(v, n, uRef, lRef, scratch.allocator()));
@@ -117,7 +117,7 @@ Value goertzel(const Value &x, const Value &indArg, const Value &dimArg, keel::A
     Value ind = Value();
     if (indArg.isUnset() || indArg.isEmpty()) {
         ind = Value::matrix(1u, ext.N, ValueType::DOUBLE, scratch.allocator());
-        stem::signal::iota_1based({ind.doubleDataMut(), ext.N});
+        stem::signal::iota_1based({ind.dataMut<keel::f64>(), ext.N});
     } else {
         argcheck::requireNumericOrLogical(indArg, "goertzel", "ind", 2);
         ind = indArg;
@@ -128,14 +128,14 @@ Value goertzel(const Value &x, const Value &indArg, const Value &dimArg, keel::A
     Value r = Value::forDims(outDims, ValueType::COMPLEX, mr);
     if (ext.N == 0u || m == 0u || outDims.numel() == 0u) return r;
 
-    auto id = ind.viewDouble(scratch);
-    keel::MutArrayRef<keel::c64> od(r.complexDataMut(), r.numel());
+    auto id = coerce::viewDouble(ind, scratch);
+    keel::MutArrayRef<keel::c64> od(r.dataMut<keel::c64>(), r.numel());
     if (x.isComplex()) {
         keel::discard(stem::signal::goertzel_bno(
-            x.viewComplex(scratch), ext.B, ext.N, ext.O, id, od, scratch.allocator()));
+            coerce::viewComplex(x, scratch), ext.B, ext.N, ext.O, id, od, scratch.allocator()));
     } else {
         keel::discard(stem::signal::goertzel_bno(
-            x.viewDouble(scratch), ext.B, ext.N, ext.O, id, od, scratch.allocator()));
+            coerce::viewDouble(x, scratch), ext.B, ext.N, ext.O, id, od, scratch.allocator()));
     }
     return r;
 }
@@ -160,7 +160,7 @@ Value unwrap(const Value &p, const Value &tol, const Value &dim, keel::Allocator
     const auto ext = bnoExtentForDim(out.dims(), dimVal);
     if (ext.N <= 1u || ext.B == 0u || ext.O == 0u)
         return isSingle ? numkit::narrowDoubleToSingle(out, mr) : out;
-    keel::vmath::unwrap_bno_f64(out.doubleDataMut(), ext.B, ext.N, ext.O, keel::abs(tolVal));
+    keel::vmath::unwrap_bno_f64(out.dataMut<keel::f64>(), ext.B, ext.N, ext.O, keel::abs(tolVal));
     return isSingle ? numkit::narrowDoubleToSingle(out, mr) : out;
 }
 

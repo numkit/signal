@@ -11,6 +11,7 @@
 #include <keel/string.h>
 #include <numkit/value/value_factory.hpp>
 #include <numkit/value/tensor_ops.hpp>
+#include <numkit/value/coercions.hpp>
 #include <stem/signal.h>
 
 namespace numkit::signal {
@@ -51,12 +52,12 @@ stem::signal::BufferFramesResult execBuffer(const Value &x, keel::i32 n, keel::i
                                             const Value &opt, bool forceCompleteOnly,
                                             keel::ArenaTemp &scratch)
 {
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
     const bool hasOpt = (!opt.isUnset() && !opt.isEmpty());
     const bool noDelay = (p > 0 && hasOpt && isNoDelayOpt(opt));
     const keel::usize underlapOffset = (p < 0 && hasOpt) ? keel::as<keel::usize>(opt.toScalar()) : 0u;
     const keel::ArrayRef<keel::f64> initCond =
-        (p > 0 && hasOpt && !noDelay) ? opt.viewDouble(scratch) : keel::ArrayRef<keel::f64>{};
+        (p > 0 && hasOpt && !noDelay) ? coerce::viewDouble(opt, scratch) : keel::ArrayRef<keel::f64>{};
     auto res = stem::signal::buffer_frames(
         xv, n, p, noDelay, underlapOffset, initCond, forceCompleteOnly, scratch.allocator());
     return res.is_ok() ? keel::move(*res)
@@ -84,7 +85,7 @@ void buffer(const Value &x, const Value &nArg, const Value &pArg, const Value &o
 
     const bool wantTwo = (outs.size() > 1u);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
     const auto r = execBuffer(x, n, p, opt, wantTwo, scratch);
     Value Y = fromBuffer(Dims{r.frame_len, r.num_frames}, r.frames.as_ref(), ValueType::DOUBLE, mr);
     if (!outs.empty()) outs[0] = keel::move(Y);
@@ -143,7 +144,7 @@ Value unshiftdata(const Value &x, const Value &perm, const Value &nshifts, keel:
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     keel::Array<keel::i32> permVec(scratch.allocator());
-    const auto err = stem::signal::validate_perm_vector(perm.viewDouble(scratch), permVec, scratch.allocator());
+    const auto err = stem::signal::validate_perm_vector(coerce::viewDouble(perm, scratch), permVec, scratch.allocator());
     if (err.is_err()) {
         throw Error(keel::format("unshiftdata: perm must be a permutation of 1..{}", perm.numel()),
                     0, 0, "unshiftdata", "", "numkit:unshiftdata:badPerm");

@@ -14,6 +14,7 @@
 #include <stem/signal.h>
 #include <numkit/value/value_factory.hpp>
 #include <numkit/value/cell_ops.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::signal {
 
@@ -35,7 +36,7 @@ keel::i64 sigroiInt(const Value &v, keel::i32 argNum, const char *name, const ch
 keel::Array<stem::signal::SigRoi> readRois(const Value &roi, keel::ArenaTemp &scratch)
 {
     const keel::usize n = roi.dims().rows();
-    const auto rv = roi.viewDouble(scratch);
+    const auto rv = coerce::viewDouble(roi, scratch);
     keel::Array<stem::signal::SigRoi> out(n, stem::signal::SigRoi{}, scratch.allocator());
     if (n > 0u) {
         stem::signal::col_pairs_to_sigroi(
@@ -50,7 +51,7 @@ Value roisToValue(keel::ArrayRef<stem::signal::SigRoi> rois, bool narrowSingle, 
     Value out = Value::matrix(m, 2u, ValueType::DOUBLE, mr);
     if (m > 0u) {
         stem::signal::sigroi_to_col_pairs(
-            rois, keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(out.doubleDataMut(), m * 2u), m, 2u));
+            rois, keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), m * 2u), m, 2u));
     }
     return numkit::narrowDoubleToSingleIf(keel::move(out), narrowSingle, mr);
 }
@@ -90,7 +91,7 @@ Value binmask2sigroi(const Value &msk, keel::Allocator *mr)
     const keel::usize L = msk.numel();
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     keel::Array<keel::u8> mask(L, keel::u8{0}, scratch.allocator());
-    msk.copyAsLogicalBytes(mask.as_mut_ref());
+    coerce::copyAsLogicalBytes(msk, mask.as_mut_ref());
     const auto res = stem::signal::binmask2sigroi(mask.as_ref(), scratch.allocator());
     return res.is_ok() ? roisToValue(res->as_ref(), false, mr) : roisToValue({}, false, mr);
 }
@@ -111,14 +112,14 @@ Value sigroi2binmask(const Value &roi, const Value &siglen, keel::Allocator *mr)
     const auto roiRes = (m == 0u)
         ? keel::Result<keel::Array<stem::signal::SigRoi>>(keel::Array<stem::signal::SigRoi>(scratch.allocator()))
         : stem::signal::parse_validate_rois_1based(
-              keel::MatRef<keel::f64>(roi.viewDouble(scratch), m, 2u), true, scratch.allocator());
+              keel::MatRef<keel::f64>(coerce::viewDouble(roi, scratch), m, 2u), true, scratch.allocator());
     if (!roiRes.is_ok())
         throw Error("sigroi2binmask: ROI indices must be positive integers with start <= end",
                     0, 0, "sigroi2binmask", "", "numkit:sigroi2binmask:badRoi");
     const auto res = stem::signal::sigroi2binmask(roiRes->as_ref(), lenUser, scratch.allocator());
     const keel::usize len = res.is_ok() ? res->size() : 0u;
     Value out = Value::matrix(len, len == 0u ? 0u : 1u, ValueType::LOGICAL, mr);
-    if (len > 0u) keel::copy_n(res->data(), len, out.logicalDataMut());
+    if (len > 0u) keel::copy_n(res->data(), len, out.logicalSpanMut().data());
     return out;
 }
 
@@ -195,11 +196,11 @@ Value extractsigroi(const Value &x, const Value &roi, const Value &concatArg, ke
     if (concat) {
         if (xComplex) {
             const auto cat = stem::signal::extractsigroi_concat(
-                x.viewComplex(scratch), rois.as_ref(), scratch.allocator());
+                coerce::viewComplex(x, scratch), rois.as_ref(), scratch.allocator());
             if (!cat.is_ok() || cat->empty()) return createComplexMatrix(0u, 1u, mr);
             return fromBuffer(Dims{cat->size(), 1u}, cat->as_ref(), ValueType::COMPLEX, mr);
         }
-        const auto xv = x.viewDouble(scratch);
+        const auto xv = coerce::viewDouble(x, scratch);
         const auto cat = stem::signal::extractsigroi_concat(xv, rois.as_ref(), scratch.allocator());
         if (!cat.is_ok() || cat->empty()) return Value::matrix(0u, 1u, realOutType, mr);
         return fromBuffer(Dims{cat->size(), 1u}, cat->as_ref(), realOutType, mr);
@@ -207,11 +208,11 @@ Value extractsigroi(const Value &x, const Value &roi, const Value &concatArg, ke
 
     const keel::usize N = rois.size();
     Value out = cells::create(N, N == 0u ? 0u : 1u, mr);
-    const auto xcv = xComplex ? x.viewComplex(scratch) : keel::ArrayRef<keel::c64>{};
+    const auto xcv = xComplex ? coerce::viewComplex(x, scratch) : keel::ArrayRef<keel::c64>{};
     ExtractRoiCellCtx ctx{
         &out, xComplex, realOutType,
         xComplex ? xcv.data() : nullptr,
-        xComplex ? keel::ArrayRef<keel::f64>{} : x.viewDouble(scratch),
+        xComplex ? keel::ArrayRef<keel::f64>{} : coerce::viewDouble(x, scratch),
         mr
     };
     stem::signal::for_each_roi_slice(rois.as_ref(), keel::as<keel::i64>(x.numel()), &assignRoiCell, &ctx);
@@ -230,8 +231,8 @@ Value sigrangebinmask(const Value &x, const Value &bounds, keel::Allocator *mr)
     Value out = numkit::createForDims(x.dims(), ValueType::LOGICAL, mr);
     if (L == 0u) return out;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
-    keel::MutArrayRef<keel::u8> dst(out.logicalDataMut(), L);
+    const auto xv = coerce::viewDouble(x, scratch);
+    keel::MutArrayRef<keel::u8> dst(out.logicalSpanMut().data(), L);
     if (bounds.numel() == 1u) {
         const keel::f64 thr = bounds.toScalar();
         if (keel::is_nan(thr))
@@ -241,7 +242,7 @@ Value sigrangebinmask(const Value &x, const Value &bounds, keel::Allocator *mr)
     } else if ((bounds.dims().ndim() == 2u && bounds.dims().cols() == 2u) || bounds.numel() == 2u) {
         const keel::usize m = (bounds.dims().cols() == 2u) ? bounds.dims().rows() : 1u;
         const keel::Error err = stem::signal::sigrangebinmask_bounds(
-            xv, keel::MatRef<keel::f64>(bounds.viewDouble(scratch), m, 2u), dst);
+            xv, keel::MatRef<keel::f64>(coerce::viewDouble(bounds, scratch), m, 2u), dst);
         if (!err.is_ok())
             throw Error("sigrangebinmask: bounds must satisfy lower <= upper without NaNs",
                         0, 0, "sigrangebinmask", "", "numkit:sigrangebinmask:BadBound");

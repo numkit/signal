@@ -11,6 +11,7 @@
 #include <keel/ref.h>
 #include <stem/signal.h>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::signal {
 
@@ -22,7 +23,7 @@ Value rightPadPolyRow(const Value &v, keel::usize targetLen, keel::Allocator *mr
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     keel::Array<keel::f64> buf(targetLen, 0.0, scratch.allocator());
     if (v.numel() > 0u) {
-        v.copyAsDouble(keel::MutArrayRef<keel::f64>(buf.data(), v.numel()));
+        coerce::copyAsDouble(v, keel::MutArrayRef<keel::f64>(buf.data(), v.numel()));
     }
     return fromRow(buf.as_ref(), mr);
 }
@@ -50,8 +51,8 @@ void tf2ss(const Value &b, const Value &a, keel::MutArrayRef<Value> outs, keel::
         throw Error("tf2ss: order must be >= 1 (denominator length >= 2)", 0, 0, "tf2ss", "", "numkit:tf2ss:badArg");
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto bv = b.viewDouble(scratch);
-    const auto av = a.viewDouble(scratch);
+    const auto bv = coerce::viewDouble(b, scratch);
+    const auto av = coerce::viewDouble(a, scratch);
     if (keel::abs(av[0]) < 1e-15)
         throw Error("tf2ss: a(1) must be non-zero", 0, 0, "tf2ss", "", "numkit:tf2ss:badArg");
 
@@ -103,8 +104,8 @@ void ss2tf(const Value &a, const Value &b, const Value &c, const Value &dArg,
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto res = stem::signal::ss2tf(
-        keel::MatRef<keel::f64>(a.viewDouble(scratch), N, N),
-        b.viewDouble(scratch), c.viewDouble(scratch), d, scratch.allocator());
+        keel::MatRef<keel::f64>(coerce::viewDouble(a, scratch), N, N),
+        coerce::viewDouble(b, scratch), coerce::viewDouble(c, scratch), d, scratch.allocator());
     if (!outs.empty()) outs[0] = res.is_ok() ? fromRow(res->b.as_ref(), mr) : fromRow<keel::f64>({}, mr);
     if (outs.size() > 1u) outs[1] = res.is_ok() ? fromRow(res->a.as_ref(), mr) : fromRow<keel::f64>({}, mr);
 }

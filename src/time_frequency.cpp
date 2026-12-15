@@ -16,6 +16,7 @@
 #include <keel/string.h>
 #include <stem/signal.h>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::signal {
 
@@ -24,7 +25,7 @@ namespace {
 void resolveStftWindow(const Value &win, keel::Array<keel::f64> &out, keel::ArenaTemp &scratch)
 {
     if (!win.isUnset() && !win.isEmpty() && win.numel() > 0u) {
-        out = win.toDoubleArray(scratch.allocator());
+        out = coerce::toDoubleArray(win, scratch.allocator());
         return;
     }
     out.resize(128u);
@@ -99,14 +100,14 @@ Value transposeMat2d(const Value &src, keel::Allocator *mr)
     if (src.isComplex()) {
         Value dst = createComplexMatrix(c, r, mr);
         stem::signal::transpose_mat(
-            keel::MatRef<keel::c64>(keel::ArrayRef<keel::c64>(src.complexData(), r * c), r, c),
-            keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(dst.complexDataMut(), r * c), c, r));
+            keel::MatRef<keel::c64>(keel::ArrayRef<keel::c64>(src.data<keel::c64>(), r * c), r, c),
+            keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(dst.dataMut<keel::c64>(), r * c), c, r));
         return dst;
     }
     Value dst = Value::matrix(c, r, ValueType::DOUBLE, mr);
     stem::signal::transpose_mat(
-        keel::MatRef<keel::f64>(keel::ArrayRef<keel::f64>(src.doubleData(), r * c), r, c),
-        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(dst.doubleDataMut(), r * c), c, r));
+        keel::MatRef<keel::f64>(keel::ArrayRef<keel::f64>(src.data<keel::f64>(), r * c), r, c),
+        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(dst.dataMut<keel::f64>(), r * c), c, r));
     return dst;
 }
 
@@ -125,7 +126,7 @@ Value buildStftFreqAxis(keel::usize nfft, stem::signal::StftRange rng,
     if (rng == stem::signal::StftRange::OneSided) {
         const keel::usize nF = nfft / 2u + 1u;
         Value f = Value::matrix(nF, 1u, ValueType::DOUBLE, mr);
-        stem::signal::lin_grid(0.0, df, keel::MutArrayRef<keel::f64>(f.doubleDataMut(), nF));
+        stem::signal::lin_grid(0.0, df, keel::MutArrayRef<keel::f64>(f.dataMut<keel::f64>(), nF));
         return f;
     }
     Value f = Value::matrix(nfft, 1u, ValueType::DOUBLE, mr);
@@ -133,9 +134,9 @@ Value buildStftFreqAxis(keel::usize nfft, stem::signal::StftRange rng,
         const keel::i64 nll = keel::as<keel::i64>(nfft);
         const keel::i64 lo = (nll % 2 == 0) ? -(nll / 2 - 1) : -((nll - 1) / 2);
         stem::signal::lin_grid(keel::as<keel::f64>(lo) * df, df,
-                               keel::MutArrayRef<keel::f64>(f.doubleDataMut(), nfft));
+                               keel::MutArrayRef<keel::f64>(f.dataMut<keel::f64>(), nfft));
     } else {
-        stem::signal::lin_grid(0.0, df, keel::MutArrayRef<keel::f64>(f.doubleDataMut(), nfft));
+        stem::signal::lin_grid(0.0, df, keel::MutArrayRef<keel::f64>(f.dataMut<keel::f64>(), nfft));
     }
     return f;
 }
@@ -152,7 +153,7 @@ keel::Array<keel::f64> resolveSpectrogramWin(const Value *winArg, keel::usize nx
             stem::signal::hamming_sym(w.as_mut_ref());
             return w;
         }
-        return winArg->toDoubleArray(scratch.allocator());
+        return coerce::toDoubleArray(*winArg, scratch.allocator());
     }
     keel::usize winLen = keel::max<keel::usize>(
         1u, keel::as<keel::usize>(keel::floor(keel::as<keel::f64>(nx) / 4.5)));
@@ -245,17 +246,17 @@ void spectrogram(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<V
     Value F = Value::matrix(nFreqs, 1u, ValueType::DOUBLE, mr);
     Value T = Value::matrix(1u, nSegments, ValueType::DOUBLE, mr);
     const keel::MutMatRef<keel::c64> sMat = (nFreqs > 0u && nSegments > 0u)
-        ? keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(S.complexDataMut(), nFreqs * nSegments), nFreqs, nSegments)
+        ? keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(S.dataMut<keel::c64>(), nFreqs * nSegments), nFreqs, nSegments)
         : keel::MutMatRef<keel::c64>{};
     keel::ArrayRef<keel::f64> fVecRef{};
     if (fVecPtr) {
-        const auto fv = fVecPtr->viewDouble(scratch);
-        keel::copy_n(fv.data(), nFreqs, F.doubleDataMut());
-        fVecRef = keel::ArrayRef<keel::f64>(F.doubleData(), nFreqs);
+        const auto fv = coerce::viewDouble(*fVecPtr, scratch);
+        keel::copy_n(fv.data(), nFreqs, F.dataMut<keel::f64>());
+        fVecRef = keel::ArrayRef<keel::f64>(F.data<keel::f64>(), nFreqs);
         if (nFreqs > 0u && nSegments > 0u) {
             const keel::Error err = x.isComplex()
-                ? stem::signal::spectrogram_fvec(x.viewComplex(scratch), winRef, noverlap, fVecRef, fs, sMat, {T.doubleDataMut(), nSegments})
-                : stem::signal::spectrogram_fvec(x.viewDouble(scratch), winRef, noverlap, fVecRef, fs, sMat, {T.doubleDataMut(), nSegments});
+                ? stem::signal::spectrogram_fvec(coerce::viewComplex(x, scratch), winRef, noverlap, fVecRef, fs, sMat, {T.dataMut<keel::f64>(), nSegments})
+                : stem::signal::spectrogram_fvec(coerce::viewDouble(x, scratch), winRef, noverlap, fVecRef, fs, sMat, {T.dataMut<keel::f64>(), nSegments});
             if (!err.is_ok()) throw Error("spectrogram: frequency-vector evaluation failed", 0, 0, "spectrogram", "", "numkit:spectrogram:failed");
         }
     } else {
@@ -263,10 +264,10 @@ void spectrogram(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<V
         if (nSegments > 0u) {
             stem::signal::lin_grid(0.5 * keel::as<keel::f64>(winLen) / fs,
                                    keel::as<keel::f64>(step) / fs,
-                                   keel::MutArrayRef<keel::f64>(T.doubleDataMut(), nSegments));
+                                   keel::MutArrayRef<keel::f64>(T.dataMut<keel::f64>(), nSegments));
             const keel::Error err = x.isComplex()
-                ? stem::signal::stft(x.viewComplex(scratch), winRef, noverlap, nfft, rng, sMat, scratch.allocator())
-                : stem::signal::stft(x.viewDouble(scratch), winRef, noverlap, nfft, rng, sMat, scratch.allocator());
+                ? stem::signal::stft(coerce::viewComplex(x, scratch), winRef, noverlap, nfft, rng, sMat, scratch.allocator())
+                : stem::signal::stft(coerce::viewDouble(x, scratch), winRef, noverlap, nfft, rng, sMat, scratch.allocator());
             if (!err.is_ok()) throw Error("spectrogram: transform failed", 0, 0, "spectrogram", "", "numkit:spectrogram:failed");
         }
     }
@@ -274,21 +275,21 @@ void spectrogram(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<V
     if (outs.size() > 3u) {
         Value PS = Value::matrix(nFreqs, nSegments, ValueType::DOUBLE, mr);
         stem::signal::spectrogram_spectrum(
-            keel::MatRef<keel::c64>(keel::ArrayRef<keel::c64>(S.complexData(), nFreqs * nSegments), nFreqs, nSegments),
+            keel::MatRef<keel::c64>(keel::ArrayRef<keel::c64>(S.data<keel::c64>(), nFreqs * nSegments), nFreqs, nSegments),
             winRef, fs, rng, (nfft % 2u) == 0u, fPwr, minThresh, fVecPtr != nullptr, fVecRef, !x.isComplex(),
-            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(PS.doubleDataMut(), nFreqs * nSegments), nFreqs, nSegments));
+            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(PS.dataMut<keel::f64>(), nFreqs * nSegments), nFreqs, nSegments));
         outs[3] = downrows ? transposeMat2d(PS, mr) : keel::move(PS);
     }
     if (outs.size() > 4u) {
         Value FC = Value::matrix(nFreqs, nSegments, ValueType::DOUBLE, mr);
         Value TC = Value::matrix(nFreqs, nSegments, ValueType::DOUBLE, mr);
         keel::discard(stem::signal::spectrogram_reassigned(
-            x.viewDouble(scratch), winRef, noverlap, nfft, fs,
-            keel::MatRef<keel::c64>(keel::ArrayRef<keel::c64>(S.complexData(), nFreqs * nSegments), nFreqs, nSegments),
-            keel::ArrayRef<keel::f64>(F.doubleData(), nFreqs),
-            keel::ArrayRef<keel::f64>(T.doubleData(), nSegments),
-            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(FC.doubleDataMut(), nFreqs * nSegments), nFreqs, nSegments),
-            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(TC.doubleDataMut(), nFreqs * nSegments), nFreqs, nSegments),
+            coerce::viewDouble(x, scratch), winRef, noverlap, nfft, fs,
+            keel::MatRef<keel::c64>(keel::ArrayRef<keel::c64>(S.data<keel::c64>(), nFreqs * nSegments), nFreqs, nSegments),
+            keel::ArrayRef<keel::f64>(F.data<keel::f64>(), nFreqs),
+            keel::ArrayRef<keel::f64>(T.data<keel::f64>(), nSegments),
+            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(FC.dataMut<keel::f64>(), nFreqs * nSegments), nFreqs, nSegments),
+            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(TC.dataMut<keel::f64>(), nFreqs * nSegments), nFreqs, nSegments),
             scratch.allocator()));
         outs[4] = downrows ? transposeMat2d(FC, mr) : keel::move(FC);
         if (outs.size() > 5u) outs[5] = downrows ? transposeMat2d(TC, mr) : keel::move(TC);
@@ -299,7 +300,7 @@ void spectrogram(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<V
     if (outs.size() > 2u) {
         if (downrows) {
             Value Tc = Value::matrix(nSegments, 1u, ValueType::DOUBLE, mr);
-            if (nSegments > 0u) keel::copy_n(T.doubleData(), nSegments, Tc.doubleDataMut());
+            if (nSegments > 0u) keel::copy_n(T.data<keel::f64>(), nSegments, Tc.dataMut<keel::f64>());
             outs[2] = keel::move(Tc);
         } else {
             outs[2] = keel::move(T);
@@ -354,14 +355,14 @@ void stft(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> o
     Value S = (nCh > 1u)
         ? Value::matrix3d(outRows, K, nCh, ValueType::COMPLEX, mr)
         : createComplexMatrix(outRows, K, mr);
-    keel::MutArrayRef<keel::c64> sRef(S.complexDataMut(), outRows * K * nCh);
+    keel::MutArrayRef<keel::c64> sRef(S.dataMut<keel::c64>(), outRows * K * nCh);
     if (x.isComplex()) {
         keel::discard(stem::signal::stft_batch(
-            keel::MatRef<keel::c64>(x.viewComplex(scratch), N, nCh),
+            keel::MatRef<keel::c64>(coerce::viewComplex(x, scratch), N, nCh),
             win.as_ref(), OL, NFFT, rng, sRef, scratch.allocator()));
     } else {
         keel::discard(stem::signal::stft_batch(
-            keel::MatRef<keel::f64>(x.viewDouble(scratch), N, nCh),
+            keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), N, nCh),
             win.as_ref(), OL, NFFT, rng, sRef, scratch.allocator()));
     }
 
@@ -369,9 +370,9 @@ void stft(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> o
     if (downrows) {
         if (nCh > 1u) {
             Value St = Value::matrix3d(K, outRows, nCh, ValueType::COMPLEX, mr);
-            stem::signal::transpose_pages_3d(keel::ArrayRef<keel::c64>(S.complexData(), outRows * K * nCh),
+            stem::signal::transpose_pages_3d(keel::ArrayRef<keel::c64>(S.data<keel::c64>(), outRows * K * nCh),
                                              outRows, K, nCh,
-                                             keel::MutArrayRef<keel::c64>(St.complexDataMut(), outRows * K * nCh));
+                                             keel::MutArrayRef<keel::c64>(St.dataMut<keel::c64>(), outRows * K * nCh));
             outs[0] = keel::move(St);
         } else {
             outs[0] = transposeMat2d(S, mr);
@@ -386,7 +387,7 @@ void stft(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> o
         Value T = Value::matrix(K, 1u, ValueType::DOUBLE, mr);
         stem::signal::lin_grid(0.5 * keel::as<keel::f64>(M) / tscale,
                                keel::as<keel::f64>(hop) / tscale,
-                               keel::MutArrayRef<keel::f64>(T.doubleDataMut(), K));
+                               keel::MutArrayRef<keel::f64>(T.dataMut<keel::f64>(), K));
         outs[2] = numkit::narrowDoubleToSingleIf(keel::move(T), anySingle, mr);
     }
 }
@@ -442,14 +443,14 @@ void istft(const Value &s, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> 
     Value cOut = createComplexMatrix(Nout, 1u, mr);
     bool isReal = true;
     keel::discard(stem::signal::istft(
-        keel::MatRef<keel::c64>(s.toComplexArray(scratch.allocator()).as_ref(), inRows, K),
+        keel::MatRef<keel::c64>(coerce::toComplexArray(s, scratch.allocator()).as_ref(), inRows, K),
         win.as_ref(), OL, NFFT, rng, method, conjSym,
-        keel::MutArrayRef<keel::c64>(cOut.complexDataMut(), Nout), &isReal, scratch.allocator()));
+        keel::MutArrayRef<keel::c64>(cOut.dataMut<keel::c64>(), Nout), &isReal, scratch.allocator()));
     outs[0] = isReal ? numkit::narrowComplexIfReal(cOut, mr) : keel::move(cOut);
     if (outs.size() > 1u) {
         const keel::f64 tscale = fsGiven ? fs : 1.0;
         Value T = Value::matrix(Nout, 1u, ValueType::DOUBLE, mr);
-        stem::signal::lin_grid(0.0, 1.0 / tscale, keel::MutArrayRef<keel::f64>(T.doubleDataMut(), Nout));
+        stem::signal::lin_grid(0.0, 1.0 / tscale, keel::MutArrayRef<keel::f64>(T.dataMut<keel::f64>(), Nout));
         outs[1] = keel::move(T);
     }
 }
@@ -480,7 +481,7 @@ void iscola(const Value &win, const Value &noverlapVal, const Value &methodVal,
         throw Error("iscola: method must be 'ola' or 'wola'", 0, 0, "iscola", "", "numkit:iscola:badMethod");
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto w = win.viewDouble(scratch);
+    const auto w = coerce::viewDouble(win, scratch);
     const auto res = stem::signal::iscola(w, noverlap, method == "wola", scratch.allocator())
         .value_or(stem::signal::ColaResult{});
     outs[0] = Value::logicalScalar(res.is_cola, mr);

@@ -14,6 +14,7 @@
 #include <keel/string.h>
 #include <stem/signal.h>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::signal {
 
@@ -57,7 +58,7 @@ void parseFsOrT(const Value *v, keel::usize nx, keel::ArrayRef<keel::f64> &tOut,
     if (v->numel() != nx || !v->dims().isVector())
         throw Error(keel::format("{}: time vector t must match length of signal x", fn),
                     0, 0, fn, "", keel::format("numkit:{}:badTime", fn));
-    tOut = v->viewDouble(scratch);
+    tOut = coerce::viewDouble(*v, scratch);
     fsOut = 0.0;
 }
 
@@ -69,7 +70,7 @@ void applyStateLevelsOpt(const Value &val, stem::signal::PulseOptions &popts, co
     if (val.numel() != 2u || !val.dims().isVector())
         throw Error(keel::format("{}: StateLevels must be a 2-element real vector [low high]", fn),
                     0, 0, fn, "", keel::format("numkit:{}:badStateLevels", fn));
-    const auto v = val.viewDouble(scratch);
+    const auto v = coerce::viewDouble(val, scratch);
     if (!keel::is_finite(v[0]) || !keel::is_finite(v[1]) || !(v[0] < v[1]))
         throw Error(keel::format("{}: StateLevels must satisfy low < high", fn),
                     0, 0, fn, "", keel::format("numkit:{}:badStateLevels", fn));
@@ -86,7 +87,7 @@ void applyPctRefOpt(const Value &val, stem::signal::PulseOptions &popts, const c
     if (val.numel() != 2u || !val.dims().isVector())
         throw Error(keel::format("{}: PercentReferenceLevels must be a 2-element vector [low high]", fn),
                     0, 0, fn, "", keel::format("numkit:{}:badPctRef", fn));
-    const auto v = val.viewDouble(scratch);
+    const auto v = coerce::viewDouble(val, scratch);
     if (!keel::is_finite(v[0]) || !keel::is_finite(v[1]) || !(v[0] > 0.0) || !(v[0] < v[1]) || !(v[1] < 100.0))
         throw Error(keel::format("{}: PercentReferenceLevels must satisfy 0 < low < high < 100", fn),
                     0, 0, fn, "", keel::format("numkit:{}:badPctRef", fn));
@@ -114,7 +115,7 @@ void evalPulseRiseFallOrSlew(const Value &x, keel::ArrayRef<Value> opts, keel::M
         argcheck::optValue(pctVal, "PercentReferenceLevels"));
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
     keel::ArrayRef<keel::f64> tv;
     keel::f64 fs = 0.0;
     parseFsOrT(pos0, xv.size(), tv, fs, fn, scratch);
@@ -156,7 +157,7 @@ void evalShoot(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Val
         argcheck::optReal(popts.seek_factor, "SeekFactor", 0.0, 1e9, false, true));
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
     keel::ArrayRef<keel::f64> tv;
     keel::f64 fs = 0.0;
     parseFsOrT(pos0, xv.size(), tv, fs, fn, scratch);
@@ -196,7 +197,7 @@ void evalPulseTiming(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayR
         argcheck::optEnum(popts.polarity, "Polarity", kPulsePolarity));
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
     keel::ArrayRef<keel::f64> tv;
     keel::f64 fs = 0.0;
     parseFsOrT(pos0, xv.size(), tv, fs, fn, scratch);
@@ -246,20 +247,20 @@ void statelevels(const Value &x, const Value &nbinsArg, const Value &methodArg, 
         argcheck::requireRealFloat(boundsArg, "statelevels", "bounds", 4);
         if (boundsArg.numel() != 2u || !boundsArg.dims().isVector())
             throw Error("statelevels: BOUNDS must be a 2-element real vector", 0, 0, "statelevels", "", "numkit:statelevels:badBounds");
-        const auto bv = boundsArg.viewDouble(scratch);
+        const auto bv = coerce::viewDouble(boundsArg, scratch);
         bLo = bv[0];
         bHi = bv[1];
         hasBounds = true;
     }
 
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
     const auto res = stem::signal::statelevels_ext(xv, nbins, method, hasBounds, bLo, bHi, scratch.allocator());
     if (!res.is_ok())
         throw Error("statelevels: invalid input arguments", 0, 0, "statelevels", "", "numkit:statelevels:failed");
 
     Value lvOut = Value::matrix(1u, 2u, ValueType::DOUBLE, mr);
-    lvOut.doubleDataMut()[0] = res->levels.low;
-    lvOut.doubleDataMut()[1] = res->levels.high;
+    lvOut.dataMut<keel::f64>()[0] = res->levels.low;
+    lvOut.dataMut<keel::f64>()[1] = res->levels.high;
     outs[0] = keel::move(lvOut);
     if (outs.size() > 1u) outs[1] = colFromArr(res->hist.as_ref(), mr);
     if (outs.size() > 2u) outs[2] = colFromArr(res->binlevels.as_ref(), mr);
@@ -283,7 +284,7 @@ void midcross(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Valu
         argcheck::optReal(popts.mid_pct, "MidPercentReferenceLevel", 0.0, 100.0, false, false));
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
     keel::ArrayRef<keel::f64> tv;
     keel::f64 fs = 0.0;
     parseFsOrT(pos0, xv.size(), tv, fs, "midcross", scratch);
@@ -345,7 +346,7 @@ void settlingtime(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<
         argcheck::optReal(popts.mid_pct, "MidPercentReferenceLevel", 0.0, 100.0, false, false));
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
     keel::ArrayRef<keel::f64> tv;
     keel::f64 fs = 0.0;
     parseFsOrT(timeVal, xv.size(), tv, fs, "settlingtime", scratch);

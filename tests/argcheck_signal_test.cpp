@@ -93,31 +93,31 @@ TEST_F(ArgcheckSignalTest, FilterDirectCApiContract)
     keel::Allocator *mr = keel::default_allocator();
 
     Value b = Value::matrix(1, 2, ValueType::DOUBLE, mr);
-    b.doubleDataMut()[0] = 1.0;
-    b.doubleDataMut()[1] = 2.0;
+    b.dataMut<keel::f64>()[0] = 1.0;
+    b.dataMut<keel::f64>()[1] = 2.0;
     Value a = Value::matrix(1, 2, ValueType::DOUBLE, mr);
-    a.doubleDataMut()[0] = 1.0;
-    a.doubleDataMut()[1] = 0.5;
+    a.dataMut<keel::f64>()[0] = 1.0;
+    a.dataMut<keel::f64>()[1] = 0.5;
     Value x = Value::matrix(1, 4, ValueType::DOUBLE, mr);
     for (int i = 0; i < 4; ++i)
-        x.doubleDataMut()[i] = double(i + 1);
+        x.dataMut<keel::f64>()[i] = double(i + 1);
     Value zi = Value::scalar(0.0, mr);
 
     // Reference-validated values: filter([1 2], [1 0.5], 1:4, 0) gives
     // zf = 4.3125 and y = [1 3.5 5.25 7.375].
     auto [y, zf] = dsp::filter<2>(b, a, x, zi, Value(), mr);
     ASSERT_EQ(zf.numel(), 1u);
-    EXPECT_NEAR(zf.doubleData()[0], 4.3125, 1e-12);
+    EXPECT_NEAR(zf.data<keel::f64>()[0], 4.3125, 1e-12);
     ASSERT_EQ(y.numel(), 4u);
-    EXPECT_NEAR(y.doubleData()[0], 1.0, 1e-12);
-    EXPECT_NEAR(y.doubleData()[1], 3.5, 1e-12);
-    EXPECT_NEAR(y.doubleData()[2], 5.25, 1e-12);
-    EXPECT_NEAR(y.doubleData()[3], 7.375, 1e-12);
+    EXPECT_NEAR(y.data<keel::f64>()[0], 1.0, 1e-12);
+    EXPECT_NEAR(y.data<keel::f64>()[1], 3.5, 1e-12);
+    EXPECT_NEAR(y.data<keel::f64>()[2], 5.25, 1e-12);
+    EXPECT_NEAR(y.data<keel::f64>()[3], 7.375, 1e-12);
 
     // a(1) == 0 throws with the nk identifier on the direct path.
     Value a0z = Value::matrix(1, 2, ValueType::DOUBLE, mr);
-    a0z.doubleDataMut()[0] = 0.0;
-    a0z.doubleDataMut()[1] = 1.0;
+    a0z.dataMut<keel::f64>()[0] = 0.0;
+    a0z.dataMut<keel::f64>()[1] = 1.0;
     try {
         (void)dsp::filter(b, a0z, x, Value(), Value(), mr);
         FAIL() << "expected zeroLead";

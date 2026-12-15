@@ -179,8 +179,8 @@ TEST_F(SignalCoreTest, FftEmptyN)
     auto r2 = eval("fft([1 2 3 4], [])");
     EXPECT_EQ(r1.numel(), r2.numel());
     for (keel::usize i = 0; i < r1.numel(); ++i) {
-        EXPECT_NEAR(r1.complexData()[i].real(), r2.complexData()[i].real(), 1e-10);
-        EXPECT_NEAR(r1.complexData()[i].imag(), r2.complexData()[i].imag(), 1e-10);
+        EXPECT_NEAR(r1.data<keel::c64>()[i].real(), r2.data<keel::c64>()[i].real(), 1e-10);
+        EXPECT_NEAR(r1.data<keel::c64>()[i].imag(), r2.data<keel::c64>()[i].imag(), 1e-10);
     }
 }
 

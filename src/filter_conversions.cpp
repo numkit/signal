@@ -15,6 +15,7 @@
 #include <numkit/value/datatypes.hpp>
 #include <numkit/value/value_factory.hpp>
 #include <numkit/value/cell_ops.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::signal {
 
@@ -27,7 +28,7 @@ keel::Array<keel::c64> readZpkCoeffs(const Value &v, const char *fn, keel::Alloc
         v.type() != ValueType::DOUBLE && v.type() != ValueType::SINGLE)
         throw Error(keel::format("{}: zeros/poles must be double, single, or complex vectors", fn),
                     0, 0, fn, "", keel::format("numkit:{}:inputType", fn));
-    return v.toComplexArray(mr);
+    return coerce::toComplexArray(v, mr);
 }
 
 keel::Array<keel::c64> readTfCoeffs(const Value &v, keel::Allocator *mr)
@@ -37,7 +38,7 @@ keel::Array<keel::c64> readTfCoeffs(const Value &v, keel::Allocator *mr)
         || !v.dims().isVector())
         throw Error("tf2sos: b/a must be DOUBLE, SINGLE, or COMPLEX row/column vectors",
                     0, 0, "tf2sos", "", "numkit:tf2sos:type");
-    return v.toComplexArray(mr);
+    return coerce::toComplexArray(v, mr);
 }
 
 void foldGainIntoFirstSection(Value &sos, keel::f64 g)
@@ -45,11 +46,11 @@ void foldGainIntoFirstSection(Value &sos, keel::f64 g)
     const keel::usize L = sos.dims().rows();
     if (L == 0u) return;
     if (sos.type() == ValueType::SINGLE) {
-        keel::f32 *p = sos.singleDataMut();
+        keel::f32 *p = sos.dataMut<keel::f32>();
         const keel::f32 gf = keel::as<keel::f32>(g);
         p[0] *= gf; p[L] *= gf; p[2u * L] *= gf;
     } else {
-        keel::f64 *p = sos.doubleDataMut();
+        keel::f64 *p = sos.dataMut<keel::f64>();
         p[0] *= g; p[L] *= g; p[2u * L] *= g;
     }
 }
@@ -66,7 +67,7 @@ Value complexColOrReal(keel::ArrayRef<keel::c64> v, keel::Allocator *mr)
     if (keel::vmath::max_abs_imag(v.data(), v.size()) > 1e-12)
         return fromBuffer(Dims{v.size(), 1u}, v, ValueType::COMPLEX, mr);
     Value out = Value::matrix(v.size(), 1u, ValueType::DOUBLE, mr);
-    keel::vmath::real(v.data(), out.doubleDataMut(), v.size());
+    keel::vmath::real(v.data(), out.dataMut<keel::f64>(), v.size());
     return out;
 }
 
@@ -126,7 +127,7 @@ void cell2sos(const Value &c, keel::MutArrayRef<Value> outs, keel::Allocator *mr
     const keel::usize outRows = L - startIdx;
     Value S = Value::matrix(outRows, 6u, ValueType::DOUBLE, mr);
     if (outRows > 0u) {
-        keel::f64 *sd = S.doubleDataMut();
+        keel::f64 *sd = S.dataMut<keel::f64>();
         keel::fill(sd, sd + outRows * 6u, 0.0);
         keel::MutMatRef<keel::f64> sosRef({sd, outRows * 6u}, outRows, 6u);
         keel::ArenaTemp scratch = keel::get_scratch(mr);
@@ -137,7 +138,7 @@ void cell2sos(const Value &c, keel::MutArrayRef<Value> outs, keel::Allocator *mr
             const Value &bv = cells::at(pair, 0u), &av = cells::at(pair, 1u);
             if (bv.numel() > 3u || av.numel() > 3u)
                 throw Error("cell2sos: each B/A must have at most 3 elements", 0, 0, "cell2sos", "", "numkit:cell2sos:OrderTooHigh");
-            stem::signal::pack_sos_row(bv.viewDouble(scratch), av.viewDouble(scratch), idx - startIdx, sosRef);
+            stem::signal::pack_sos_row(coerce::viewDouble(bv, scratch), coerce::viewDouble(av, scratch), idx - startIdx, sosRef);
         });
     }
     if (!outs.empty()) outs[0] = keel::move(S);
@@ -163,15 +164,15 @@ void ctf2zp(const Value &num, const Value &denArg, const Value &svArg,
         sv[0] = svArg.toScalar();
     } else if (svArg.numel() == K + 1u) {
         sv.resize(K + 1u);
-        svArg.copyAsDouble(sv.as_mut_ref());
+        coerce::copyAsDouble(svArg, sv.as_mut_ref());
     } else {
         throw Error("ctf2zp: SV must be scalar or K+1 vector", 0, 0, "ctf2zp", "", "numkit:ctf2zp:invalidSVDims");
     }
 
     const keel::usize qNum = (num.dims().rows() == 1u && num.dims().cols() > 1u) ? num.numel() : num.dims().cols();
     const keel::usize qDen = (den.dims().rows() == 1u && den.dims().cols() > 1u) ? den.numel() : den.dims().cols();
-    const auto numView = num.viewDouble(scratch);
-    const auto denView = den.viewDouble(scratch);
+    const auto numView = coerce::viewDouble(num, scratch);
+    const auto denView = coerce::viewDouble(den, scratch);
     const auto res = stem::signal::ctf2zp(
         keel::MatRef<keel::f64>(numView, kNum, qNum),
         keel::MatRef<keel::f64>(denView, kDen, qDen),
@@ -200,12 +201,12 @@ Value scaleFilterSections(const Value &num, const Value &sv, keel::Allocator *mr
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (resComplex) {
         keel::discard(stem::signal::scale_filter_sections(
-            keel::MatRef<keel::c64>(num.viewComplex(scratch), K, Q), sv.viewComplex(scratch),
-            keel::MutMatRef<keel::c64>({out.complexDataMut(), K * Q}, K, Q)));
+            keel::MatRef<keel::c64>(coerce::viewComplex(num, scratch), K, Q), coerce::viewComplex(sv, scratch),
+            keel::MutMatRef<keel::c64>({out.dataMut<keel::c64>(), K * Q}, K, Q)));
     } else {
         keel::discard(stem::signal::scale_filter_sections(
-            keel::MatRef<keel::f64>(num.viewDouble(scratch), K, Q), sv.viewDouble(scratch),
-            keel::MutMatRef<keel::f64>({out.doubleDataMut(), K * Q}, K, Q)));
+            keel::MatRef<keel::f64>(coerce::viewDouble(num, scratch), K, Q), coerce::viewDouble(sv, scratch),
+            keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), K * Q}, K, Q)));
     }
     return out;
 }
@@ -279,7 +280,7 @@ void sos2tf(const Value &sos, const Value &gArg, keel::MutArrayRef<Value> outs, 
     const keel::f64 g = (!gArg.isUnset() && !gArg.isEmpty()) ? gArg.toScalar() : 1.0;
     const keel::usize L = sos.dims().rows();
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto res = stem::signal::sos2tf(keel::MatRef<keel::f64>(sos.viewDouble(scratch), L, 6u), g, scratch.allocator());
+    const auto res = stem::signal::sos2tf(keel::MatRef<keel::f64>(coerce::viewDouble(sos, scratch), L, 6u), g, scratch.allocator());
     if (!outs.empty()) outs[0] = res.is_ok() ? fromBuffer(Dims{1u, res->b.size()}, res->b.as_ref(), ValueType::DOUBLE, mr) : Value::matrix(1u, 0u, ValueType::DOUBLE, mr);
     if (outs.size() > 1u) outs[1] = res.is_ok() ? fromBuffer(Dims{1u, res->a.size()}, res->a.as_ref(), ValueType::DOUBLE, mr) : Value::matrix(1u, 0u, ValueType::DOUBLE, mr);
 }
@@ -290,7 +291,7 @@ void sos2zp(const Value &sos, const Value &gArg, keel::MutArrayRef<Value> outs, 
     const keel::f64 g = (!gArg.isUnset() && !gArg.isEmpty()) ? gArg.toScalar() : 1.0;
     const keel::usize L = sos.dims().rows();
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto res = stem::signal::sos2zp(keel::MatRef<keel::f64>(sos.viewDouble(scratch), L, 6u), g, scratch.allocator());
+    const auto res = stem::signal::sos2zp(keel::MatRef<keel::f64>(coerce::viewDouble(sos, scratch), L, 6u), g, scratch.allocator());
     if (!outs.empty()) outs[0] = res.is_ok() ? complexColOrReal(res->z.as_ref(), mr) : Value::matrix(0u, 1u, ValueType::DOUBLE, mr);
     if (outs.size() > 1u) outs[1] = res.is_ok() ? complexColOrReal(res->p.as_ref(), mr) : Value::matrix(0u, 1u, ValueType::DOUBLE, mr);
     if (outs.size() > 2u) outs[2] = Value::scalar(res.is_ok() ? res->k : 1.0, mr);

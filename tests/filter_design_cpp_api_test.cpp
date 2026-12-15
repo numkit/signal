@@ -33,8 +33,8 @@ TEST(ValueErgonomicCtors, InitListDouble)
     Value v = {1.0, 2.0, 3.0, 4.0};
     ASSERT_EQ(v.numel(), 4u);
     ASSERT_EQ(v.type(), ValueType::DOUBLE);
-    EXPECT_DOUBLE_EQ(v.doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(v.doubleData()[3], 4.0);
+    EXPECT_DOUBLE_EQ(v.data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(v.data<keel::f64>()[3], 4.0);
     // Row vector — 1×4.
     EXPECT_EQ(v.dims().rows(), 1u);
     EXPECT_EQ(v.dims().cols(), 4u);
@@ -45,7 +45,7 @@ TEST(ValueErgonomicCtors, InitListIntPromotion)
     // Integer literals promote to double (init_list<double> ctor).
     Value v = {1, 2, 3};
     ASSERT_EQ(v.type(), ValueType::DOUBLE);
-    EXPECT_DOUBLE_EQ(v.doubleData()[1], 2.0);
+    EXPECT_DOUBLE_EQ(v.data<keel::f64>()[1], 2.0);
 }
 
 TEST(ValueErgonomicCtors, FromVectorDouble)
@@ -55,7 +55,7 @@ TEST(ValueErgonomicCtors, FromVectorDouble)
     ASSERT_EQ(v.numel(), src.size());
     ASSERT_EQ(v.type(), ValueType::DOUBLE);
     for (keel::usize i = 0; i < src.size(); ++i)
-        EXPECT_DOUBLE_EQ(v.doubleData()[i], src[i]);
+        EXPECT_DOUBLE_EQ(v.data<keel::f64>()[i], src[i]);
 }
 
 TEST(ValueErgonomicCtors, FromVectorFloat)
@@ -63,8 +63,8 @@ TEST(ValueErgonomicCtors, FromVectorFloat)
     std::vector<float> src = {1.0f, 2.0f, 3.0f};
     Value v(src);
     ASSERT_EQ(v.type(), ValueType::SINGLE);
-    EXPECT_FLOAT_EQ(v.singleData()[0], 1.0f);
-    EXPECT_FLOAT_EQ(v.singleData()[2], 3.0f);
+    EXPECT_FLOAT_EQ(v.data<keel::f32>()[0], 1.0f);
+    EXPECT_FLOAT_EQ(v.data<keel::f32>()[2], 3.0f);
 }
 
 TEST(ValueErgonomicCtors, FromVectorUint8)
@@ -72,8 +72,8 @@ TEST(ValueErgonomicCtors, FromVectorUint8)
     std::vector<keel::u8> src = {10, 20, 30, 40};
     Value v(src);
     ASSERT_EQ(v.type(), ValueType::UINT8);
-    EXPECT_EQ(v.uint8Data()[1], 20);
-    EXPECT_EQ(v.uint8Data()[3], 40);
+    EXPECT_EQ(v.data<keel::u8>()[1], 20);
+    EXPECT_EQ(v.data<keel::u8>()[3], 40);
 }
 
 TEST(ValueErgonomicCtors, FromArray)
@@ -81,8 +81,8 @@ TEST(ValueErgonomicCtors, FromArray)
     std::array<double, 3> src = {7.0, 8.0, 9.0};
     Value v(src);
     ASSERT_EQ(v.numel(), 3u);
-    EXPECT_DOUBLE_EQ(v.doubleData()[0], 7.0);
-    EXPECT_DOUBLE_EQ(v.doubleData()[2], 9.0);
+    EXPECT_DOUBLE_EQ(v.data<keel::f64>()[0], 7.0);
+    EXPECT_DOUBLE_EQ(v.data<keel::f64>()[2], 9.0);
 }
 
 TEST(ValueErgonomicCtors, FromSpan)
@@ -91,7 +91,7 @@ TEST(ValueErgonomicCtors, FromSpan)
     keel::ArrayRef<double> s(buf, 4);
     Value v(s);
     ASSERT_EQ(v.numel(), 4u);
-    EXPECT_DOUBLE_EQ(v.doubleData()[2], 6.0);
+    EXPECT_DOUBLE_EQ(v.data<keel::f64>()[2], 6.0);
 }
 
 TEST(ValueErgonomicCtors, ViewIsNonOwning)
@@ -99,12 +99,12 @@ TEST(ValueErgonomicCtors, ViewIsNonOwning)
     double buf[5] = {1.0, 2.0, 3.0, 4.0, 5.0};
     Value v = Value::view(buf, ValueType::DOUBLE, Dims{1, 5});
     ASSERT_EQ(v.numel(), 5u);
-    EXPECT_DOUBLE_EQ(v.doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(v.doubleData()[4], 5.0);
+    EXPECT_DOUBLE_EQ(v.data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(v.data<keel::f64>()[4], 5.0);
 
     // Mutating the source visible through the view (no copy was made).
     buf[2] = 99.0;
-    EXPECT_DOUBLE_EQ(v.doubleData()[2], 99.0);
+    EXPECT_DOUBLE_EQ(v.data<keel::f64>()[2], 99.0);
 }
 
 TEST(ValueErgonomicCtors, ViewCopyOnWriteOnMutation)
@@ -112,11 +112,11 @@ TEST(ValueErgonomicCtors, ViewCopyOnWriteOnMutation)
     double buf[3] = {1.0, 2.0, 3.0};
     Value v = Value::view(buf, ValueType::DOUBLE, Dims{1, 3});
     // doubleDataMut triggers detach → fresh owning buffer.
-    double *m = v.doubleDataMut();
+    double *m = v.dataMut<keel::f64>();
     m[0] = 100.0;
     // Source untouched after COW.
     EXPECT_DOUBLE_EQ(buf[0], 1.0);
-    EXPECT_DOUBLE_EQ(v.doubleData()[0], 100.0);
+    EXPECT_DOUBLE_EQ(v.data<keel::f64>()[0], 100.0);
 }
 
 TEST(ValueErgonomicCtors, EmptyInitList)
@@ -133,10 +133,10 @@ TEST(FilterDesignCppApi, ButterLowpass)
     ASSERT_EQ(b.numel(), 5u);
     ASSERT_EQ(a.numel(), 5u);
     // a(0) is always 1 for a digital IIR.
-    EXPECT_NEAR(a.doubleData()[0], 1.0, 1e-12);
+    EXPECT_NEAR(a.data<keel::f64>()[0], 1.0, 1e-12);
     // DC gain must be 1 for LP.
     double bSum = 0, aSum = 0;
-    for (keel::usize i = 0; i < 5; ++i) { bSum += b.doubleData()[i]; aSum += a.doubleData()[i]; }
+    for (keel::usize i = 0; i < 5; ++i) { bSum += b.data<keel::f64>()[i]; aSum += a.data<keel::f64>()[i]; }
     EXPECT_NEAR(bSum / aSum, 1.0, 1e-9);
 }
 
@@ -148,8 +148,8 @@ TEST(FilterDesignCppApi, ButterHighpass)
     double bSum = 0, aSum = 0;
     for (keel::usize i = 0; i < 5; ++i) {
         const double sign = (i % 2 == 0) ? 1.0 : -1.0;
-        bSum += sign * b.doubleData()[i];
-        aSum += sign * a.doubleData()[i];
+        bSum += sign * b.data<keel::f64>()[i];
+        aSum += sign * a.data<keel::f64>()[i];
     }
     EXPECT_NEAR(bSum / aSum, 1.0, 1e-9);
 }
@@ -160,10 +160,10 @@ TEST(FilterDesignCppApi, Fir1Lowpass)
     ASSERT_EQ(b.numel(), 33u);
     // Hamming-windowed sinc is symmetric.
     for (keel::usize i = 0; i < 16; ++i)
-        EXPECT_NEAR(b.doubleData()[i], b.doubleData()[32 - i], 1e-12);
+        EXPECT_NEAR(b.data<keel::f64>()[i], b.data<keel::f64>()[32 - i], 1e-12);
     // DC gain is normalised to 1.
     double sum = 0;
-    for (keel::usize i = 0; i < 33; ++i) sum += b.doubleData()[i];
+    for (keel::usize i = 0; i < 33; ++i) sum += b.data<keel::f64>()[i];
     EXPECT_NEAR(sum, 1.0, 1e-9);
 }
 
@@ -176,7 +176,7 @@ TEST(FilterDesignCppApi, FirlsFromInitList)
     ASSERT_EQ(b.numel(), 21u);
     // Symmetric (Type-I).
     for (keel::usize i = 0; i < 10; ++i)
-        EXPECT_NEAR(b.doubleData()[i], b.doubleData()[20 - i], 1e-12);
+        EXPECT_NEAR(b.data<keel::f64>()[i], b.data<keel::f64>()[20 - i], 1e-12);
 }
 
 TEST(FilterDesignCppApi, FirlsFromVector)
@@ -205,7 +205,7 @@ TEST(FilterDesignCppApi, FirpmLowpass)
     EXPECT_GT(err.toScalar(), 0.0);
     // Equiripple Type-I is symmetric.
     for (keel::usize i = 0; i < 15; ++i)
-        EXPECT_NEAR(h.doubleData()[i], h.doubleData()[30 - i], 1e-10);
+        EXPECT_NEAR(h.data<keel::f64>()[i], h.data<keel::f64>()[30 - i], 1e-10);
 }
 
 TEST(FilterDesignCppApi, FirpmWeighted)
@@ -223,7 +223,7 @@ TEST(FilterDesignCppApi, FirpmWeighted)
     double maxDelta = 0.0;
     for (keel::usize i = 0; i < 31; ++i)
         maxDelta = keel::max(maxDelta,
-                             keel::abs(h1.doubleData()[i] - h2.doubleData()[i]));
+                             keel::abs(h1.data<keel::f64>()[i] - h2.data<keel::f64>()[i]));
     EXPECT_GT(maxDelta, 1e-6);
 }
 
@@ -235,9 +235,9 @@ TEST(FilterDesignCppApi, FirpmHilbert)
                                      Value(), Value::fromString("hilbert"));
     ASSERT_EQ(h.numel(), 31u);
     // Type-III is anti-symmetric and h[N/2] == 0.
-    EXPECT_NEAR(h.doubleData()[15], 0.0, 1e-10);
+    EXPECT_NEAR(h.data<keel::f64>()[15], 0.0, 1e-10);
     for (keel::usize i = 0; i < 15; ++i)
-        EXPECT_NEAR(h.doubleData()[i], -h.doubleData()[30 - i], 1e-10);
+        EXPECT_NEAR(h.data<keel::f64>()[i], -h.data<keel::f64>()[30 - i], 1e-10);
 }
 
 TEST(FilterDesignCppApi, FirpmWithExternalVector)

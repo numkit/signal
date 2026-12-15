@@ -36,7 +36,7 @@ Value dftmtx(const Value &nArg, keel::Allocator *mr)
         throw Error("dftmtx: N must be positive", 0, 0, "dftmtx", "", "numkit:dftmtx:badN");
     auto out = createComplexMatrix(n, n, mr);
     keel::discard(stem::signal::dftmtx(
-        keel::MutMatRef<keel::c64>({out.complexDataMut(), n * n}, n, n)));
+        keel::MutMatRef<keel::c64>({out.dataMut<keel::c64>(), n * n}, n, n)));
     return numkit::narrowComplexIfReal(out, mr);
 }
 
@@ -59,7 +59,7 @@ void bitrevorder(const Value &x, keel::MutArrayRef<Value> outs, keel::Allocator 
         const bool isRow = (x.dims().ndim() <= 2 && x.dims().rows() == 1u && x.dims().cols() > 1u);
         Value idx = isRow ? Value::matrix(1u, nSlice, ValueType::DOUBLE, mr)
                           : Value::matrix(nSlice, 1u, ValueType::DOUBLE, mr);
-        keel::discard(stem::signal::bitrev_indices_1based({idx.doubleDataMut(), nSlice}));
+        keel::discard(stem::signal::bitrev_indices_1based({idx.dataMut<keel::f64>(), nSlice}));
         outs[1] = keel::move(idx);
     }
 }
@@ -116,8 +116,8 @@ void rceps(const Value &x, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
         if (n > 0u) {
             keel::ArenaTemp scratch = keel::get_scratch(mr);
             keel::discard(stem::signal::rceps_minphase(
-                x.viewDouble(scratch), {y.doubleDataMut(), n},
-                {ym.doubleDataMut(), n}, scratch.allocator()));
+                coerce::viewDouble(x, scratch), {y.dataMut<keel::f64>(), n},
+                {ym.dataMut<keel::f64>(), n}, scratch.allocator()));
         }
         outs[0] = keel::move(y);
         outs[1] = keel::move(ym);
@@ -125,7 +125,7 @@ void rceps(const Value &x, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
     }
     if (n > 0u) {
         keel::ArenaTemp scratch = keel::get_scratch(mr);
-        keel::discard(stem::signal::rceps(x.viewDouble(scratch), {y.doubleDataMut(), n},
+        keel::discard(stem::signal::rceps(coerce::viewDouble(x, scratch), {y.dataMut<keel::f64>(), n},
                                   scratch.allocator()));
     }
     if (!outs.empty()) outs[0] = keel::move(y);
@@ -143,7 +143,7 @@ void cceps(const Value &x, const Value &ndArg, keel::MutArrayRef<Value> outs, ke
     if (nOut > 0u) {
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         const auto res = stem::signal::cceps(
-            x.viewDouble(scratch), nOut, {out.doubleDataMut(), nOut}, scratch.allocator());
+            coerce::viewDouble(x, scratch), nOut, {out.dataMut<keel::f64>(), nOut}, scratch.allocator());
         if (res.is_ok()) nd = *res;
     }
     if (!outs.empty()) outs[0] = keel::move(out);
@@ -157,7 +157,7 @@ Value icceps(const Value &xhat, const Value &nd, keel::Allocator *mr)
     auto out = cepRealLike(xhat, n, mr);
     if (n == 0u) return out;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    keel::discard(stem::signal::icceps(xhat.viewDouble(scratch), {out.doubleDataMut(), n},
+    keel::discard(stem::signal::icceps(coerce::viewDouble(xhat, scratch), {out.dataMut<keel::f64>(), n},
                                scratch.allocator()));
     return out;
 }

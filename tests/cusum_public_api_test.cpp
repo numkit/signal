@@ -32,8 +32,8 @@ TEST(CusumPublicApi, StepDetection)
     EXPECT_DOUBLE_EQ(iupper.toScalar(), 4.0);
     EXPECT_EQ(ilower.numel(), 0u); // no downward detection
     ASSERT_EQ(uppersum.numel(), 8u);
-    EXPECT_DOUBLE_EQ(uppersum.doubleData()[0], 0.0);
-    EXPECT_DOUBLE_EQ(uppersum.doubleData()[3], 4.5);
+    EXPECT_DOUBLE_EQ(uppersum.data<keel::f64>()[0], 0.0);
+    EXPECT_DOUBLE_EQ(uppersum.data<keel::f64>()[3], 4.5);
 }
 
 TEST(CusumPublicApi, DefaultsConstantSignal)

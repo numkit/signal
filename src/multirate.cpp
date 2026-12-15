@@ -5,6 +5,7 @@
 #include <numkit/value/reductions.hpp>
 #include <numkit/value/transform.hpp>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 #include <keel/algo.h>
 #include <keel/arena.h>
@@ -129,25 +130,25 @@ Value decimate(const Value &x, const Value &rArg, const Value &nArg, const Value
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         Value xr = createLike(x, ValueType::DOUBLE, scratch.allocator());
         Value xi = createLike(x, ValueType::DOUBLE, scratch.allocator());
-        stem::signal::deinterleave_complex(x.viewComplex(scratch), {xr.doubleDataMut(), nx}, {xi.doubleDataMut(), nx});
+        stem::signal::deinterleave_complex(coerce::viewComplex(x, scratch), {xr.dataMut<keel::f64>(), nx}, {xi.dataMut<keel::f64>(), nx});
         Value yr = decimate(xr, rArg, nArg, ftype, scratch.allocator());
         Value yi = decimate(xi, rArg, nArg, ftype, scratch.allocator());
         Value out = createLike(yr, ValueType::COMPLEX, mr);
-        stem::signal::interleave_complex({yr.doubleData(), yr.numel()}, {yi.doubleData(), yi.numel()},
-                                         {out.complexDataMut(), out.numel()});
+        stem::signal::interleave_complex({yr.data<keel::f64>(), yr.numel()}, {yi.data<keel::f64>(), yi.numel()},
+                                         {out.dataMut<keel::c64>(), out.numel()});
         return numkit::narrowDoubleToSingleIf(keel::move(out), x.type() == ValueType::COMPLEX_SINGLE, mr);
     }
 
     const bool xSingle = (x.type() == ValueType::SINGLE);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto outRes = isFir
-        ? stem::signal::decimate_fir(x.viewDouble(scratch), r, order, scratch.allocator())
-        : stem::signal::decimate_iir(x.viewDouble(scratch), r, order, scratch.allocator());
+        ? stem::signal::decimate_fir(coerce::viewDouble(x, scratch), r, order, scratch.allocator())
+        : stem::signal::decimate_iir(coerce::viewDouble(x, scratch), r, order, scratch.allocator());
     if (!outRes.is_ok())
         throw Error("decimate: computation failed", 0, 0, "decimate", "", "numkit:decimate:failed");
     const keel::usize outLen = outRes->size();
     Value out = sameOrient(x, outLen, ValueType::DOUBLE, mr);
-    if (outLen > 0u) keel::copy_n(outRes->data(), outLen, out.doubleDataMut());
+    if (outLen > 0u) keel::copy_n(outRes->data(), outLen, out.dataMut<keel::f64>());
     return numkit::narrowDoubleToSingleIf(keel::move(out), xSingle, mr);
 }
 
@@ -198,14 +199,14 @@ void resample(const Value &x, const Value &pOrTx, keel::ArrayRef<Value> opts,
             const keel::usize nx = x.numel();
             Value xr = createLike(x, ValueType::DOUBLE, scratch.allocator());
             Value xi = createLike(x, ValueType::DOUBLE, scratch.allocator());
-            stem::signal::deinterleave_complex(x.viewComplex(scratch), {xr.doubleDataMut(), nx}, {xi.doubleDataMut(), nx});
+            stem::signal::deinterleave_complex(coerce::viewComplex(x, scratch), {xr.dataMut<keel::f64>(), nx}, {xi.dataMut<keel::f64>(), nx});
             Value ro[3], io[3];
             resample(xr, pOrTx, opts, keel::MutArrayRef<Value>(ro, outs.size()), scratch.allocator());
             resample(xi, pOrTx, opts, keel::MutArrayRef<Value>(io, outs.size()), scratch.allocator());
             Value yOut = createLike(ro[0], ValueType::COMPLEX, mr);
-            stem::signal::interleave_complex({ro[0].doubleData(), ro[0].numel()},
-                                             {io[0].doubleData(), io[0].numel()},
-                                             {yOut.complexDataMut(), yOut.numel()});
+            stem::signal::interleave_complex({ro[0].data<keel::f64>(), ro[0].numel()},
+                                             {io[0].data<keel::f64>(), io[0].numel()},
+                                             {yOut.dataMut<keel::c64>(), yOut.numel()});
             outs[0] = numkit::narrowDoubleToSingleIf(keel::move(yOut), isSingle, mr);
             if (outs.size() > 1u) outs[1] = keel::move(ro[1]);
             if (outs.size() > 2u) outs[2] = keel::move(ro[2]);
@@ -214,7 +215,7 @@ void resample(const Value &x, const Value &pOrTx, keel::ArrayRef<Value> opts,
         keel::Array<keel::f64> outFlat(scratch.allocator()), tyArr(scratch.allocator()), bArr(scratch.allocator());
         keel::usize nOutDim = 0u;
         const keel::Error err = stem::signal::resample_nonuniform_bno(
-            x.viewDouble(scratch), bno.B, bno.N, bno.O, pOrTx.viewDouble(scratch), fs, p, q,
+            coerce::viewDouble(x, scratch), bno.B, bno.N, bno.O, coerce::viewDouble(pOrTx, scratch), fs, p, q,
             method, outFlat, tyArr, bArr, &nOutDim, scratch.allocator());
         if (!err.is_ok())
             throw Error("resample: nonuniform resampling failed", 0, 0, "resample", "", "numkit:resample:failed");
@@ -224,7 +225,7 @@ void resample(const Value &x, const Value &pOrTx, keel::ArrayRef<Value> opts,
         outs[0] = numkit::narrowDoubleToSingleIf(
             fromBuffer(outDims, outFlat.as_ref(), ValueType::DOUBLE, mr), isSingle, mr);
         if (outs.size() > 1u) outs[1] = sameOrient(pOrTx, tyArr.size(), ValueType::DOUBLE, mr);
-        if (outs.size() > 1u && !tyArr.empty()) keel::copy_n(tyArr.data(), tyArr.size(), outs[1].doubleDataMut());
+        if (outs.size() > 1u && !tyArr.empty()) keel::copy_n(tyArr.data(), tyArr.size(), outs[1].dataMut<keel::f64>());
         if (outs.size() > 2u) outs[2] = fromBuffer(Dims{1u, bArr.size()}, bArr.as_ref(), ValueType::DOUBLE, mr);
         return;
     }
@@ -247,30 +248,30 @@ void resample(const Value &x, const Value &pOrTx, keel::ArrayRef<Value> opts,
         const keel::usize nx = x.numel();
         Value xr = createLike(x, ValueType::DOUBLE, scratch.allocator());
         Value xi = createLike(x, ValueType::DOUBLE, scratch.allocator());
-        stem::signal::deinterleave_complex(x.viewComplex(scratch), {xr.doubleDataMut(), nx}, {xi.doubleDataMut(), nx});
+        stem::signal::deinterleave_complex(coerce::viewComplex(x, scratch), {xr.dataMut<keel::f64>(), nx}, {xi.dataMut<keel::f64>(), nx});
         Value ro[2], io[2];
         const keel::usize nReq = keel::min<keel::usize>(outs.size(), 2u);
         resample(xr, pOrTx, opts, keel::MutArrayRef<Value>(ro, nReq), scratch.allocator());
         resample(xi, pOrTx, opts, keel::MutArrayRef<Value>(io, 1u), scratch.allocator());
         Value yOut = createLike(ro[0], ValueType::COMPLEX, mr);
-        stem::signal::interleave_complex({ro[0].doubleData(), ro[0].numel()},
-                                         {io[0].doubleData(), io[0].numel()},
-                                         {yOut.complexDataMut(), yOut.numel()});
+        stem::signal::interleave_complex({ro[0].data<keel::f64>(), ro[0].numel()},
+                                         {io[0].data<keel::f64>(), io[0].numel()},
+                                         {yOut.dataMut<keel::c64>(), yOut.numel()});
         outs[0] = numkit::narrowDoubleToSingleIf(keel::move(yOut), isSingle, mr);
         if (outs.size() > 1u) outs[1] = keel::move(ro[1]);
         return;
     }
 
     const auto xRes = stem::signal::resample_with_filter(
-        keel::ArrayRef<keel::f64>{x.viewDouble(scratch).data(), bno.N}, p, q, nOrder, beta, scratch.allocator());
+        keel::ArrayRef<keel::f64>{coerce::viewDouble(x, scratch).data(), bno.N}, p, q, nOrder, beta, scratch.allocator());
     const keel::usize nOutDim = xRes.is_ok() ? xRes->y.size() : 0u;
     const Dims outDims = x.dims().withDim(opDim - 1, nOutDim);
     Value yOut = Value::forDims(outDims, ValueType::DOUBLE, mr);
     keel::Array<keel::f64> bArr(scratch.allocator());
     if (nOutDim > 0u) {
         const keel::Error err = stem::signal::resample_bno(
-            x.viewDouble(scratch), bno.B, bno.N, bno.O, p, q, nOrder, beta,
-            {yOut.doubleDataMut(), yOut.numel()}, (outs.size() > 1u) ? &bArr : nullptr, scratch.allocator());
+            coerce::viewDouble(x, scratch), bno.B, bno.N, bno.O, p, q, nOrder, beta,
+            {yOut.dataMut<keel::f64>(), yOut.numel()}, (outs.size() > 1u) ? &bArr : nullptr, scratch.allocator());
         if (!err.is_ok())
             throw Error("resample: rational resampling failed", 0, 0, "resample", "", "numkit:resample:failed");
     }
@@ -318,25 +319,25 @@ Value upfirdn(const Value &x, const Value &h, const Value &pArg, const Value &qA
     };
     if (isCplx) {
         Value out = makeOut(ValueType::COMPLEX);
-        keel::MutMatRef<keel::c64> od({out.complexDataMut(), outLen * outCols}, outLen, outCols);
+        keel::MutMatRef<keel::c64> od({out.dataMut<keel::c64>(), outLen * outCols}, outLen, outCols);
         if (h.isComplex()) {
             keel::discard(stem::signal::upfirdn_cols(
-                keel::MatRef<keel::c64>(x.viewComplex(scratch), lx, cx),
-                keel::MatRef<keel::c64>(h.viewComplex(scratch), lh, ch),
+                keel::MatRef<keel::c64>(coerce::viewComplex(x, scratch), lx, cx),
+                keel::MatRef<keel::c64>(coerce::viewComplex(h, scratch), lh, ch),
                 p, q, od, scratch.allocator()));
         } else {
             keel::discard(stem::signal::upfirdn_cols(
-                keel::MatRef<keel::c64>(x.viewComplex(scratch), lx, cx),
-                keel::MatRef<keel::f64>(h.viewDouble(scratch), lh, ch),
+                keel::MatRef<keel::c64>(coerce::viewComplex(x, scratch), lx, cx),
+                keel::MatRef<keel::f64>(coerce::viewDouble(h, scratch), lh, ch),
                 p, q, od, scratch.allocator()));
         }
         return out;
     }
     Value out = makeOut(ValueType::DOUBLE);
     keel::discard(stem::signal::upfirdn_cols(
-        keel::MatRef<keel::f64>(x.viewDouble(scratch), lx, cx),
-        keel::MatRef<keel::f64>(h.viewDouble(scratch), lh, ch),
-        p, q, keel::MutMatRef<keel::f64>({out.doubleDataMut(), outLen * outCols}, outLen, outCols),
+        keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), lx, cx),
+        keel::MatRef<keel::f64>(coerce::viewDouble(h, scratch), lh, ch),
+        p, q, keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), outLen * outCols}, outLen, outCols),
         scratch.allocator()));
     return out;
 }
@@ -398,24 +399,24 @@ void interp(const Value &x, const Value &rArg, const Value &lArg, const Value &a
         const keel::usize nx = x.numel();
         Value xr = createLike(x, ValueType::DOUBLE, scratch.allocator());
         Value xi = createLike(x, ValueType::DOUBLE, scratch.allocator());
-        stem::signal::deinterleave_complex(x.viewComplex(scratch), {xr.doubleDataMut(), nx}, {xi.doubleDataMut(), nx});
+        stem::signal::deinterleave_complex(coerce::viewComplex(x, scratch), {xr.dataMut<keel::f64>(), nx}, {xi.dataMut<keel::f64>(), nx});
         Value ro[2], io[2];
         interp(xr, rArg, lArg, alphaArg, keel::MutArrayRef<Value>(ro, 2u), scratch.allocator());
         interp(xi, rArg, lArg, alphaArg, keel::MutArrayRef<Value>(io, 1u), scratch.allocator());
         Value yOut = createLike(ro[0], ValueType::COMPLEX, mr);
-        stem::signal::interleave_complex({ro[0].doubleData(), ro[0].numel()},
-                                         {io[0].doubleData(), io[0].numel()},
-                                         {yOut.complexDataMut(), yOut.numel()});
+        stem::signal::interleave_complex({ro[0].data<keel::f64>(), ro[0].numel()},
+                                         {io[0].data<keel::f64>(), io[0].numel()},
+                                         {yOut.dataMut<keel::c64>(), yOut.numel()});
         outs[0] = numkit::narrowDoubleToSingleIf(keel::move(yOut), isSingle, mr);
         if (outs.size() > 1u) outs[1] = keel::move(ro[1]);
         return;
     }
 
-    const auto res = stem::signal::interp_with_filter(x.viewDouble(scratch), r, l, alpha, scratch.allocator());
+    const auto res = stem::signal::interp_with_filter(coerce::viewDouble(x, scratch), r, l, alpha, scratch.allocator());
     if (!res.is_ok())
         throw Error("interp: interpolation failed", 0, 0, "interp", "", "numkit:interp:failed");
     Value yOut = sameOrient(x, res->y.size(), ValueType::DOUBLE, mr);
-    if (!res->y.empty()) keel::copy_n(res->y.data(), res->y.size(), yOut.doubleDataMut());
+    if (!res->y.empty()) keel::copy_n(res->y.data(), res->y.size(), yOut.dataMut<keel::f64>());
     outs[0] = numkit::narrowDoubleToSingleIf(keel::move(yOut), isSingle, mr);
     if (outs.size() > 1u) outs[1] = fromCol(res->b.as_ref(), mr);
 }
@@ -448,18 +449,18 @@ Value fftfilt(const Value &b, const Value &x, const Value &nfftArg, keel::Alloca
     if (isCplx) {
         Value out = makeOut(ValueType::COMPLEX);
         keel::discard(stem::signal::fftfilt_cols(
-            keel::MatRef<keel::c64>(b.viewComplex(scratch), nb, cb),
-            keel::MatRef<keel::c64>(x.viewComplex(scratch), nx, cx),
-            nfft, keel::MutMatRef<keel::c64>({out.complexDataMut(), nx * outCols}, nx, outCols),
+            keel::MatRef<keel::c64>(coerce::viewComplex(b, scratch), nb, cb),
+            keel::MatRef<keel::c64>(coerce::viewComplex(x, scratch), nx, cx),
+            nfft, keel::MutMatRef<keel::c64>({out.dataMut<keel::c64>(), nx * outCols}, nx, outCols),
             scratch.allocator()));
         return out;
     }
 
     Value out = makeOut(ValueType::DOUBLE);
     keel::discard(stem::signal::fftfilt_cols(
-        keel::MatRef<keel::f64>(b.viewDouble(scratch), nb, cb),
-        keel::MatRef<keel::f64>(x.viewDouble(scratch), nx, cx),
-        nfft, keel::MutMatRef<keel::f64>({out.doubleDataMut(), nx * outCols}, nx, outCols),
+        keel::MatRef<keel::f64>(coerce::viewDouble(b, scratch), nb, cb),
+        keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), nx, cx),
+        nfft, keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), nx * outCols}, nx, outCols),
         scratch.allocator()));
     return out;
 }

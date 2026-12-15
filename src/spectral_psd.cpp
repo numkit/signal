@@ -17,6 +17,7 @@
 #include <keel/string.h>
 #include <stem/signal.h>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::signal {
 
@@ -55,7 +56,7 @@ keel::Array<keel::f64> resolveWelchWindow(const Value &window, keel::usize nx, k
         if (window.numel() > nx)
             throw Error(keel::format("{}: window length cannot exceed signal length", fn),
                         0, 0, fn, "", keel::format("numkit:{}:windowLength", fn));
-        return window.toDoubleArray(alloc);
+        return coerce::toDoubleArray(window, alloc);
     }
     keel::usize winLen = keel::max<keel::usize>(
         1u, keel::as<keel::usize>(keel::floor(keel::as<keel::f64>(nx) / 4.5)));
@@ -80,9 +81,9 @@ Value computeChiSqConf(const Value &pxx, keel::f64 conf, keel::f64 kSeg, bool re
     Value out = Value::matrix(nf, 2u * nCh, ValueType::DOUBLE, mr);
     if (nf > 0u && nCh > 0u) {
         stem::signal::psd_conf_interval_scale_cols(
-            keel::MatRef<keel::f64>(keel::ArrayRef<keel::f64>(pxx.doubleData(), nf * nCh), nf, nCh),
+            keel::MatRef<keel::f64>(keel::ArrayRef<keel::f64>(pxx.data<keel::f64>(), nf * nCh), nf, nCh),
             r1Lo, r1Hi, r2Lo, r2Hi, realInput, nfftEven, range,
-            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(out.doubleDataMut(), nf * 2u * nCh),
+            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), nf * 2u * nCh),
                                        nf, 2u * nCh));
     }
     return out;
@@ -245,7 +246,7 @@ void periodogram(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<V
     keel::Array<keel::f64> winArr(scratch.allocator());
     keel::ArrayRef<keel::f64> winRef;
     if (!window.isUnset() && !window.isEmpty()) {
-        winArr = window.toDoubleArray(scratch.allocator());
+        winArr = coerce::toDoubleArray(window, scratch.allocator());
         winRef = winArr.as_ref();
     }
 
@@ -255,15 +256,15 @@ void periodogram(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<V
     keel::MutArrayRef<keel::f64> punRef;
     if (fReassign && outs.size() > 2u) {
         Pun = Value::matrix(nOut, 1u, ValueType::DOUBLE, mr);
-        punRef = keel::MutArrayRef<keel::f64>(Pun.doubleDataMut(), nOut);
+        punRef = keel::MutArrayRef<keel::f64>(Pun.dataMut<keel::f64>(), nOut);
     }
 
     const keel::Error err = isCplx
-        ? stem::signal::periodogram_ext(x.viewComplex(scratch), winRef, nfftEff, fs, pOpts,
-                                        {Pxx.doubleDataMut(), nOut}, {F.doubleDataMut(), nOut},
+        ? stem::signal::periodogram_ext(coerce::viewComplex(x, scratch), winRef, nfftEff, fs, pOpts,
+                                        {Pxx.dataMut<keel::f64>(), nOut}, {F.dataMut<keel::f64>(), nOut},
                                         punRef, scratch.allocator())
-        : stem::signal::periodogram_ext(x.viewDouble(scratch), winRef, nfftEff, fs, pOpts,
-                                        {Pxx.doubleDataMut(), nOut}, {F.doubleDataMut(), nOut},
+        : stem::signal::periodogram_ext(coerce::viewDouble(x, scratch), winRef, nfftEff, fs, pOpts,
+                                        {Pxx.dataMut<keel::f64>(), nOut}, {F.dataMut<keel::f64>(), nOut},
                                         punRef, scratch.allocator());
     if (!err.is_ok())
         throw Error("periodogram: computation failed", 0, 0, "periodogram", "", "numkit:periodogram:failed");
@@ -311,18 +312,18 @@ void pwelch(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value>
     keel::usize nfftEff = 0u;
     Value Pxx, F;
     if (hasFvec) {
-        const auto fv = a.fvecArg->viewDouble(scratch);
+        const auto fv = coerce::viewDouble(*a.fvecArg, scratch);
         const keel::usize nf = fv.size();
         const bool fRowVec = (a.fvecArg->dims().rows() == 1u && a.fvecArg->dims().cols() > 1u);
         const bool pRow = isVec && fRowVec;
         Pxx = Value::matrix(pRow ? 1u : nf, pRow ? nf : nCh, ValueType::DOUBLE, mr);
         F = Value::matrix(fRowVec ? 1u : nf, fRowVec ? nf : 1u, ValueType::DOUBLE, mr);
-        keel::copy_n(fv.data(), nf, F.doubleDataMut());
-        keel::MutMatRef<keel::f64> pMat(keel::MutArrayRef<keel::f64>(Pxx.doubleDataMut(), nf * nCh), nf, nCh);
+        keel::copy_n(fv.data(), nf, F.dataMut<keel::f64>());
+        keel::MutMatRef<keel::f64> pMat(keel::MutArrayRef<keel::f64>(Pxx.dataMut<keel::f64>(), nf * nCh), nf, nCh);
         const keel::Error err = isCplx
-            ? stem::signal::pwelch_fvec(keel::MatRef<keel::c64>(x.viewComplex(scratch), nx, nCh),
+            ? stem::signal::pwelch_fvec(keel::MatRef<keel::c64>(coerce::viewComplex(x, scratch), nx, nCh),
                                         win.as_ref(), noverlap, fv, a.fs, wOpts, pMat, &nSeg, scratch.allocator())
-            : stem::signal::pwelch_fvec(keel::MatRef<keel::f64>(x.viewDouble(scratch), nx, nCh),
+            : stem::signal::pwelch_fvec(keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), nx, nCh),
                                         win.as_ref(), noverlap, fv, a.fs, wOpts, pMat, &nSeg, scratch.allocator());
         if (!err.is_ok())
             throw Error("pwelch: evaluation failed", 0, 0, "pwelch", "", "numkit:pwelch:failed");
@@ -333,14 +334,14 @@ void pwelch(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value>
         const keel::usize nOut = (wOpts.range == stem::signal::StftRange::OneSided) ? (nfftEff / 2u + 1u) : nfftEff;
         Pxx = Value::matrix(nOut, nCh, ValueType::DOUBLE, mr);
         F = Value::matrix(nOut, 1u, ValueType::DOUBLE, mr);
-        keel::MutMatRef<keel::f64> pMat(keel::MutArrayRef<keel::f64>(Pxx.doubleDataMut(), nOut * nCh), nOut, nCh);
+        keel::MutMatRef<keel::f64> pMat(keel::MutArrayRef<keel::f64>(Pxx.dataMut<keel::f64>(), nOut * nCh), nOut, nCh);
         const keel::Error err = isCplx
-            ? stem::signal::pwelch_cols(keel::MatRef<keel::c64>(x.viewComplex(scratch), nx, nCh),
+            ? stem::signal::pwelch_cols(keel::MatRef<keel::c64>(coerce::viewComplex(x, scratch), nx, nCh),
                                         win.as_ref(), noverlap, nfftEff, a.fs, wOpts, pMat,
-                                        {F.doubleDataMut(), nOut}, &nSeg, scratch.allocator())
-            : stem::signal::pwelch_cols(keel::MatRef<keel::f64>(x.viewDouble(scratch), nx, nCh),
+                                        {F.dataMut<keel::f64>(), nOut}, &nSeg, scratch.allocator())
+            : stem::signal::pwelch_cols(keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), nx, nCh),
                                         win.as_ref(), noverlap, nfftEff, a.fs, wOpts, pMat,
-                                        {F.doubleDataMut(), nOut}, &nSeg, scratch.allocator());
+                                        {F.dataMut<keel::f64>(), nOut}, &nSeg, scratch.allocator());
         if (!err.is_ok())
             throw Error("pwelch: evaluation failed", 0, 0, "pwelch", "", "numkit:pwelch:failed");
     }
@@ -376,11 +377,11 @@ void cpsd(const Value &x, const Value &y, keel::ArrayRef<Value> opts,
         : createComplexMatrix(nOut, nPairs, mr);
     Value F = Value::matrix(nOut, 1u, ValueType::DOUBLE, mr);
     const keel::Error err = stem::signal::cpsd_ext(
-        keel::MatRef<keel::f64>(x.viewDouble(scratch), nx, mx),
-        keel::MatRef<keel::f64>(y.viewDouble(scratch), nx, py),
+        keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), nx, mx),
+        keel::MatRef<keel::f64>(coerce::viewDouble(y, scratch), nx, py),
         win.as_ref(), noverlap, nfftEff, a.fs, rng, a.fMimo,
-        keel::MutArrayRef<keel::c64>(Pxy.complexDataMut(), nOut * nPairs),
-        {F.doubleDataMut(), nOut}, scratch.allocator());
+        keel::MutArrayRef<keel::c64>(Pxy.dataMut<keel::c64>(), nOut * nPairs),
+        {F.dataMut<keel::f64>(), nOut}, scratch.allocator());
     if (!err.is_ok())
         throw Error("cpsd: computation failed", 0, 0, "cpsd", "", "numkit:cpsd:failed");
     outs[0] = keel::move(Pxy);
@@ -403,11 +404,11 @@ void mscohere(const Value &x, const Value &y, keel::ArrayRef<Value> opts,
     Value Cxy = Value::matrix(nOut, nCols, ValueType::DOUBLE, mr);
     Value F = Value::matrix(nOut, 1u, ValueType::DOUBLE, mr);
     const keel::Error err = stem::signal::mscohere_ext(
-        keel::MatRef<keel::f64>(x.viewDouble(scratch), nx, mx),
-        keel::MatRef<keel::f64>(y.viewDouble(scratch), nx, py),
+        keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), nx, mx),
+        keel::MatRef<keel::f64>(coerce::viewDouble(y, scratch), nx, py),
         win.as_ref(), noverlap, nfftEff, a.fs, rng, a.fMimo,
-        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(Cxy.doubleDataMut(), nOut * nCols), nOut, nCols),
-        {F.doubleDataMut(), nOut}, scratch.allocator());
+        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(Cxy.dataMut<keel::f64>(), nOut * nCols), nOut, nCols),
+        {F.dataMut<keel::f64>(), nOut}, scratch.allocator());
     if (!err.is_ok())
         throw Error("mscohere: computation failed", 0, 0, "mscohere", "", "numkit:mscohere:failed");
     outs[0] = keel::move(Cxy);
@@ -436,11 +437,11 @@ void tfestimate(const Value &x, const Value &y, keel::ArrayRef<Value> opts,
     Value Txy = createComplexMatrix(nOut, nCols, mr);
     Value F = Value::matrix(nOut, 1u, ValueType::DOUBLE, mr);
     const keel::Error err = stem::signal::tfestimate_ext(
-        keel::MatRef<keel::f64>(x.viewDouble(scratch), nx, mx),
-        keel::MatRef<keel::f64>(y.viewDouble(scratch), nx, py),
+        keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), nx, mx),
+        keel::MatRef<keel::f64>(coerce::viewDouble(y, scratch), nx, py),
         win.as_ref(), noverlap, nfftEff, a.fs, rng, est,
-        keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(Txy.complexDataMut(), nOut * nCols), nOut, nCols),
-        {F.doubleDataMut(), nOut}, scratch.allocator());
+        keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(Txy.dataMut<keel::c64>(), nOut * nCols), nOut, nCols),
+        {F.dataMut<keel::f64>(), nOut}, scratch.allocator());
     if (!err.is_ok())
         throw Error("tfestimate: computation failed", 0, 0, "tfestimate", "", "numkit:tfestimate:failed");
     outs[0] = keel::move(Txy);

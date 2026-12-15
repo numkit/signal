@@ -14,6 +14,7 @@
 #include <stem/signal.h>
 #include <numkit/value/value_factory.hpp>
 #include <numkit/value/cell_ops.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::signal {
 
@@ -168,7 +169,7 @@ void butter(const Value &nArg, const Value &wnArg, const Value &ftypeArg,
     const keel::i32 n = extractIirOrder(nArg, "butter");
     const IirFlags flags = resolveIirFlags(wnArg, ftypeArg, opt1, opt2, "butter");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto wn = wnArg.viewDouble(scratch);
+    const auto wn = coerce::viewDouble(wnArg, scratch);
     validateWnSize(flags.ftype, wn);
     emitIirDesign("butter",
                   [&] { return stem::signal::butter(n, wn, flags.ftype, flags.analog, scratch.allocator()); },
@@ -184,7 +185,7 @@ void cheby1(const Value &nArg, const Value &rpArg, const Value &wnArg, const Val
     const keel::f64 rp = rpArg.toScalar();
     const IirFlags flags = resolveIirFlags(wnArg, ftypeArg, opt1, opt2, "cheby1");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto wn = wnArg.viewDouble(scratch);
+    const auto wn = coerce::viewDouble(wnArg, scratch);
     validateWnSize(flags.ftype, wn);
     emitIirDesign("cheby1",
                   [&] { return stem::signal::cheby1(n, rp, wn, flags.ftype, flags.analog, scratch.allocator()); },
@@ -200,7 +201,7 @@ void cheby2(const Value &nArg, const Value &rsArg, const Value &wnArg, const Val
     const keel::f64 rs = rsArg.toScalar();
     const IirFlags flags = resolveIirFlags(wnArg, ftypeArg, opt1, opt2, "cheby2");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto wn = wnArg.viewDouble(scratch);
+    const auto wn = coerce::viewDouble(wnArg, scratch);
     validateWnSize(flags.ftype, wn);
     emitIirDesign("cheby2",
                   [&] { return stem::signal::cheby2(n, rs, wn, flags.ftype, flags.analog, scratch.allocator()); },
@@ -218,7 +219,7 @@ void ellip(const Value &nArg, const Value &rpArg, const Value &rsArg, const Valu
     const keel::f64 rs = rsArg.toScalar();
     const IirFlags flags = resolveIirFlags(wnArg, ftypeArg, opt1, opt2, "ellip");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto wn = wnArg.viewDouble(scratch);
+    const auto wn = coerce::viewDouble(wnArg, scratch);
     validateWnSize(flags.ftype, wn);
     emitIirDesign("ellip",
                   [&] { return stem::signal::ellip(n, rp, rs, wn, flags.ftype, flags.analog, scratch.allocator()); },
@@ -233,7 +234,7 @@ void besself(const Value &nArg, const Value &woArg, const Value &ftypeArg,
     const keel::i32 n = extractIirOrder(nArg, "besself");
     const IirFlags flags = resolveIirFlags(woArg, ftypeArg, opt1, opt2, "besself");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto wn = woArg.viewDouble(scratch);
+    const auto wn = coerce::viewDouble(woArg, scratch);
     validateWnSize(flags.ftype, wn);
     emitIirDesign("besself",
                   [&] { return stem::signal::besself(n, wn, flags.ftype, true, scratch.allocator()); },
@@ -248,7 +249,7 @@ void buttord(const Value &wpArg, const Value &wsArg, const Value &rpArg, const V
     const keel::f64 rp = rpArg.toScalar(), rs = rsArg.toScalar();
     const bool analog = resolveAnalogOrdFlag(opt);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto wp = wpArg.viewDouble(scratch), ws = wsArg.viewDouble(scratch);
+    const auto wp = coerce::viewDouble(wpArg, scratch), ws = coerce::viewDouble(wsArg, scratch);
     validateOrdSpecs(wp, ws, rp, rs, "buttord");
     emitOrderResult(stem::signal::buttord(wp, ws, rp, rs, analog), "buttord", outs, mr);
 }
@@ -259,7 +260,7 @@ void cheb1ord(const Value &wpArg, const Value &wsArg, const Value &rpArg, const 
     const keel::f64 rp = rpArg.toScalar(), rs = rsArg.toScalar();
     const bool analog = resolveAnalogOrdFlag(opt);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto wp = wpArg.viewDouble(scratch), ws = wsArg.viewDouble(scratch);
+    const auto wp = coerce::viewDouble(wpArg, scratch), ws = coerce::viewDouble(wsArg, scratch);
     validateOrdSpecs(wp, ws, rp, rs, "cheb1ord");
     emitOrderResult(stem::signal::cheb1ord(wp, ws, rp, rs, analog), "cheb1ord", outs, mr);
 }
@@ -270,7 +271,7 @@ void cheb2ord(const Value &wpArg, const Value &wsArg, const Value &rpArg, const 
     const keel::f64 rp = rpArg.toScalar(), rs = rsArg.toScalar();
     const bool analog = resolveAnalogOrdFlag(opt);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto wp = wpArg.viewDouble(scratch), ws = wsArg.viewDouble(scratch);
+    const auto wp = coerce::viewDouble(wpArg, scratch), ws = coerce::viewDouble(wsArg, scratch);
     validateOrdSpecs(wp, ws, rp, rs, "cheb2ord");
     emitOrderResult(stem::signal::cheb2ord(wp, ws, rp, rs, analog), "cheb2ord", outs, mr);
 }
@@ -288,7 +289,7 @@ void ellipord(const Value &wpArg, const Value &wsArg, const Value &rpArg, const 
         throw Error("ellipord: Wp must be scalar or 2-vector", 0, 0, "ellipord", "", "numkit:ellipord:BadWp");
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto wp = wpArg.viewDouble(scratch), ws = wsArg.viewDouble(scratch);
+    const auto wp = coerce::viewDouble(wpArg, scratch), ws = coerce::viewDouble(wsArg, scratch);
     const auto res = stem::signal::ellipord(wp, ws, rp, rs, analog);
     if (!res.is_ok())
         throw Error("ellipord: invalid filter spec", 0, 0, "ellipord", "", "numkit:ellipord:BadSpec");
@@ -313,11 +314,11 @@ void kaiserord(const Value &fArg, const Value &aArg, const Value &devArg, const 
         throw Error("kaiserord: Fs must be positive", 0, 0, "kaiserord", "", "numkit:kaiserord:BadFs");
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto fv = fArg.viewDouble(scratch);
+    const auto fv = coerce::viewDouble(fArg, scratch);
     if (!stem::signal::check_freq_edges_nyquist(fv, fs, true))
         throw Error("kaiserord: F edges must be < Fs/2", 0, 0, "kaiserord", "", "numkit:kaiserord:InvalidRange");
 
-    auto res = stem::signal::kaiserord(fv, aArg.viewDouble(scratch), devArg.viewDouble(scratch), fs, scratch.allocator());
+    auto res = stem::signal::kaiserord(fv, coerce::viewDouble(aArg, scratch), coerce::viewDouble(devArg, scratch), fs, scratch.allocator());
     const stem::signal::KaiserOrdResult r = res.is_ok() ? keel::move(*res) : stem::signal::KaiserOrdResult(scratch.allocator());
     const char *ft = "low";
     if (r.ftype == stem::signal::KaiserBandType::High) ft = "high";
@@ -360,11 +361,11 @@ void firpmord(const Value &fArg, const Value &aArg, const Value &devArg, const V
         throw Error("firpmord: Fs must be positive", 0, 0, "firpmord", "", "numkit:firpmord:BadFs");
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto fv = fArg.viewDouble(scratch);
+    const auto fv = coerce::viewDouble(fArg, scratch);
     if (!stem::signal::check_freq_edges_nyquist(fv, fs, false))
         throw Error("firpmord: F edges must be <= Fs/2", 0, 0, "firpmord", "", "numkit:firpmord:InvalidRange");
 
-    auto res = stem::signal::firpmord(fv, aArg.viewDouble(scratch), devArg.viewDouble(scratch), fs, scratch.allocator());
+    auto res = stem::signal::firpmord(fv, coerce::viewDouble(aArg, scratch), coerce::viewDouble(devArg, scratch), fs, scratch.allocator());
     const stem::signal::FirpmOrdResult r = res.is_ok() ? keel::move(*res) : stem::signal::FirpmOrdResult(scratch.allocator());
 
     if (cellMode) {

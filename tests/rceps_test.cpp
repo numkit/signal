@@ -81,6 +81,6 @@ TEST_F(RcepsTest, PublicApiPair)
     auto [y, ym] = signal::rceps<2>(*engine.getVariable("x"), engine.allocator());
     ASSERT_EQ(y.numel(), 7u);
     ASSERT_EQ(ym.numel(), 7u);
-    EXPECT_NEAR(y.doubleData()[0],  0.396084, 1e-6);
-    EXPECT_NEAR(ym.doubleData()[0], 1.603952, 1e-6);
+    EXPECT_NEAR(y.data<keel::f64>()[0],  0.396084, 1e-6);
+    EXPECT_NEAR(ym.data<keel::f64>()[0], 1.603952, 1e-6);
 }

@@ -14,6 +14,7 @@
 #include <keel/string.h>
 #include <stem/signal.h>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::signal {
 
@@ -134,7 +135,7 @@ void parseOptionalFreqRange(const Value *fr, bool isPsd, keel::f64 fs, const cha
     if (!fr->isNumeric() || fr->isComplex() || fr->numel() != 2u)
         throw Error(keel::format("{}: freqrange must be a 2-element real vector", fn),
                     0, 0, fn, "", keel::format("numkit:{}:freqRange", fn));
-    const auto v = fr->viewDouble(scratch);
+    const auto v = coerce::viewDouble(*fr, scratch);
     if (!keel::is_finite(v[0]) || !keel::is_finite(v[1]) || !(v[0] < v[1]))
         throw Error(keel::format("{}: freqrange must satisfy fmin < fmax", fn),
                     0, 0, fn, "", keel::format("numkit:{}:freqRange", fn));
@@ -241,15 +242,15 @@ Value bandpowerPsdImpl(const Value &pxx, const Value &f, const Value &freqrange,
             throw Error(keel::format("bandpower: freqrange must be a 2-element vector [fmin, fmax] (got {} elements)",
                                      freqrange.numel()),
                         0, 0, "bandpower", "", "numkit:bandpower:freqRange");
-        const auto frv = freqrange.viewDouble(scratch);
+        const auto frv = coerce::viewDouble(freqrange, scratch);
         fLo = frv[0];
         fHi = frv[1];
     }
 
     keel::Array<keel::f64> outVals(nCols, 0.0, scratch.allocator());
     throwOnStemError(stem::signal::bandpower_psd_cols(
-        keel::MatRef<keel::f64>(pxx.viewDouble(scratch), nRows, nCols),
-        f.viewDouble(scratch), fLo, fHi, outVals.as_mut_ref()),
+        keel::MatRef<keel::f64>(coerce::viewDouble(pxx, scratch), nRows, nCols),
+        coerce::viewDouble(f, scratch), fLo, fHi, outVals.as_mut_ref()),
         "bandpower", "numkit:bandpower:freqRange");
     Value out = mat ? fromRow(outVals.as_ref(), mr) : Value::scalar(outVals[0], mr);
     return numkit::narrowDoubleToSingleIf(out, anySingle, mr);
@@ -261,7 +262,7 @@ Value evalSpectralNvScalar(const Value &x, keel::ArrayRef<Value> opts,
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const keel::f64 fs = (opts.empty() || opts[0].isUnset() || opts[0].isEmpty()) ? 0.0 : opts[0].toScalar();
-    return Value::scalar(fn(x.viewDouble(scratch), fs, scratch.allocator()).value_or(0.0), mr);
+    return Value::scalar(fn(coerce::viewDouble(x, scratch), fs, scratch.allocator()).value_or(0.0), mr);
 }
 
 void writeBwOuts(keel::f64 bw, keel::f64 flo, keel::f64 fhi, keel::f64 pwr,
@@ -285,9 +286,9 @@ void evalMeanMedFreq(const Value &x, const Value &a2, const Value &a3, const Val
     keel::Optional<keel::f64> fLo, fHi;
     parseOptionalFreqRange(args.freqrange, args.isPsd, args.fs, fn, scratch, fLo, fHi);
     const auto res = args.isPsd
-        ? unwrapOrThrow(psdFn(x.viewDouble(scratch), args.f->viewDouble(scratch), fLo, fHi, scratch.allocator()),
+        ? unwrapOrThrow(psdFn(coerce::viewDouble(x, scratch), coerce::viewDouble(*args.f, scratch), fLo, fHi, scratch.allocator()),
                         fn, "numkit:signal:badArgs")
-        : unwrapOrThrow(timeFn(x.viewDouble(scratch), args.fs, fLo, fHi, scratch.allocator()),
+        : unwrapOrThrow(timeFn(coerce::viewDouble(x, scratch), args.fs, fLo, fHi, scratch.allocator()),
                         fn, "numkit:signal:badArgs");
     outs[0] = Value::scalar(res.freq, mr);
     if (outs.size() > 1u) outs[1] = Value::scalar(res.power, mr);
@@ -318,8 +319,8 @@ Value bandpower(const Value &x, const Value &arg2, const Value &arg3, const Valu
         const keel::usize nCols = mat ? x.dims().cols() : 1u;
         keel::Array<keel::f64> outVals(nCols, 0.0, scratch.allocator());
         const keel::Error err = x.isComplex()
-            ? stem::signal::bandpower_cols(keel::MatRef<keel::c64>(x.viewComplex(scratch), nRows, nCols), outVals.as_mut_ref())
-            : stem::signal::bandpower_cols(keel::MatRef<keel::f64>(x.viewDouble(scratch), nRows, nCols), outVals.as_mut_ref());
+            ? stem::signal::bandpower_cols(keel::MatRef<keel::c64>(coerce::viewComplex(x, scratch), nRows, nCols), outVals.as_mut_ref())
+            : stem::signal::bandpower_cols(keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), nRows, nCols), outVals.as_mut_ref());
         throwOnStemError(err, "bandpower", "numkit:bandpower:badArgs");
         Value out = mat ? fromRow(outVals.as_ref(), mr) : Value::scalar(outVals[0], mr);
         return numkit::narrowDoubleToSingleIf(out, xSingle, mr);
@@ -335,7 +336,7 @@ Value bandpower(const Value &x, const Value &arg2, const Value &arg3, const Valu
     const keel::f64 fsv = requirePosScalar(arg2, "bandpower", "fs", "numkit:bandpower:fs");
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto frv = arg3.viewDouble(scratch);
+    const auto frv = coerce::viewDouble(arg3, scratch);
     const keel::f64 maxFreq = x.isComplex() ? fsv : (0.5 * fsv);
     if (!keel::is_finite(frv[0]) || !keel::is_finite(frv[1]) || !(frv[0] < frv[1]) ||
         frv[0] < 0.0 || frv[1] > maxFreq) {
@@ -346,9 +347,9 @@ Value bandpower(const Value &x, const Value &arg2, const Value &arg3, const Valu
     const keel::usize nCols = mat ? x.dims().cols() : 1u;
     keel::Array<keel::f64> outVals(nCols, 0.0, scratch.allocator());
     const keel::Error err = x.isComplex()
-        ? stem::signal::bandpower_time_cols(keel::MatRef<keel::c64>(x.viewComplex(scratch), nRows, nCols),
+        ? stem::signal::bandpower_time_cols(keel::MatRef<keel::c64>(coerce::viewComplex(x, scratch), nRows, nCols),
                                             fsv, frv[0], frv[1], outVals.as_mut_ref(), scratch.allocator())
-        : stem::signal::bandpower_time_cols(keel::MatRef<keel::f64>(x.viewDouble(scratch), nRows, nCols),
+        : stem::signal::bandpower_time_cols(keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), nRows, nCols),
                                             fsv, frv[0], frv[1], outVals.as_mut_ref(), scratch.allocator());
     throwOnStemError(err, "bandpower", "numkit:bandpower:badArgs");
     Value out = mat ? fromRow(outVals.as_ref(), mr) : Value::scalar(outVals[0], mr);
@@ -376,7 +377,7 @@ Value enbw(const Value &win, const Value &fs, keel::Allocator *mr)
 {
     const keel::f64 fsVal = (fs.isUnset() || fs.isEmpty()) ? 0.0 : requirePosScalar(fs, "enbw", "fs", "numkit:enbw:badFs");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    return Value::scalar(unwrapOrThrow(stem::signal::enbw(win.viewDouble(scratch), fsVal), "enbw", "numkit:enbw:badArgs"), mr);
+    return Value::scalar(unwrapOrThrow(stem::signal::enbw(coerce::viewDouble(win, scratch), fsVal), "enbw", "numkit:enbw:badArgs"), mr);
 }
 
 void obw(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
@@ -395,9 +396,9 @@ void obw(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> ou
     keel::Optional<keel::f64> fLo, fHi;
     parseOptionalFreqRange(args.freqrange, args.isPsd, args.fs, "obw", scratch, fLo, fHi);
     const auto res = args.isPsd
-        ? unwrapOrThrow(stem::signal::obw_psd(x.viewDouble(scratch), args.f->viewDouble(scratch), fLo, fHi,
+        ? unwrapOrThrow(stem::signal::obw_psd(coerce::viewDouble(x, scratch), coerce::viewDouble(*args.f, scratch), fLo, fHi,
                                               pct * 0.01, scratch.allocator()), "obw", "numkit:obw:badArgs")
-        : unwrapOrThrow(stem::signal::obw_time_ext(x.viewDouble(scratch), args.fs, fLo, fHi,
+        : unwrapOrThrow(stem::signal::obw_time_ext(coerce::viewDouble(x, scratch), args.fs, fLo, fHi,
                                                    pct * 0.01, scratch.allocator()), "obw", "numkit:obw:badArgs");
     writeBwOuts(res.bw, res.flo, res.fhi, res.power, outs, mr);
 }
@@ -412,9 +413,9 @@ void powerbw(const Value &x, const Value &arg2, const Value &arg3, const Value &
     keel::Optional<keel::f64> fLo, fHi;
     parseOptionalFreqRange(args.freqrange, args.isPsd, args.fs, "powerbw", scratch, fLo, fHi);
     const auto res = args.isPsd
-        ? unwrapOrThrow(stem::signal::powerbw_psd(x.viewDouble(scratch), args.f->viewDouble(scratch), fLo, fHi,
+        ? unwrapOrThrow(stem::signal::powerbw_psd(coerce::viewDouble(x, scratch), coerce::viewDouble(*args.f, scratch), fLo, fHi,
                                                   rDb, scratch.allocator()), "powerbw", "numkit:powerbw:badArgs")
-        : unwrapOrThrow(stem::signal::powerbw_time_ext(x.viewDouble(scratch), args.fs, fLo, fHi,
+        : unwrapOrThrow(stem::signal::powerbw_time_ext(coerce::viewDouble(x, scratch), args.fs, fLo, fHi,
                                                        rDb, scratch.allocator()), "powerbw", "numkit:powerbw:badArgs");
     writeBwOuts(res.bw, res.flo, res.fhi, res.power, outs, mr);
 }
@@ -431,12 +432,12 @@ void snr(const Value &x, const Value &fs, const Value &n, const Value &opt4,
     argcheck::checkNargout(outs.size(), 2u, "snr");
     const DistArgs da = parseDistortion(x, fs, n, opt4, opt5, opt6, "snr", true, true, true, true, false);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
     const stem::signal::SnrResult res = (da.mode == DistMode::Psd)
-        ? unwrapOrThrow(stem::signal::snr_psd(xv, da.f->viewDouble(scratch), keel::kNullOpt, da.nHarm,
+        ? unwrapOrThrow(stem::signal::snr_psd(xv, coerce::viewDouble(*da.f, scratch), keel::kNullOpt, da.nHarm,
                                               da.aliased, scratch.allocator()), "snr", "numkit:snr:badArgs")
         : (da.mode == DistMode::Power)
-        ? unwrapOrThrow(stem::signal::snr_power(xv, da.f->viewDouble(scratch), da.rbw, da.nHarm,
+        ? unwrapOrThrow(stem::signal::snr_power(xv, coerce::viewDouble(*da.f, scratch), da.rbw, da.nHarm,
                                                 da.aliased, scratch.allocator()), "snr", "numkit:snr:badArgs")
         : unwrapOrThrow(stem::signal::snr_time_ext(xv, da.fs, da.nHarm, da.aliased, scratch.allocator()),
                         "snr", "numkit:snr:badArgs");
@@ -450,12 +451,12 @@ void sinad(const Value &x, const Value &fs, const Value &arg3, const Value &arg4
     argcheck::checkNargout(outs.size(), 2u, "sinad");
     const DistArgs da = parseDistortion(x, fs, arg3, arg4, Value(), Value(), "sinad", true, true, false, false, false);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
     const stem::signal::SinadResult res = (da.mode == DistMode::Psd)
-        ? unwrapOrThrow(stem::signal::sinad_psd(xv, da.f->viewDouble(scratch), keel::kNullOpt,
+        ? unwrapOrThrow(stem::signal::sinad_psd(xv, coerce::viewDouble(*da.f, scratch), keel::kNullOpt,
                                                 scratch.allocator()), "sinad", "numkit:sinad:badArgs")
         : (da.mode == DistMode::Power)
-        ? unwrapOrThrow(stem::signal::sinad_power(xv, da.f->viewDouble(scratch), da.rbw,
+        ? unwrapOrThrow(stem::signal::sinad_power(xv, coerce::viewDouble(*da.f, scratch), da.rbw,
                                                   scratch.allocator()), "sinad", "numkit:sinad:badArgs")
         : unwrapOrThrow(stem::signal::sinad_time_ext(xv, da.fs, scratch.allocator()), "sinad", "numkit:sinad:badArgs");
     outs[0] = Value::scalar(res.sinad_db, mr);
@@ -468,12 +469,12 @@ void thd(const Value &x, const Value &fs, const Value &n, const Value &opt4,
     argcheck::checkNargout(outs.size(), 3u, "thd");
     const DistArgs da = parseDistortion(x, fs, n, opt4, opt5, opt6, "thd", true, true, true, true, false);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
     const stem::signal::ThdResult res = (da.mode == DistMode::Psd)
-        ? unwrapOrThrow(stem::signal::thd_psd(xv, da.f->viewDouble(scratch), keel::kNullOpt, da.nHarm,
+        ? unwrapOrThrow(stem::signal::thd_psd(xv, coerce::viewDouble(*da.f, scratch), keel::kNullOpt, da.nHarm,
                                               da.aliased, scratch.allocator()), "thd", "numkit:thd:badArgs")
         : (da.mode == DistMode::Power)
-        ? unwrapOrThrow(stem::signal::thd_power(xv, da.f->viewDouble(scratch), da.rbw, da.nHarm,
+        ? unwrapOrThrow(stem::signal::thd_power(xv, coerce::viewDouble(*da.f, scratch), da.rbw, da.nHarm,
                                                 da.aliased, scratch.allocator()), "thd", "numkit:thd:badArgs")
         : unwrapOrThrow(stem::signal::thd_time_ext(xv, da.fs, da.nHarm, da.aliased, scratch.allocator()),
                         "thd", "numkit:thd:badArgs");
@@ -488,9 +489,9 @@ void sfdr(const Value &x, const Value &fs, const Value &msd, const Value &rbh,
     argcheck::checkNargout(outs.size(), 3u, "sfdr");
     const DistArgs da = parseDistortion(x, fs, msd, rbh, Value(), Value(), "sfdr", false, true, false, false, true);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
     const stem::signal::SfdrFullResult res = (da.mode == DistMode::Power)
-        ? unwrapOrThrow(stem::signal::sfdr_power(xv, da.f->viewDouble(scratch), da.msd, scratch.allocator()),
+        ? unwrapOrThrow(stem::signal::sfdr_power(xv, coerce::viewDouble(*da.f, scratch), da.msd, scratch.allocator()),
                         "sfdr", "numkit:sfdr:badArgs")
         : unwrapOrThrow(stem::signal::sfdr_full_time_msd(xv, da.fs, da.msd, scratch.allocator()),
                         "sfdr", "numkit:sfdr:badArgs");

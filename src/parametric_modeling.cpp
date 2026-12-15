@@ -13,6 +13,7 @@
 #include <keel/ref.h>
 #include <stem/signal.h>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::signal {
 
@@ -25,10 +26,10 @@ Value mapParamVector(const Value &in, const char *fn, Fn &&kernel, keel::Allocat
         throw Error(keel::format("{}: input must be real", fn),
                     0, 0, fn, "", keel::format("numkit:{}:complexUnsupported", fn));
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto v = in.viewDouble(scratch);
+    const auto v = coerce::viewDouble(in, scratch);
     Value out = Value::forDims(in.dims(), ValueType::DOUBLE, mr);
     if (!v.empty()) {
-        const keel::Error err = kernel(v, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), v.size()));
+        const keel::Error err = kernel(v, keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), v.size()));
         if (!err.is_ok())
             throw Error(keel::format("{}: reflection coefficients must satisfy |k| < 1", fn),
                         0, 0, fn, "", keel::format("numkit:{}:invalidRange", fn));
@@ -47,14 +48,14 @@ void runArCovMethod(const Value &x, const Value &pVal, keel::MutArrayRef<Value> 
                     0, 0, fn, "", keel::format("numkit:{}:orderTooLarge", fn));
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (x.isComplex()) {
-        auto resOpt = cplxKernel(x.viewComplex(scratch), p, scratch.allocator());
+        auto resOpt = cplxKernel(coerce::viewComplex(x, scratch), p, scratch.allocator());
         const stem::signal::ArComplexResult res =
             resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::ArComplexResult(scratch.allocator());
         outs[0] = fromRow(res.a.as_ref(), mr);
         if (outs.size() > 1u) outs[1] = Value::scalar(res.e, mr);
         return;
     }
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
     auto resOpt = realKernel(xv, p, scratch.allocator());
     const stem::signal::ArResult res =
         resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::ArResult(scratch.allocator());
@@ -117,7 +118,7 @@ void runInvFreq(const Value &H, const Value &w, const Value &nbVal, const Value 
         const keel::i32 slot = numSlot++;
         if (v.isEmpty()) return;
         if (slot == 0) {
-            wtRef = v.viewDouble(scratch);
+            wtRef = coerce::viewDouble(v, scratch);
         } else if (slot == 1) {
             iter = argcheck::expectedPositiveInteger(argcheck::expectedReal(v, 6, "iter", fn), 6, "iter", fn);
         } else if (slot == 2) {
@@ -131,8 +132,8 @@ void runInvFreq(const Value &H, const Value &w, const Value &nbVal, const Value 
         throw Error(keel::format("{}: not enough frequency points to fit (nb, na)", fn),
                     0, 0, fn, "", keel::format("numkit:{}:underdetermined", fn));
 
-    const auto Hv = H.toComplexArray(scratch.allocator());
-    const auto wv = w.viewDouble(scratch);
+    const auto Hv = coerce::toComplexArray(H, scratch.allocator());
+    const auto wv = coerce::viewDouble(w, scratch);
     if (complexMode) {
         auto tfOpt = cplxKernel(Hv.as_ref(), wv, nb, na, wtRef, iter, tol, scratch.allocator());
         if (!tfOpt.is_ok())
@@ -167,7 +168,7 @@ void runStmcbCore(const Value &y, const Value &x, keel::i32 nb, keel::i32 na,
     const bool hasAi = !ai.isUnset() && !ai.isEmpty();
     keel::Array<keel::f64> aiv(scratch.allocator());
     if (hasAi) {
-        aiv = ai.toDoubleArray(scratch.allocator());
+        aiv = coerce::toDoubleArray(ai, scratch.allocator());
         const keel::usize nAi = aiv.size();
         if (nAi != keel::as<keel::usize>(na + 1) && nAi != keel::as<keel::usize>(na))
             throw Error("stmcb: initial denominator estimate ai must have length na+1 (or na)",
@@ -177,9 +178,9 @@ void runStmcbCore(const Value &y, const Value &x, keel::i32 nb, keel::i32 na,
                         0, 0, "stmcb", "", "numkit:stmcb:ZeroLeadingCoefficient");
     }
 
-    const auto yv = y.viewDouble(scratch);
+    const auto yv = coerce::viewDouble(y, scratch);
     keel::Array<keel::f64> xReal(scratch.allocator());
-    if (hasX) xReal = x.toDoubleArray(scratch.allocator());
+    if (hasX) xReal = coerce::toDoubleArray(x, scratch.allocator());
     auto tfOpt = stem::signal::stmcb(
         yv, hasX ? xReal.as_ref() : keel::ArrayRef<keel::f64>{}, nb, na, niter, aiv.as_ref(),
         scratch.allocator());
@@ -244,7 +245,7 @@ void prony(const Value &h, const Value &nbVal, const Value &naVal,
         ? 0
         : argcheck::expectedInteger(argcheck::expectedReal(naVal, 3, "na", "prony"), 3, "na", "prony");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto hv = h.viewDouble(scratch);
+    const auto hv = coerce::viewDouble(h, scratch);
     auto tfOpt = stem::signal::prony(hv, nb, na, scratch.allocator());
     const stem::signal::TfResult tf =
         tfOpt.is_ok() ? keel::move(*tfOpt) : stem::signal::TfResult(scratch.allocator());
@@ -304,10 +305,10 @@ void corrmtx(const Value &x, const Value &mVal, const Value &method,
         Value X = createComplexMatrix(rows, cols, mr);
         Value R = (outs.size() > 1u) ? createComplexMatrix(cols, cols, mr) : Value();
         const keel::Error err = stem::signal::corrmtx(
-            x.viewComplex(scratch), m, meth,
-            keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(X.complexDataMut(), rows * cols), rows, cols),
+            coerce::viewComplex(x, scratch), m, meth,
+            keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(X.dataMut<keel::c64>(), rows * cols), rows, cols),
             (outs.size() > 1u)
-                ? keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(R.complexDataMut(), cols * cols), cols, cols)
+                ? keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(R.dataMut<keel::c64>(), cols * cols), cols, cols)
                 : keel::MutMatRef<keel::c64>{});
         if (!err.is_ok())
             throw Error("corrmtx: model order m must be less than signal length",
@@ -320,10 +321,10 @@ void corrmtx(const Value &x, const Value &mVal, const Value &method,
     Value X = Value::matrix(rows, cols, ValueType::DOUBLE, mr);
     Value R = (outs.size() > 1u) ? Value::matrix(cols, cols, ValueType::DOUBLE, mr) : Value();
     const keel::Error err = stem::signal::corrmtx(
-        x.viewDouble(scratch), m, meth,
-        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(X.doubleDataMut(), rows * cols), rows, cols),
+        coerce::viewDouble(x, scratch), m, meth,
+        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(X.dataMut<keel::f64>(), rows * cols), rows, cols),
         (outs.size() > 1u)
-            ? keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(R.doubleDataMut(), cols * cols), cols, cols)
+            ? keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(R.dataMut<keel::f64>(), cols * cols), cols, cols)
             : keel::MutMatRef<keel::f64>{});
     if (!err.is_ok())
         throw Error("corrmtx: model order m must be less than signal length",
@@ -338,11 +339,11 @@ Value poly2lsf(const Value &a, keel::Allocator *mr)
         throw Error("poly2lsf: input polynomial must be real",
                     0, 0, "poly2lsf", "", "numkit:poly2lsf:complexUnsupported");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto av = a.viewDouble(scratch);
+    const auto av = coerce::viewDouble(a, scratch);
     const keel::usize lsfLen = (av.size() > 1u) ? (av.size() - 1u) : 0u;
     Value out = Value::matrix(lsfLen, 1u, ValueType::DOUBLE, mr);
     const keel::Error err = stem::signal::poly2lsf(
-        av, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), lsfLen), scratch.allocator());
+        av, keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), lsfLen), scratch.allocator());
     if (!err.is_ok())
         throw Error("poly2lsf: input polynomial must be minimum-phase with roots inside unit circle",
                     0, 0, "poly2lsf", "", "numkit:poly2lsf:unstablePoly");
@@ -355,11 +356,11 @@ Value lsf2poly(const Value &lsf, keel::Allocator *mr)
         throw Error("lsf2poly: input line spectral frequencies must be real",
                     0, 0, "lsf2poly", "", "numkit:lsf2poly:complexUnsupported");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto lv = lsf.viewDouble(scratch);
+    const auto lv = coerce::viewDouble(lsf, scratch);
     const keel::usize aLen = lv.size() + 1u;
     Value out = Value::matrix(1u, aLen, ValueType::DOUBLE, mr);
     const keel::Error err = stem::signal::lsf2poly(
-        lv, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), aLen), scratch.allocator());
+        lv, keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), aLen), scratch.allocator());
     if (!err.is_ok())
         throw Error("lsf2poly: line spectral frequencies must be finite and within [0, pi]",
                     0, 0, "lsf2poly", "", "numkit:lsf2poly:outOfRange");
@@ -421,8 +422,8 @@ void runSubspaceImpl(const Value &x, const Value &pVal, keel::ArrayRef<Value> op
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     Value P = Value::matrix(nf, 1u, ValueType::DOUBLE, mr);
     Value F = Value::matrix(nf, 1u, ValueType::DOUBLE, mr);
-    const keel::MutArrayRef<keel::f64> po(P.doubleDataMut(), nf);
-    const keel::MutArrayRef<keel::f64> fo(F.doubleDataMut(), nf);
+    const keel::MutArrayRef<keel::f64> po(P.dataMut<keel::f64>(), nf);
+    const keel::MutArrayRef<keel::f64> fo(F.dataMut<keel::f64>(), nf);
 
     keel::Error err = keel::Error::ok();
     if (fCorr) {
@@ -431,10 +432,10 @@ void runSubspaceImpl(const Value &x, const Value &pVal, keel::ArrayRef<Value> op
             throw Error(keel::format("{}: correlation matrix must be square with size > p", fn),
                         0, 0, fn, "", keel::format("numkit:{}:badCorr", fn));
         err = x.isComplex()
-            ? fnCorrC(keel::MatRef<keel::c64>(x.viewComplex(scratch), r, c), p, nfft, fs, rng, po, fo, scratch.allocator())
-            : fnCorrR(keel::MatRef<keel::f64>(x.viewDouble(scratch), r, c), p, nfft, fs, rng, po, fo, scratch.allocator());
+            ? fnCorrC(keel::MatRef<keel::c64>(coerce::viewComplex(x, scratch), r, c), p, nfft, fs, rng, po, fo, scratch.allocator())
+            : fnCorrR(keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), r, c), p, nfft, fs, rng, po, fo, scratch.allocator());
     } else {
-        err = fnVec(x.viewDouble(scratch), p, nfft, fs, rng, po, fo, scratch.allocator());
+        err = fnVec(coerce::viewDouble(x, scratch), p, nfft, fs, rng, po, fo, scratch.allocator());
     }
     if (!err.is_ok())
         throw Error(keel::format("{}: pseudospectrum failed", fn), 0, 0, fn, "", keel::format("numkit:{}:failed", fn));

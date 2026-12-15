@@ -13,6 +13,7 @@
 #include <numkit/sys/plugin.hpp>
 #include <stem/signal.h>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::signal {
 
@@ -31,7 +32,7 @@ Value vcoImpl(const Value &x, keel::f64 fc, keel::f64 range1, keel::f64 fs, keel
     if (fs <= 0.0) throw Error("vco: fs must be positive", 0, 0, "vco", "", "numkit:vco:BadFs");
     const keel::usize n = x.numel();
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
     if (!stem::signal::all_in_closed_range(xv, -1.0, 1.0))
         throw Error("vco: x values must be in [-1, 1]", 0, 0, "vco", "", "numkit:vco:InvalidRange");
 
@@ -41,7 +42,7 @@ Value vcoImpl(const Value &x, keel::f64 fc, keel::f64 range1, keel::f64 fs, keel
     const keel::usize r = rowVec ? x.dims().cols() : x.dims().rows();
     const keel::usize c = rowVec ? 1u : x.dims().cols();
     keel::discard(stem::signal::vco(keel::MatRef<keel::f64>(xv, r, c), fc, range1, fs,
-                            keel::MutMatRef<keel::f64>({out.doubleDataMut(), r * c}, r, c)));
+                            keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), r * c}, r, c)));
     return out;
 }
 
@@ -82,7 +83,7 @@ keel::Error pulstranHandleCb(keel::ArrayRef<keel::f64> shifted, keel::MutArrayRe
     if (r.numel() != pulse.size())
         throw Error("pulstran: handle must return a vector of the same length as t",
                     0, 0, "pulstran", "", "numkit:pulstran:badHandleOutput");
-    r.copyAsDouble(pulse);
+    coerce::copyAsDouble(r, pulse);
     return keel::Error::ok();
 }
 
@@ -95,7 +96,7 @@ void splitPulstranD(const Value &d, keel::Array<keel::f64> &dArr,
         gains = {};
         return;
     }
-    dArr = d.toDoubleArray(alloc);
+    dArr = coerce::toDoubleArray(d, alloc);
     if (d.dims().rows() == 1u || d.dims().cols() == 1u) {
         delays = dArr.as_ref();
         gains = {};
@@ -115,7 +116,7 @@ Value buildModTimeAxis(keel::usize len, bool isRow, keel::f64 fs, keel::Allocato
 {
     Value tv = isRow ? Value::matrix(1u, len, ValueType::DOUBLE, mr)
                      : Value::matrix(len, 1u, ValueType::DOUBLE, mr);
-    if (len > 0u) stem::signal::lin_grid(0.0, 1.0 / fs, {tv.doubleDataMut(), len});
+    if (len > 0u) stem::signal::lin_grid(0.0, 1.0 / fs, {tv.dataMut<keel::f64>(), len});
     return tv;
 }
 
@@ -169,8 +170,8 @@ Value chirp(const Value &t, keel::ArrayRef<Value> opts, keel::Allocator *mr)
 
     Value out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto tv = t.viewDouble(scratch);
-    keel::discard(stem::signal::chirp(tv, f0, t1, f1, mode, phi, qshape, {out.doubleDataMut(), tv.size()}));
+    const auto tv = coerce::viewDouble(t, scratch);
+    keel::discard(stem::signal::chirp(tv, f0, t1, f1, mode, phi, qshape, {out.dataMut<keel::f64>(), tv.size()}));
     return out;
 }
 
@@ -184,7 +185,7 @@ Value vco(const Value &x, const Value &fcOrRange, const Value &fsArg, keel::Allo
                     0, 0, "vco", "", "numkit:vco:BadRange");
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto rv = fcOrRange.viewDouble(scratch);
+    const auto rv = coerce::viewDouble(fcOrRange, scratch);
     if (rv.size() == 1u) {
         if (!keel::is_finite(rv[0])) throw Error("vco: range must be finite", 0, 0, "vco", "", "numkit:vco:BadRange");
         return vcoImpl(x, rv[0], (rv[0] / fs) * keel::kTau, fs, mr);
@@ -232,15 +233,15 @@ void modulate(const Value &x, const Value &fcArg, const Value &fsArg,
             throw Error("modulate: 'qam' quadrature signal must have same dimensions as x",
                         0, 0, "modulate", "", "numkit:modulate:QamSizeMismatch");
         keel::discard(stem::signal::modulate_qam(
-            keel::MatRef<keel::f64>(x.viewDouble(scratch), len, cols),
-            keel::MatRef<keel::f64>(opt.viewDouble(scratch), len, cols),
-            fc, fs, keel::MutMatRef<keel::f64>({out.doubleDataMut(), len * cols}, len, cols)));
+            keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), len, cols),
+            keel::MatRef<keel::f64>(coerce::viewDouble(opt, scratch), len, cols),
+            fc, fs, keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), len * cols}, len, cols)));
     } else {
         const keel::Optional<keel::f64> optScalar =
             (opt.isUnset() || opt.isEmpty()) ? keel::kNullOpt : keel::Optional<keel::f64>(opt.toScalar());
-        keel::discard(stem::signal::modulate(keel::MatRef<keel::f64>(x.viewDouble(scratch), len, cols),
+        keel::discard(stem::signal::modulate(keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), len, cols),
                                      fc, fs, km, optScalar,
-                                     keel::MutMatRef<keel::f64>({out.doubleDataMut(), len * cols}, len, cols),
+                                     keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), len * cols}, len, cols),
                                      scratch.allocator()));
     }
     outs[0] = numkit::narrowDoubleToSingleIf(keel::move(out), xSingle, mr);
@@ -280,11 +281,11 @@ void demod(const Value &y, const Value &fcArg, const Value &fsArg,
             ? (isRow ? Value::matrix(1u, len, ValueType::DOUBLE, mr) : Value::matrix(len, cols, ValueType::DOUBLE, mr))
             : Value();
         keel::MutMatRef<keel::f64> o2Ref = (outs.size() > 1u)
-            ? keel::MutMatRef<keel::f64>({out2.doubleDataMut(), len * cols}, len, cols)
+            ? keel::MutMatRef<keel::f64>({out2.dataMut<keel::f64>(), len * cols}, len, cols)
             : keel::MutMatRef<keel::f64>{};
         keel::discard(stem::signal::demod_qam(
-            keel::MatRef<keel::f64>(y.viewDouble(scratch), len, cols), fc, fs,
-            keel::MutMatRef<keel::f64>({out1.doubleDataMut(), len * cols}, len, cols),
+            keel::MatRef<keel::f64>(coerce::viewDouble(y, scratch), len, cols), fc, fs,
+            keel::MutMatRef<keel::f64>({out1.dataMut<keel::f64>(), len * cols}, len, cols),
             o2Ref, scratch.allocator()));
         outs[0] = numkit::narrowDoubleToSingleIf(keel::move(out1), ySingle, mr);
         if (outs.size() > 1u) outs[1] = numkit::narrowDoubleToSingleIf(keel::move(out2), ySingle, mr);
@@ -292,9 +293,9 @@ void demod(const Value &y, const Value &fcArg, const Value &fsArg,
     }
     const keel::Optional<keel::f64> optScalar =
         (opt.isUnset() || opt.isEmpty()) ? keel::kNullOpt : keel::Optional<keel::f64>(opt.toScalar());
-    keel::discard(stem::signal::demod(keel::MatRef<keel::f64>(y.viewDouble(scratch), len, cols),
+    keel::discard(stem::signal::demod(keel::MatRef<keel::f64>(coerce::viewDouble(y, scratch), len, cols),
                               fc, fs, km, optScalar,
-                              keel::MutMatRef<keel::f64>({out1.doubleDataMut(), len * cols}, len, cols),
+                              keel::MutMatRef<keel::f64>({out1.dataMut<keel::f64>(), len * cols}, len, cols),
                               scratch.allocator()));
     outs[0] = numkit::narrowDoubleToSingleIf(keel::move(out1), ySingle, mr);
 }
@@ -305,8 +306,8 @@ Value rectpuls(const Value &t, const Value &wArg, keel::Allocator *mr)
     if (w <= 0.0) throw Error("rectpuls: width w must be positive", 0, 0, "rectpuls", "", "numkit:rectpuls:badWidth");
     Value out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto tv = t.viewDouble(scratch);
-    keel::discard(stem::signal::rectpuls(tv, w, {out.doubleDataMut(), tv.size()}));
+    const auto tv = coerce::viewDouble(t, scratch);
+    keel::discard(stem::signal::rectpuls(tv, w, {out.dataMut<keel::f64>(), tv.size()}));
     return out;
 }
 
@@ -320,8 +321,8 @@ Value tripuls(const Value &t, const Value &wArg, const Value &sArg, keel::Alloca
         throw Error("tripuls: skew s must be in [-1, 1]", 0, 0, "tripuls", "", "numkit:tripuls:badSkew");
     Value out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto tv = t.viewDouble(scratch);
-    keel::discard(stem::signal::tripuls(tv, w, s, {out.doubleDataMut(), tv.size()}));
+    const auto tv = coerce::viewDouble(t, scratch);
+    keel::discard(stem::signal::tripuls(tv, w, s, {out.dataMut<keel::f64>(), tv.size()}));
     return out;
 }
 
@@ -350,12 +351,12 @@ void gauspuls(const Value &t, const Value &fcArg, const Value &bwArg,
     Value yq = (outs.size() > 1u) ? createLike(t, ValueType::DOUBLE, mr) : Value();
     Value ye = (outs.size() > 2u) ? createLike(t, ValueType::DOUBLE, mr) : Value();
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto tv = t.viewDouble(scratch);
+    const auto tv = coerce::viewDouble(t, scratch);
     const keel::usize n = tv.size();
     keel::discard(stem::signal::gauspuls(
-        tv, fc, bw, bwr, {yi.doubleDataMut(), n},
-        (outs.size() > 1u) ? keel::MutArrayRef<keel::f64>{yq.doubleDataMut(), n} : keel::MutArrayRef<keel::f64>{},
-        (outs.size() > 2u) ? keel::MutArrayRef<keel::f64>{ye.doubleDataMut(), n} : keel::MutArrayRef<keel::f64>{}));
+        tv, fc, bw, bwr, {yi.dataMut<keel::f64>(), n},
+        (outs.size() > 1u) ? keel::MutArrayRef<keel::f64>{yq.dataMut<keel::f64>(), n} : keel::MutArrayRef<keel::f64>{},
+        (outs.size() > 2u) ? keel::MutArrayRef<keel::f64>{ye.dataMut<keel::f64>(), n} : keel::MutArrayRef<keel::f64>{}));
     outs[0] = keel::move(yi);
     if (outs.size() > 1u) outs[1] = keel::move(yq);
     if (outs.size() > 2u) outs[2] = keel::move(ye);
@@ -375,12 +376,12 @@ Value pulstran(const Value &t, const Value &d, const Value &func,
 
     if (func.isFuncHandle()) {
         PluginContext::requireContext(ctx, "pulstran", mr);
-        const auto tv = t.viewDouble(scratch);
+        const auto tv = coerce::viewDouble(t, scratch);
         Value out = createLike(t, ValueType::DOUBLE, mr);
         PulstranCtx pc{ctx, &func, t.dims(), opts, mr};
         const keel::Error err = stem::signal::pulstran_eval_ext(
             tv, delays, gains, &pulstranHandleCb, &pc,
-            {out.doubleDataMut(), tv.size()}, scratch.allocator());
+            {out.dataMut<keel::f64>(), tv.size()}, scratch.allocator());
         if (!err.is_ok())
             throw Error("pulstran: callback evaluation failed", 0, 0, "pulstran", "", "numkit:pulstran:failed");
         return out;
@@ -403,9 +404,9 @@ Value pulstran(const Value &t, const Value &d, const Value &func,
     const keel::f64 p2 = (opts.size() >= 2u && !opts[1].isEmpty()) ? opts[1].toScalar() : dfltP2;
     const keel::f64 p3 = (opts.size() >= 3u && !opts[2].isEmpty()) ? opts[2].toScalar() : dfltP3;
     Value out = createLike(t, ValueType::DOUBLE, mr);
-    const auto tv = t.viewDouble(scratch);
+    const auto tv = coerce::viewDouble(t, scratch);
     const keel::Error err = stem::signal::pulstran_builtin_ext(
-        tv, delays, gains, kind, p1, p2, p3, {out.doubleDataMut(), tv.size()});
+        tv, delays, gains, kind, p1, p2, p3, {out.dataMut<keel::f64>(), tv.size()});
     if (!err.is_ok())
         throw Error("pulstran: invalid pulse parameters", 0, 0, "pulstran", "", "numkit:pulstran:badArg");
     return out;
@@ -417,8 +418,8 @@ Value square(const Value &t, const Value &dutyArg, keel::Allocator *mr)
     if (duty < 0.0 || duty > 100.0) throw Error("square: duty cycle must be in [0, 100]", 0, 0, "square", "", "numkit:square:badDuty");
     Value out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto tv = t.viewDouble(scratch);
-    keel::discard(stem::signal::square(tv, duty, {out.doubleDataMut(), tv.size()}));
+    const auto tv = coerce::viewDouble(t, scratch);
+    keel::discard(stem::signal::square(tv, duty, {out.dataMut<keel::f64>(), tv.size()}));
     return out;
 }
 
@@ -428,8 +429,8 @@ Value sawtooth(const Value &t, const Value &xmaxArg, keel::Allocator *mr)
     if (xmax < 0.0 || xmax > 1.0) throw Error("sawtooth: width must be in [0, 1]", 0, 0, "sawtooth", "", "numkit:sawtooth:badWidth");
     Value out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto tv = t.viewDouble(scratch);
-    keel::discard(stem::signal::sawtooth(tv, xmax, {out.doubleDataMut(), tv.size()}));
+    const auto tv = coerce::viewDouble(t, scratch);
+    keel::discard(stem::signal::sawtooth(tv, xmax, {out.dataMut<keel::f64>(), tv.size()}));
     return out;
 }
 
@@ -438,25 +439,25 @@ Value sinc(const Value &x, keel::Allocator *mr)
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (x.type() == ValueType::SINGLE) {
         Value out = createLike(x, ValueType::SINGLE, mr);
-        const auto xv = x.viewSingle(scratch);
-        keel::discard(stem::signal::sinc(xv, {out.singleDataMut(), xv.size()}));
+        const auto xv = coerce::viewSingle(x, scratch);
+        keel::discard(stem::signal::sinc(xv, {out.dataMut<keel::f32>(), xv.size()}));
         return out;
     }
     if (x.type() == ValueType::COMPLEX) {
         Value out = createLike(x, ValueType::COMPLEX, mr);
-        const auto xv = x.viewComplex(scratch);
-        keel::discard(stem::signal::sinc(xv, {out.complexDataMut(), xv.size()}));
+        const auto xv = coerce::viewComplex(x, scratch);
+        keel::discard(stem::signal::sinc(xv, {out.dataMut<keel::c64>(), xv.size()}));
         return out;
     }
     if (x.type() == ValueType::COMPLEX_SINGLE) {
         Value out = createLike(x, ValueType::COMPLEX_SINGLE, mr);
-        const auto xv = x.viewComplexSingle(scratch);
-        keel::discard(stem::signal::sinc(xv, {out.complexSingleDataMut(), xv.size()}));
+        const auto xv = coerce::viewComplexSingle(x, scratch);
+        keel::discard(stem::signal::sinc(xv, {out.dataMut<keel::c32>(), xv.size()}));
         return out;
     }
     Value out = createLike(x, ValueType::DOUBLE, mr);
-    const auto xv = x.viewDouble(scratch);
-    keel::discard(stem::signal::sinc(xv, {out.doubleDataMut(), xv.size()}));
+    const auto xv = coerce::viewDouble(x, scratch);
+    keel::discard(stem::signal::sinc(xv, {out.dataMut<keel::f64>(), xv.size()}));
     return out;
 }
 
@@ -471,8 +472,8 @@ Value gmonopuls(const Value &t, const Value &fcArg, keel::Allocator *mr)
     }
     Value out = createLike(t, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto tv = t.viewDouble(scratch);
-    keel::discard(stem::signal::gmonopuls(tv, fc, {out.doubleDataMut(), tv.size()}));
+    const auto tv = coerce::viewDouble(t, scratch);
+    keel::discard(stem::signal::gmonopuls(tv, fc, {out.dataMut<keel::f64>(), tv.size()}));
     return out;
 }
 
@@ -482,8 +483,8 @@ Value diric(const Value &x, const Value &nArg, keel::Allocator *mr)
     if (n < 1) throw Error("diric: n must be a positive integer", 0, 0, "diric", "", "numkit:diric:badN");
     Value out = createLike(x, ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
-    keel::discard(stem::signal::diric(xv, n, {out.doubleDataMut(), xv.size()}));
+    const auto xv = coerce::viewDouble(x, scratch);
+    keel::discard(stem::signal::diric(xv, n, {out.dataMut<keel::f64>(), xv.size()}));
     return out;
 }
 

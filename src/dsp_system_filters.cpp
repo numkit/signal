@@ -17,6 +17,7 @@
 #include <stem/signal_stream.h>
 #include <numkit/value/value_factory.hpp>
 #include <numkit/value/object.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::signal {
 
@@ -58,19 +59,19 @@ void iirApplyOpts(IirFilterPayload &st, keel::ArrayRef<Value> args, keel::Alloca
 {
     argcheck::ArgParser ap(args, kIirClassName, 1u);
     if (const Value *a0 = ap.consumePositionalNonText(); a0) {
-        st.num = a0->toDoubleArray(mr);
+        st.num = coerce::toDoubleArray(*a0, mr);
         st.resetStates();
         if (const Value *a1 = ap.consumePositionalNonText(); a1)
-            st.den = a1->toDoubleArray(mr);
+            st.den = coerce::toDoubleArray(*a1, mr);
     }
     ap.forEachRawNvPair([&](keel::StringRef k, const Value &v) {
         if (k.equals_ignore_ascii_case("Structure")) {
             st.structure = v.toString();
         } else if (k.equals_ignore_ascii_case("Numerator")) {
-            st.num = v.toDoubleArray(mr);
+            st.num = coerce::toDoubleArray(v, mr);
             st.resetStates();
         } else if (k.equals_ignore_ascii_case("Denominator")) {
-            st.den = v.toDoubleArray(mr);
+            st.den = coerce::toDoubleArray(v, mr);
             st.resetStates();
         }
     });
@@ -102,17 +103,17 @@ void iirStepImpl(Value &self, keel::ArrayRef<Value> args,
     keel::ArenaTemp scratch = keel::get_scratch(mr);
 
     if (outComplex) {
-        const auto xc = x.viewComplex(scratch);
+        const auto xc = coerce::viewComplex(x, scratch);
         keel::discard(p.bank.step_complex(
             p.num.as_ref(), p.den.as_ref(),
             keel::MatRef<keel::c64>(xc, nRows, nCols),
-            keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(y.complexDataMut(), nRows * nCols), nRows, nCols),
+            keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(y.dataMut<keel::c64>(), nRows * nCols), nRows, nCols),
             mr));
     } else {
         keel::discard(p.bank.step_real(
             p.num.as_ref(), p.den.as_ref(),
-            keel::MatRef<keel::f64>(x.viewDouble(scratch), nRows, nCols),
-            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(y.doubleDataMut(), nRows * nCols), nRows, nCols),
+            keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), nRows, nCols),
+            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(y.dataMut<keel::f64>(), nRows * nCols), nRows, nCols),
             mr));
     }
     outs[0] = keel::move(y);
@@ -143,14 +144,14 @@ void firInterpApplyOpts(FirInterpPayload &p, keel::ArrayRef<Value> args, keel::A
     if (const Value *a0 = ap.consumePositionalNonText(); a0) {
         p.bank.factor = keel::max(1, keel::as<keel::i32>(keel::round_i64(a0->toScalar())));
         if (const Value *a1 = ap.consumePositionalNonText(); a1)
-            p.bank.num = a1->toDoubleArray(mr);
+            p.bank.num = coerce::toDoubleArray(*a1, mr);
     }
     ap.forEachRawNvPair([&](keel::StringRef k, const Value &v) {
         if (k.equals_ignore_ascii_case("InterpolationFactor")) {
             p.bank.factor = keel::max(1, keel::as<keel::i32>(keel::round_i64(v.toScalar())));
             p.resetStates();
         } else if (k.equals_ignore_ascii_case("Numerator")) {
-            p.bank.num = v.toDoubleArray(mr);
+            p.bank.num = coerce::toDoubleArray(v, mr);
             p.resetStates();
         }
     });
@@ -177,15 +178,15 @@ void firInterpStepImpl(Value &self, keel::ArrayRef<Value> args,
     Value y = Value::matrix(outRows, nCols, outComplex ? ValueType::COMPLEX : ValueType::DOUBLE, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (outComplex) {
-        const auto xc = x.viewComplex(scratch);
+        const auto xc = coerce::viewComplex(x, scratch);
         keel::discard(p.bank.step_complex(
             keel::MatRef<keel::c64>(xc, nRows, nCols),
-            keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(y.complexDataMut(), outRows * nCols), outRows, nCols),
+            keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(y.dataMut<keel::c64>(), outRows * nCols), outRows, nCols),
             mr));
     } else {
         keel::discard(p.bank.step_real(
-            keel::MatRef<keel::f64>(x.viewDouble(scratch), nRows, nCols),
-            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(y.doubleDataMut(), outRows * nCols), outRows, nCols),
+            keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), nRows, nCols),
+            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(y.dataMut<keel::f64>(), outRows * nCols), outRows, nCols),
             mr));
     }
     outs[0] = keel::move(y);
@@ -224,8 +225,8 @@ BuiltinClass makeIirFilterClass()
         if (!os || !os->native) return false;
         auto &p = *static_cast<IirFilterPayload *>(os->native.get());
         if (name.equals_ignore_ascii_case("Structure")) { p.structure = val.toString(); return true; }
-        if (name.equals_ignore_ascii_case("Numerator")) { p.num = val.toDoubleArray(mr); p.resetStates(); return true; }
-        if (name.equals_ignore_ascii_case("Denominator")) { p.den = val.toDoubleArray(mr); p.resetStates(); return true; }
+        if (name.equals_ignore_ascii_case("Numerator")) { p.num = coerce::toDoubleArray(val, mr); p.resetStates(); return true; }
+        if (name.equals_ignore_ascii_case("Denominator")) { p.den = coerce::toDoubleArray(val, mr); p.resetStates(); return true; }
         return false;
     };
     return cls;
@@ -263,7 +264,7 @@ BuiltinClass makeFirInterpClass()
             p.resetStates();
             return true;
         }
-        if (name.equals_ignore_ascii_case("Numerator")) { p.bank.num = val.toDoubleArray(mr); p.resetStates(); return true; }
+        if (name.equals_ignore_ascii_case("Numerator")) { p.bank.num = coerce::toDoubleArray(val, mr); p.resetStates(); return true; }
         return false;
     };
     return cls;

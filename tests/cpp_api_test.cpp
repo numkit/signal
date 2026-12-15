@@ -15,19 +15,19 @@ TEST(SignalCppApiTest, WindowsAndDpssMultiOut)
     auto *mr = keel::default_allocator();
     Value w = signal::hamming(Value::scalar(5.0, mr), Value(), mr);
     ASSERT_EQ(w.numel(), 5u);
-    EXPECT_NEAR(w.doubleData()[0], 0.08, 1e-12);
-    EXPECT_NEAR(w.doubleData()[2], 1.0, 1e-12);
+    EXPECT_NEAR(w.data<keel::f64>()[0], 0.08, 1e-12);
+    EXPECT_NEAR(w.data<keel::f64>()[2], 1.0, 1e-12);
 
     Value k = signal::kaiser(Value::scalar(5.0, mr), Value::scalar(2.5, mr), mr);
     ASSERT_EQ(k.numel(), 5u);
-    EXPECT_NEAR(k.doubleData()[2], 1.0, 1e-12);
+    EXPECT_NEAR(k.data<keel::f64>()[2], 1.0, 1e-12);
 
     auto [e, v] = signal::dpss<2>(Value::scalar(16.0, mr), Value::scalar(2.5, mr),
                                   Value::scalar(2.0, mr), Value(), mr);
     EXPECT_EQ(e.dims().rows(), 16u);
     EXPECT_EQ(e.dims().cols(), 2u);
     EXPECT_EQ(v.numel(), 2u);
-    EXPECT_GT(v.doubleData()[0], 0.99);
+    EXPECT_GT(v.data<keel::f64>()[0], 0.99);
 }
 
 TEST(SignalCppApiTest, FilterDesignAndConversions)
@@ -37,7 +37,7 @@ TEST(SignalCppApiTest, FilterDesignAndConversions)
                                     Value(), Value(), Value(), mr);
     ASSERT_EQ(b.numel(), 5u);
     ASSERT_EQ(a.numel(), 5u);
-    EXPECT_NEAR(a.doubleData()[0], 1.0, 1e-12);
+    EXPECT_NEAR(a.data<keel::f64>()[0], 1.0, 1e-12);
 
     Value f = signal::fir1(Value::scalar(10.0, mr), Value::scalar(0.4, mr),
                            Value(), Value(), Value(), Value(), mr);
@@ -64,8 +64,8 @@ TEST(SignalCppApiTest, TransformsSpectralAndMeasurements)
     Value d = signal::dct(x, {}, mr);
     Value rx = signal::idct(d, {}, mr);
     ASSERT_EQ(rx.numel(), 8u);
-    EXPECT_NEAR(rx.doubleData()[0], 1.0, 1e-10);
-    EXPECT_NEAR(rx.doubleData()[3], 4.0, 1e-10);
+    EXPECT_NEAR(rx.data<keel::f64>()[0], 1.0, 1e-10);
+    EXPECT_NEAR(rx.data<keel::f64>()[3], 4.0, 1e-10);
 
     auto [pxx, f] = signal::pwelch<2>(x, {}, mr);
     EXPECT_EQ(pxx.numel(), f.numel());
@@ -79,8 +79,8 @@ TEST(SignalCppApiTest, TransformsSpectralAndMeasurements)
     Value x2 = fromBuffer(Dims{1u, 5u}, keel::ArrayRef<keel::f64>(x2Arr, 5u), ValueType::DOUBLE, mr);
     auto [pk2, lc2] = signal::findpeaks<2>(x2, {}, mr);
     ASSERT_EQ(pk2.numel(), 2u);
-    EXPECT_NEAR(pk2.doubleData()[0], 3.0, 1e-12);
-    EXPECT_NEAR(lc2.doubleData()[0], 2.0, 1e-12);
+    EXPECT_NEAR(pk2.data<keel::f64>()[0], 3.0, 1e-12);
+    EXPECT_NEAR(lc2.data<keel::f64>()[0], 2.0, 1e-12);
 
     Value mag = Value::scalar(100.0, mr);
     EXPECT_NEAR(signal::mag2db(mag, mr).toScalar(), 40.0, 1e-12);

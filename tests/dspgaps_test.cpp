@@ -18,7 +18,7 @@ TEST_P(DspGapsTest, Medfilt1RemovesSingleSpike)
     eval("y = medfilt1([1 1 100 1 1], 3);");
     auto *y = getVarPtr("y");
     EXPECT_EQ(y->numel(), 5u);
-    EXPECT_DOUBLE_EQ(y->doubleData()[2], 1.0);  // spike replaced by median
+    EXPECT_DOUBLE_EQ(y->data<keel::f64>()[2], 1.0);  // spike replaced by median
 }
 
 TEST_P(DspGapsTest, Medfilt1DefaultK3)
@@ -26,7 +26,7 @@ TEST_P(DspGapsTest, Medfilt1DefaultK3)
     // No second arg → k=3
     eval("y = medfilt1([1 1 100 1 1]);");
     auto *y = getVarPtr("y");
-    EXPECT_DOUBLE_EQ(y->doubleData()[2], 1.0);
+    EXPECT_DOUBLE_EQ(y->data<keel::f64>()[2], 1.0);
 }
 
 TEST_P(DspGapsTest, Medfilt1OddWindow)
@@ -36,9 +36,9 @@ TEST_P(DspGapsTest, Medfilt1OddWindow)
     auto *y = getVarPtr("y");
     EXPECT_EQ(y->numel(), 8u);
     // For y[3] (i=3) window covers indices 1..5 -> [1,4,1,5,9] sorted [1,1,4,5,9] median=4
-    EXPECT_DOUBLE_EQ(y->doubleData()[3], 4.0);
+    EXPECT_DOUBLE_EQ(y->data<keel::f64>()[3], 4.0);
     // y[4] (i=4) window covers 2..6 -> [4,1,5,9,2] sorted [1,2,4,5,9] median=4
-    EXPECT_DOUBLE_EQ(y->doubleData()[4], 4.0);
+    EXPECT_DOUBLE_EQ(y->data<keel::f64>()[4], 4.0);
 }
 
 TEST_P(DspGapsTest, Medfilt1BoundaryZeropadDefault)
@@ -48,10 +48,10 @@ TEST_P(DspGapsTest, Medfilt1BoundaryZeropadDefault)
     // window at the boundary and gave 5.5 here — fixed 2026-05-30.)
     eval("y = medfilt1([10 1 1 1 1], 3);");
     auto *y = getVarPtr("y");
-    EXPECT_DOUBLE_EQ(y->doubleData()[0], 1.0);
+    EXPECT_DOUBLE_EQ(y->data<keel::f64>()[0], 1.0);
     // 'truncate' restores the clipped-window behaviour: median([10,1]) = 5.5.
     eval("yt = medfilt1([10 1 1 1 1], 3, 'truncate');");
-    EXPECT_DOUBLE_EQ(getVarPtr("yt")->doubleData()[0], 5.5);
+    EXPECT_DOUBLE_EQ(getVarPtr("yt")->data<keel::f64>()[0], 5.5);
 }
 
 TEST_P(DspGapsTest, Medfilt1EvenWindowAndMatrix)
@@ -60,17 +60,17 @@ TEST_P(DspGapsTest, Medfilt1EvenWindowAndMatrix)
     // MATLAB R2025b. medfilt1([2 80 6 3 10 8],4) = [1 4 4.5 8 7 5.5].
     eval("y = medfilt1([2 80 6 3 10 8], 4);");
     auto *y = getVarPtr("y");
-    EXPECT_DOUBLE_EQ(y->doubleData()[0], 1.0);    // median(0,0,2,80)
-    EXPECT_DOUBLE_EQ(y->doubleData()[2], 4.5);    // median(2,80,6,3)
-    EXPECT_DOUBLE_EQ(y->doubleData()[5], 5.5);    // median(3,10,8,0)
+    EXPECT_DOUBLE_EQ(y->data<keel::f64>()[0], 1.0);    // median(0,0,2,80)
+    EXPECT_DOUBLE_EQ(y->data<keel::f64>()[2], 4.5);    // median(2,80,6,3)
+    EXPECT_DOUBLE_EQ(y->data<keel::f64>()[5], 5.5);    // median(3,10,8,0)
     // even-window 'truncate'
     eval("yt = medfilt1([2 80 6 3 10 8], 4, 'truncate');");
-    EXPECT_DOUBLE_EQ(getVarPtr("yt")->doubleData()[0], 41.0);  // median(2,80)
+    EXPECT_DOUBLE_EQ(getVarPtr("yt")->data<keel::f64>()[0], 41.0);  // median(2,80)
     // matrix: each column filtered independently (operate along dim 1).
     eval("Ym = medfilt1([1 2;3 4;5 6;7 8], 3);");
     auto *Ym = getVarPtr("Ym");
-    EXPECT_DOUBLE_EQ(Ym->doubleData()[0], 1.0);   // col1 i=1: median(0,1,3)
-    EXPECT_DOUBLE_EQ(Ym->doubleData()[3], 5.0);   // col1 i=4: median(5,7,0)
+    EXPECT_DOUBLE_EQ(Ym->data<keel::f64>()[0], 1.0);   // col1 i=1: median(0,1,3)
+    EXPECT_DOUBLE_EQ(Ym->data<keel::f64>()[3], 5.0);   // col1 i=4: median(5,7,0)
 }
 
 TEST_P(DspGapsTest, Medfilt1PreservesShape)
@@ -93,10 +93,10 @@ TEST_P(DspGapsTest, FindpeaksBasic)
     auto *v   = getVarPtr("v");
     auto *idx = getVarPtr("idx");
     EXPECT_EQ(v->numel(), 2u);
-    EXPECT_DOUBLE_EQ(v->doubleData()[0], 3.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[1], 5.0);
-    EXPECT_DOUBLE_EQ(idx->doubleData()[0], 2.0);  // 1-based
-    EXPECT_DOUBLE_EQ(idx->doubleData()[1], 4.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[0], 3.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[1], 5.0);
+    EXPECT_DOUBLE_EQ(idx->data<keel::f64>()[0], 2.0);  // 1-based
+    EXPECT_DOUBLE_EQ(idx->data<keel::f64>()[1], 4.0);
 }
 
 TEST_P(DspGapsTest, FindpeaksNoPeaks)
@@ -130,7 +130,7 @@ TEST_P(DspGapsTest, FindpeaksMinPeakHeight)
     eval("v = findpeaks([0 1 0 2 0 3 0 2 0 1 0], 'MinPeakHeight', 2);");
     auto *v = getVarPtr("v");
     EXPECT_EQ(v->numel(), 1u);
-    EXPECT_DOUBLE_EQ(v->doubleData()[0], 3.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[0], 3.0);
 }
 
 TEST_P(DspGapsTest, FindpeaksThreshold)
@@ -139,8 +139,8 @@ TEST_P(DspGapsTest, FindpeaksThreshold)
     eval("v = findpeaks([0 1 0 2 0 3 0 2 0 1 0], 'Threshold', 2);");
     auto *v = getVarPtr("v");
     EXPECT_EQ(v->numel(), 3u);  // values 2,3,2
-    EXPECT_DOUBLE_EQ(v->doubleData()[0], 2.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[2], 2.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[0], 2.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[2], 2.0);
 }
 
 TEST_P(DspGapsTest, FindpeaksNPeaksAndSort)
@@ -153,9 +153,9 @@ TEST_P(DspGapsTest, FindpeaksNPeaksAndSort)
     auto *v = getVarPtr("v");
     auto *l = getVarPtr("l");
     EXPECT_EQ(v->numel(), 5u);
-    EXPECT_DOUBLE_EQ(v->doubleData()[0], 3.0);
-    EXPECT_DOUBLE_EQ(l->doubleData()[0], 6.0);
-    EXPECT_DOUBLE_EQ(l->doubleData()[1], 4.0);  // 2@4 before 2@8
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[0], 3.0);
+    EXPECT_DOUBLE_EQ(l->data<keel::f64>()[0], 6.0);
+    EXPECT_DOUBLE_EQ(l->data<keel::f64>()[1], 4.0);  // 2@4 before 2@8
     // NPeaks + descend = the 2 tallest.
     eval("function [a,b] = fpN2Desc(x)\n"
          "  [a,b] = findpeaks(x, 'NPeaks', 2, 'SortStr', 'descend');\n"
@@ -164,8 +164,8 @@ TEST_P(DspGapsTest, FindpeaksNPeaksAndSort)
     auto *v2 = getVarPtr("v2");
     auto *l2 = getVarPtr("l2");
     EXPECT_EQ(v2->numel(), 2u);
-    EXPECT_DOUBLE_EQ(v2->doubleData()[0], 3.0);
-    EXPECT_DOUBLE_EQ(l2->doubleData()[1], 4.0);
+    EXPECT_DOUBLE_EQ(v2->data<keel::f64>()[0], 3.0);
+    EXPECT_DOUBLE_EQ(l2->data<keel::f64>()[1], 4.0);
 }
 
 TEST_P(DspGapsTest, FindpeaksMinPeakDistance)
@@ -178,10 +178,10 @@ TEST_P(DspGapsTest, FindpeaksMinPeakDistance)
     auto *v = getVarPtr("v");
     auto *l = getVarPtr("l");
     EXPECT_EQ(v->numel(), 3u);
-    EXPECT_DOUBLE_EQ(v->doubleData()[1], 3.0);
-    EXPECT_DOUBLE_EQ(l->doubleData()[0], 2.0);
-    EXPECT_DOUBLE_EQ(l->doubleData()[1], 6.0);
-    EXPECT_DOUBLE_EQ(l->doubleData()[2], 10.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[1], 3.0);
+    EXPECT_DOUBLE_EQ(l->data<keel::f64>()[0], 2.0);
+    EXPECT_DOUBLE_EQ(l->data<keel::f64>()[1], 6.0);
+    EXPECT_DOUBLE_EQ(l->data<keel::f64>()[2], 10.0);
 }
 
 TEST_P(DspGapsTest, FindpeaksLocationForm)
@@ -193,8 +193,8 @@ TEST_P(DspGapsTest, FindpeaksLocationForm)
     eval("X = 0:0.5:5; [v, l] = fpX([0 1 0 2 0 3 0 2 0 1 0], X);");
     auto *l = getVarPtr("l");
     EXPECT_EQ(l->numel(), 5u);
-    EXPECT_DOUBLE_EQ(l->doubleData()[0], 0.5);
-    EXPECT_DOUBLE_EQ(l->doubleData()[2], 2.5);
+    EXPECT_DOUBLE_EQ(l->data<keel::f64>()[0], 0.5);
+    EXPECT_DOUBLE_EQ(l->data<keel::f64>()[2], 2.5);
     // A genuinely unsupported option still fails loudly (no silent ignore).
     EXPECT_THROW(eval("findpeaks([0 1 0 2 0], 'UnknownOption', 1);"), std::exception);
 }
@@ -211,10 +211,10 @@ TEST_P(DspGapsTest, FindpeaksMinPeakProminence)
     auto *v = getVarPtr("v");
     auto *l = getVarPtr("l");
     ASSERT_EQ(v->numel(), 2u);
-    EXPECT_DOUBLE_EQ(v->doubleData()[0], 5.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[1], 6.0);
-    EXPECT_DOUBLE_EQ(l->doubleData()[0], 4.0);
-    EXPECT_DOUBLE_EQ(l->doubleData()[1], 6.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[0], 5.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[1], 6.0);
+    EXPECT_DOUBLE_EQ(l->data<keel::f64>()[0], 4.0);
+    EXPECT_DOUBLE_EQ(l->data<keel::f64>()[1], 6.0);
 }
 
 TEST_P(DspGapsTest, FindpeaksProminenceOutput)
@@ -225,10 +225,10 @@ TEST_P(DspGapsTest, FindpeaksProminenceOutput)
     eval("[pk, lc, w, p] = fp4([1 3 2 5 1 6 1 4 2]);");
     auto *p = getVarPtr("p");
     ASSERT_EQ(p->numel(), 4u);
-    EXPECT_DOUBLE_EQ(p->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(p->doubleData()[1], 4.0);
-    EXPECT_DOUBLE_EQ(p->doubleData()[2], 5.0);
-    EXPECT_DOUBLE_EQ(p->doubleData()[3], 2.0);
+    EXPECT_DOUBLE_EQ(p->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(p->data<keel::f64>()[1], 4.0);
+    EXPECT_DOUBLE_EQ(p->data<keel::f64>()[2], 5.0);
+    EXPECT_DOUBLE_EQ(p->data<keel::f64>()[3], 2.0);
 }
 
 TEST_P(DspGapsTest, FindpeaksWidthOutput)
@@ -240,10 +240,10 @@ TEST_P(DspGapsTest, FindpeaksWidthOutput)
     auto *w = getVarPtr("w");
     ASSERT_EQ(w->numel(), 4u);
     // Half-prominence widths, verified against MATLAB R2025b.
-    EXPECT_NEAR(w->doubleData()[0], 0.75,               1e-12);
-    EXPECT_NEAR(w->doubleData()[1], 1.1666666666666667, 1e-12);
-    EXPECT_NEAR(w->doubleData()[2], 1.0,                1e-12);
-    EXPECT_NEAR(w->doubleData()[3], 0.8333333333333333, 1e-12);
+    EXPECT_NEAR(w->data<keel::f64>()[0], 0.75,               1e-12);
+    EXPECT_NEAR(w->data<keel::f64>()[1], 1.1666666666666667, 1e-12);
+    EXPECT_NEAR(w->data<keel::f64>()[2], 1.0,                1e-12);
+    EXPECT_NEAR(w->data<keel::f64>()[3], 0.8333333333333333, 1e-12);
 }
 
 // ── goertzel ────────────────────────────────────────────────
@@ -256,8 +256,8 @@ TEST_P(DspGapsTest, GoertzelMatchesDFTBin)
     auto *g = getVarPtr("g");
     // g should be complex; real part ≈ N/2, imag part ≈ 0
     EXPECT_TRUE(g->isComplex());
-    const double re = g->complexData()[0].real();
-    const double im = g->complexData()[0].imag();
+    const double re = g->data<keel::c64>()[0].real();
+    const double im = g->data<keel::c64>()[0].imag();
     EXPECT_NEAR(re, 4.0, 1e-9);
     EXPECT_NEAR(im, 0.0, 1e-9);
 }
@@ -268,8 +268,8 @@ TEST_P(DspGapsTest, GoertzelDC)
     eval("g = goertzel([1 2 3 4], 1);");
     auto *g = getVarPtr("g");
     EXPECT_TRUE(g->isComplex());
-    EXPECT_NEAR(g->complexData()[0].real(), 10.0, 1e-12);
-    EXPECT_NEAR(g->complexData()[0].imag(), 0.0, 1e-12);
+    EXPECT_NEAR(g->data<keel::c64>()[0].real(), 10.0, 1e-12);
+    EXPECT_NEAR(g->data<keel::c64>()[0].imag(), 0.0, 1e-12);
 }
 
 TEST_P(DspGapsTest, GoertzelMultipleBins)
@@ -277,7 +277,7 @@ TEST_P(DspGapsTest, GoertzelMultipleBins)
     eval("g = goertzel([1 2 3 4], [1 2]);");
     auto *g = getVarPtr("g");
     EXPECT_EQ(g->numel(), 2u);
-    EXPECT_NEAR(g->complexData()[0].real(), 10.0, 1e-12);
+    EXPECT_NEAR(g->data<keel::c64>()[0].real(), 10.0, 1e-12);
 }
 
 // ── dct / idct ──────────────────────────────────────────────
@@ -288,10 +288,10 @@ TEST_P(DspGapsTest, DctConstantSignal)
     eval("X = dct([1 1 1 1]);");
     auto *X = getVarPtr("X");
     EXPECT_EQ(X->numel(), 4u);
-    EXPECT_NEAR(X->doubleData()[0], 2.0, 1e-12);
-    EXPECT_NEAR(X->doubleData()[1], 0.0, 1e-12);
-    EXPECT_NEAR(X->doubleData()[2], 0.0, 1e-12);
-    EXPECT_NEAR(X->doubleData()[3], 0.0, 1e-12);
+    EXPECT_NEAR(X->data<keel::f64>()[0], 2.0, 1e-12);
+    EXPECT_NEAR(X->data<keel::f64>()[1], 0.0, 1e-12);
+    EXPECT_NEAR(X->data<keel::f64>()[2], 0.0, 1e-12);
+    EXPECT_NEAR(X->data<keel::f64>()[3], 0.0, 1e-12);
 }
 
 TEST_P(DspGapsTest, DctIdctRoundTrip)
@@ -302,7 +302,7 @@ TEST_P(DspGapsTest, DctIdctRoundTrip)
     auto *x = getVarPtr("x");
     EXPECT_EQ(y->numel(), x->numel());
     for (keel::usize i = 0; i < x->numel(); ++i)
-        EXPECT_NEAR(y->doubleData()[i], x->doubleData()[i], 1e-10);
+        EXPECT_NEAR(y->data<keel::f64>()[i], x->data<keel::f64>()[i], 1e-10);
 }
 
 TEST_P(DspGapsTest, DctParseval)
@@ -318,7 +318,7 @@ TEST_P(DspGapsTest, DctSinglePoint)
     eval("X = dct([5]);");
     auto *X = getVarPtr("X");
     EXPECT_EQ(X->numel(), 1u);
-    EXPECT_NEAR(X->doubleData()[0], 5.0, 1e-12);
+    EXPECT_NEAR(X->data<keel::f64>()[0], 5.0, 1e-12);
 }
 
 // Bug fix 2026-05-08 — dct/idct were not handling matrix input column-wise,

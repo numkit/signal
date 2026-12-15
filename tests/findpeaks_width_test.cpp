@@ -23,7 +23,7 @@ public:
     {
         eval("[~,~,w] = findpeaks(" + y + opts + ");");
         auto *w = getVarPtr("w");
-        return w->doubleData()[i];
+        return w->data<keel::f64>()[i];
     }
     keel::usize wNumel(const std::string &y, const std::string &opts)
     {
@@ -53,8 +53,8 @@ TEST_P(FindpeaksWidthTest, ExplicitHalfpromEqualsDefault)
 {
     eval("[~,~,w1] = findpeaks([5 5 5 6 9 6 5 5 5]);"
          "[~,~,w2] = findpeaks([5 5 5 6 9 6 5 5 5], 'WidthReference', 'halfprom');");
-    EXPECT_DOUBLE_EQ(getVarPtr("w1")->doubleData()[0],
-                      getVarPtr("w2")->doubleData()[0]);
+    EXPECT_DOUBLE_EQ(getVarPtr("w1")->data<keel::f64>()[0],
+                      getVarPtr("w2")->data<keel::f64>()[0]);
 }
 
 // Pedestal family — the no-crossing case that blocked the fix for two

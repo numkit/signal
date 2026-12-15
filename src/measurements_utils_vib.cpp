@@ -6,6 +6,7 @@
 #include <numkit/value/vecdim.hpp>
 #include <numkit/value/tensor_ops.hpp>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 #include <keel/algo.h>
 #include <keel/arena.h>
@@ -30,7 +31,7 @@ Value magWorkIfComplex(const Value &x, keel::ArenaTemp &scratch)
 {
     if (!x.isComplex()) return x;
     Value work = numkit::createForDimsUninit(x.dims(), ValueType::DOUBLE, scratch.allocator());
-    stem::signal::complex_abs(x.viewComplex(scratch), {work.doubleDataMut(), work.numel()});
+    stem::signal::complex_abs(coerce::viewComplex(x, scratch), {work.dataMut<keel::f64>(), work.numel()});
     return work;
 }
 
@@ -53,7 +54,7 @@ void seqperiod(const Value &x, const Value &tolVal, keel::MutArrayRef<Value> out
             if (outs.size() > 1u) outs[1] = Value::scalar(0.0, mr);
             return;
         }
-        const keel::usize period = stem::signal::seqperiod(x.viewDouble(scratch), tol);
+        const keel::usize period = stem::signal::seqperiod(coerce::viewDouble(x, scratch), tol);
         outs[0] = Value::scalar(keel::as<keel::f64>(period), mr);
         if (outs.size() > 1u) outs[1] = Value::scalar(keel::as<keel::f64>(N) / keel::as<keel::f64>(period), mr);
         return;
@@ -65,9 +66,9 @@ void seqperiod(const Value &x, const Value &tolVal, keel::MutArrayRef<Value> out
     Value numOut = (outs.size() > 1u) ? numkit::createForDims(outDims, ValueType::DOUBLE, mr)
                                       : Value::matrix(1u, C, ValueType::DOUBLE, scratch.allocator());
     if (C > 0u) {
-        const auto xv = x.viewDouble(scratch);
+        const auto xv = coerce::viewDouble(x, scratch);
         keel::discard(stem::signal::seqperiod_cols(
-            {xv, M, C}, tol, {pOut.doubleDataMut(), C}, {numOut.doubleDataMut(), C}));
+            {xv, M, C}, tol, {pOut.dataMut<keel::f64>(), C}, {numOut.dataMut<keel::f64>(), C}));
     }
     outs[0] = keel::move(pOut);
     if (outs.size() > 1u) outs[1] = keel::move(numOut);
@@ -120,7 +121,7 @@ void zerocrossrate(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef
         zopt.overlap_length = keel::as<keel::usize>(ovLen);
         if (!initVal.isUnset() && !initVal.isEmpty()) {
             argcheck::requireRealFloat(initVal, "zerocrossrate", "InitialState", 0);
-            initRef = initVal.viewDouble(scratch);
+            initRef = coerce::viewDouble(initVal, scratch);
         }
     }
     zopt.initial_state = initRef;
@@ -139,11 +140,11 @@ void zerocrossrate(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef
     Value rOut = Value::matrix(frames, C, ValueType::DOUBLE, mr);
     Value cOut = (outs.size() > 1u) ? Value::matrix(frames, C, ValueType::DOUBLE, mr)
                                     : Value::matrix(frames, C, ValueType::DOUBLE, scratch.allocator());
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
     const keel::Error err = stem::signal::zerocrossrate_cols(
         {xv, M, C}, zopt,
-        {keel::MutArrayRef<keel::f64>(rOut.doubleDataMut(), frames * C), frames, C},
-        {keel::MutArrayRef<keel::f64>(cOut.doubleDataMut(), frames * C), frames, C},
+        {keel::MutArrayRef<keel::f64>(rOut.dataMut<keel::f64>(), frames * C), frames, C},
+        {keel::MutArrayRef<keel::f64>(cOut.dataMut<keel::f64>(), frames * C), frames, C},
         scratch.allocator());
     if (!err.is_ok())
         throw Error("zerocrossrate: invalid options or signal", 0, 0, "zerocrossrate", "", "numkit:zerocrossrate:failed");
@@ -183,7 +184,7 @@ void cusum(const Value &x, const Value &climitVal, const Value &mshiftVal,
         ? keel::Optional<keel::f64>(argcheck::expectedReal(*pos[3], 5, "tdev", "cusum")) : keel::kNullOpt;
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
     const auto res = stem::signal::cusum_ext(xv, climit, mshift, tmean, tdev, reportAll, scratch.allocator());
     if (!res.is_ok())
         throw Error("cusum: invalid parameters", 0, 0, "cusum", "", "numkit:cusum:badParam");
@@ -233,9 +234,9 @@ Value rms(const Value &x, const Value &dim, const Value &nanflag, keel::Allocato
     Value work = x;
     if (x.isComplex()) {
         work = numkit::createForDimsUninit(x.dims(), ValueType::DOUBLE, scratch.allocator());
-        const auto zv = x.viewComplex(scratch);
+        const auto zv = coerce::viewComplex(x, scratch);
         keel::transform(zv, [](keel::c64 z) noexcept { return keel::abs(z); },
-                        keel::MutArrayRef<keel::f64>(work.doubleDataMut(), work.numel()));
+                        keel::MutArrayRef<keel::f64>(work.dataMut<keel::f64>(), work.numel()));
     }
 
     auto reduceOne = [&](const Value &in, keel::i32 d, keel::Allocator *outMr) {
@@ -264,7 +265,7 @@ Value rms(const Value &x, const Value &dim, const Value &nanflag, keel::Allocato
                 return listed ? keel::usize{1u} : (i < keel::as<keel::usize>(work.dims().ndim()) ? work.dims().dim(keel::as<keel::i32>(i)) : keel::usize{1u});
             }, shape.as_mut_ref());
             out = numkit::createForDims(Dims(shape.data(), rank), ValueType::DOUBLE, mr);
-            keel::fill_n(out.doubleDataMut(), out.numel(), keel::kNaN);
+            keel::fill_n(out.dataMut<keel::f64>(), out.numel(), keel::kNaN);
         } else {
             Value collapsed = vecdim::collapseDims(work, vecdimSet, scratch.allocator());
             out = vecdim::expandReduced(reduceOne(collapsed, collapsed.dims().ndim(), scratch.allocator()),
@@ -341,7 +342,7 @@ void envspectrum(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<V
         if (bandVal.numel() != 2u)
             throw Error("envspectrum: Band must be a 2-element vector [f1, f2]",
                         0, 0, "envspectrum", "", "numkit:envspectrum:badBand");
-        const auto bv = bandVal.viewDouble(scratch);
+        const auto bv = coerce::viewDouble(bandVal, scratch);
         const keel::f64 fsEff = (fs > 0.0) ? fs : 1.0;
         if (!keel::is_finite(bv[0]) || !keel::is_finite(bv[1]) ||
             bv[0] < 0.0 || !(bv[0] < bv[1]) || bv[1] > 0.5 * fsEff)
@@ -351,7 +352,7 @@ void envspectrum(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<V
         envOpts.band_hi = bv[1];
     }
 
-    const auto res = stem::signal::envspectrum_full(x.viewDouble(scratch), envOpts, scratch.allocator());
+    const auto res = stem::signal::envspectrum_full(coerce::viewDouble(x, scratch), envOpts, scratch.allocator());
     if (!res.is_ok())
         throw Error("envspectrum: computation failed", 0, 0, "envspectrum", "", "numkit:envspectrum:failed");
 
@@ -390,7 +391,7 @@ void tachorpm(const Value &x, const Value &fsVal, keel::ArrayRef<Value> opts,
         argcheck::requireRealFloat(stVal, "tachorpm", "StateLevels", 0);
         if (stVal.numel() != 2u || !stVal.dims().isVector())
             throw Error("tachorpm: StateLevels must be [low high]", 0, 0, "tachorpm", "", "numkit:tachorpm:badStateLevels");
-        const auto sv = stVal.viewDouble(scratch);
+        const auto sv = coerce::viewDouble(stVal, scratch);
         if (!keel::is_finite(sv[0]) || !keel::is_finite(sv[1]) || !(sv[0] < sv[1]))
             throw Error("tachorpm: StateLevels must satisfy low < high", 0, 0, "tachorpm", "", "numkit:tachorpm:badStateLevels");
         topts.has_state_levels = true;
@@ -398,7 +399,7 @@ void tachorpm(const Value &x, const Value &fsVal, keel::ArrayRef<Value> opts,
         topts.high = sv[1];
     }
 
-    const auto res = stem::signal::tachorpm_full(x.viewDouble(scratch), fs, topts, scratch.allocator());
+    const auto res = stem::signal::tachorpm_full(coerce::viewDouble(x, scratch), fs, topts, scratch.allocator());
     if (!res.is_ok())
         throw Error("tachorpm: invalid parameters or insufficient pulses", 0, 0, "tachorpm", "", "numkit:tachorpm:failed");
     outs[0] = fromCol(res->rpm.as_ref(), mr);
@@ -434,7 +435,7 @@ void rainflow(const Value &c, const Value &arg2, const Value &arg3,
             } else {
                 if (!arg2.dims().isVector() || arg2.numel() != c.numel())
                     throw Error("rainflow: time vector length must match signal", 0, 0, "rainflow", "", "numkit:rainflow:badTime");
-                tv = arg2.viewDouble(scratch);
+                tv = coerce::viewDouble(arg2, scratch);
             }
             if (!arg3.isUnset() && !arg3.isEmpty()) {
                 if (!matchTextCi(arg3, "ext"))
@@ -449,16 +450,16 @@ void rainflow(const Value &c, const Value &arg2, const Value &arg3,
     }
 
     const auto res = stem::signal::rainflow_full(
-        c.viewDouble(scratch), fs, tv, isExt, outs.size() >= 2u, scratch.allocator());
+        coerce::viewDouble(c, scratch), fs, tv, isExt, outs.size() >= 2u, scratch.allocator());
     if (!res.is_ok())
         throw Error("rainflow: invalid input data", 0, 0, "rainflow", "", "numkit:rainflow:failed");
 
     Value cOut = Value::matrix(res->num_cycles, 5u, ValueType::DOUBLE, mr);
-    if (res->num_cycles > 0u) keel::copy_n(res->cycles.data(), res->num_cycles * 5u, cOut.doubleDataMut());
+    if (res->num_cycles > 0u) keel::copy_n(res->cycles.data(), res->num_cycles * 5u, cOut.dataMut<keel::f64>());
     outs[0] = keel::move(cOut);
     if (outs.size() > 1u) {
         Value rmOut = Value::matrix(res->rm_rows, res->rm_cols, ValueType::DOUBLE, mr);
-        if (!res->rm.empty()) keel::copy_n(res->rm.data(), res->rm.size(), rmOut.doubleDataMut());
+        if (!res->rm.empty()) keel::copy_n(res->rm.data(), res->rm.size(), rmOut.dataMut<keel::f64>());
         outs[1] = keel::move(rmOut);
     }
     if (outs.size() > 2u) outs[2] = fromCol(res->rmr.as_ref(), mr);
@@ -484,7 +485,7 @@ void tsa(const Value &x, const Value &fsVal, const Value &tpulse, keel::ArrayRef
     } else {
         if (!fsVal.dims().isVector() || fsVal.numel() != x.numel())
             throw Error("tsa: time vector length must match x", 0, 0, "tsa", "", "numkit:tsa:badTime");
-        tIn = fsVal.viewDouble(scratch);
+        tIn = coerce::viewDouble(fsVal, scratch);
     }
 
     static constexpr argcheck::EnumChoice<stem::signal::TsaMethod> kMethods[] = {
@@ -503,7 +504,7 @@ void tsa(const Value &x, const Value &fsVal, const Value &tpulse, keel::ArrayRef
         argcheck::optInt(topts.resample_factor, "ResampleFactor", 1.0));
 
     const auto res = stem::signal::tsa_full(
-        x.viewDouble(scratch), tIn, fs, tpulse.viewDouble(scratch), topts, scratch.allocator());
+        coerce::viewDouble(x, scratch), tIn, fs, coerce::viewDouble(tpulse, scratch), topts, scratch.allocator());
     if (!res.is_ok())
         throw Error("tsa: computation failed", 0, 0, "tsa", "", "numkit:tsa:failed");
     outs[0] = fromCol(res->avg.as_ref(), mr);

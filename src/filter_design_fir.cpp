@@ -11,6 +11,7 @@
 #include <keel/ref.h>
 #include <keel/string.h>
 #include <stem/signal.h>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::signal {
 
@@ -90,7 +91,7 @@ Value fir1(const Value &nArg, const Value &wnArg, const Value &ftypeArg, const V
     classifyFir1Opt(opt6, type, window, scale);
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto w = wnArg.viewDouble(scratch);
+    const auto w = coerce::viewDouble(wnArg, scratch);
     const keel::usize nw = w.size();
     keel::String tLower = type.clone();
     tLower.to_ascii_lower_in_place();
@@ -130,7 +131,7 @@ Value fir1(const Value &nArg, const Value &wnArg, const Value &ftypeArg, const V
     if (nw == 1u && window.isEmpty() && scale && (tLower == "low" || tLower == "high")) {
         const keel::usize filtLen = keel::as<keel::usize>(n + 1);
         Value bv = Value::matrix(1u, filtLen, ValueType::DOUBLE, mr);
-        keel::discard(stem::signal::fir1_single(n, w[0], tLower == "high", {bv.doubleDataMut(), filtLen}));
+        keel::discard(stem::signal::fir1_single(n, w[0], tLower == "high", {bv.dataMut<keel::f64>(), filtLen}));
         return bv;
     }
 
@@ -141,12 +142,12 @@ Value fir1(const Value &nArg, const Value &wnArg, const Value &ftypeArg, const V
     if (!window.isEmpty()) {
         if (window.numel() != filtLen)
             throw Error("fir1: window length must equal N + 1.", 0, 0, "fir1", "", "numkit:fir1:badWindowLength");
-        winVec = window.viewDouble(scratch);
+        winVec = coerce::viewDouble(window, scratch);
     }
 
     Value bv = Value::matrix(1u, filtLen, ValueType::DOUBLE, mr);
     keel::discard(stem::signal::fir1_multiband(n, w, firstBandPass, winVec, scale,
-                                       {bv.doubleDataMut(), filtLen}, scratch.allocator()));
+                                       {bv.dataMut<keel::f64>(), filtLen}, scratch.allocator()));
     return bv;
 }
 
@@ -170,9 +171,9 @@ Value firls(const Value &nArg, const Value &fArg, const Value &aArg,
 
     const auto kftype = parseFirFtype(ftVal, "firls");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto fv = fArg.viewDouble(scratch);
-    const auto av = aArg.viewDouble(scratch);
-    const auto wv = wVal.isEmpty() ? keel::ArrayRef<keel::f64>{} : wVal.viewDouble(scratch);
+    const auto fv = coerce::viewDouble(fArg, scratch);
+    const auto av = coerce::viewDouble(aArg, scratch);
+    const auto wv = wVal.isEmpty() ? keel::ArrayRef<keel::f64>{} : coerce::viewDouble(wVal, scratch);
 
     if (fv.empty() || fv.size() != av.size() || (fv.size() % 2u) != 0u)
         throw Error("firls: F and A must have the same even non-empty length", 0, 0, "firls", "", "numkit:firls:badLen");
@@ -190,7 +191,7 @@ Value firls(const Value &nArg, const Value &fArg, const Value &aArg,
     const keel::usize len = keel::as<keel::usize>(n + 1);
     Value bv = Value::matrix(1u, len, ValueType::DOUBLE, mr);
     const auto st = stem::signal::firls(n, fv, av, wv, kftype,
-                                        {bv.doubleDataMut(), len}, scratch.allocator());
+                                        {bv.dataMut<keel::f64>(), len}, scratch.allocator());
     if (!st.is_ok())
         throw Error("firls: Q matrix is not positive-definite", 0, 0, "firls", "", "numkit:firls:singular");
     return bv;
@@ -211,8 +212,8 @@ Value fir2(const Value &nArg, const Value &fArg, const Value &mArg,
     classifyFir2Opt(winArg, npt, lap, window, scalarsSeen);
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto fv = fArg.viewDouble(scratch);
-    const auto mv = mArg.viewDouble(scratch);
+    const auto fv = coerce::viewDouble(fArg, scratch);
+    const auto mv = coerce::viewDouble(mArg, scratch);
     if (fv.size() != mv.size())
         throw Error("The frequency and magnitude vectors must be the same length.",
                     0, 0, "fir2", "", "numkit:fir2:MismatchedDimensions");
@@ -233,13 +234,13 @@ Value fir2(const Value &nArg, const Value &fArg, const Value &mArg,
     if (!window.isEmpty()) {
         if (keel::as<keel::i32>(window.numel()) != nn)
             throw Error("The window length must equal the filter length.", 0, 0, "fir2", "", "numkit:fir2:BadWindow");
-        winVec = window.viewDouble(scratch);
+        winVec = coerce::viewDouble(window, scratch);
     }
 
     const keel::usize filtLen = keel::as<keel::usize>(nn);
     Value b = Value::matrix(1u, filtLen, ValueType::DOUBLE, mr);
     const auto st = stem::signal::fir2(n, fv, mv, npt, lap, winVec,
-                                       {b.doubleDataMut(), filtLen}, scratch.allocator());
+                                       {b.dataMut<keel::f64>(), filtLen}, scratch.allocator());
     if (!st.is_ok())
         throw Error("Internal grid index out of range.", 0, 0, "fir2", "", "numkit:fir2:SignalErr");
     return b;
@@ -268,9 +269,9 @@ void firpm(const Value &nArg, const Value &fArg, const Value &aArg, const Value 
 
     const auto kftype = parseFirFtype(ftVal, "firpm");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto fv = fArg.viewDouble(scratch);
-    const auto av = aArg.viewDouble(scratch);
-    const auto wv = wVal.isEmpty() ? keel::ArrayRef<keel::f64>{} : wVal.viewDouble(scratch);
+    const auto fv = coerce::viewDouble(fArg, scratch);
+    const auto av = coerce::viewDouble(aArg, scratch);
+    const auto wv = wVal.isEmpty() ? keel::ArrayRef<keel::f64>{} : coerce::viewDouble(wVal, scratch);
 
     const keel::Error ve = stem::signal::validate_fir_bands(fv, av, wv, true);
     if (ve.is_err())
@@ -280,7 +281,7 @@ void firpm(const Value &nArg, const Value &fArg, const Value &aArg, const Value 
     const keel::usize len = keel::as<keel::usize>(n + 1);
     Value bOut = Value::matrix(1u, len, ValueType::DOUBLE, mr);
     const auto res = stem::signal::firpm(n, fv, av, wv, kftype,
-                                         {bOut.doubleDataMut(), len}, scratch.allocator());
+                                         {bOut.dataMut<keel::f64>(), len}, scratch.allocator());
     if (!res.is_ok())
         throw Error("firpm: dense grid too small for filter order", 0, 0, "firpm", "", "numkit:firpm:internal");
     if (!outs.empty()) outs[0] = keel::move(bOut);

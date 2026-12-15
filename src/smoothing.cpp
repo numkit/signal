@@ -3,6 +3,7 @@
 #include "signal_internal.hpp"
 #include <numkit/signal.hpp>
 #include <numkit/value/reductions.hpp>
+#include <numkit/value/coercions.hpp>
 
 #include <keel/algo.h>
 #include <keel/arena.h>
@@ -93,12 +94,12 @@ Value medfilt1(const Value &x, const Value &nArg, const Value &blksz, const Valu
     if (x.numel() == 0u) return numkit::narrowDoubleToSingleIf(keel::move(r), xSingle, mr);
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto xv = x.viewDouble(scratch);
+    auto xv = coerce::viewDouble(x, scratch);
     const keel::i32 opDim = (st.dimVal > 0) ? st.dimVal : x.dims().firstNonSingletonDim();
     const numkit::BnoExtent bno = numkit::bnoExtentForDim(x.dims(), opDim);
     keel::discard(stem::signal::medfilt1_bno(
         xv, bno.B, bno.N, bno.O, st.k, st.zeropad, st.omitnan,
-        {r.doubleDataMut(), r.numel()}, scratch.allocator()));
+        {r.dataMut<keel::f64>(), r.numel()}, scratch.allocator()));
     return numkit::narrowDoubleToSingleIf(keel::move(r), xSingle, mr);
 }
 
@@ -149,8 +150,8 @@ Value fillgaps(const Value &x, const Value &maxlenArg, const Value &orderArg, ke
     if (x.isComplex()) {
         Value r = createLike(x, ValueType::COMPLEX, mr);
         keel::discard(stem::signal::fillgaps_cols(
-            keel::MatRef<keel::c64>(x.viewComplex(scratch), nrows, ncols), maxlen, order,
-            keel::MutMatRef<keel::c64>({r.complexDataMut(), total}, nrows, ncols),
+            keel::MatRef<keel::c64>(coerce::viewComplex(x, scratch), nrows, ncols), maxlen, order,
+            keel::MutMatRef<keel::c64>({r.dataMut<keel::c64>(), total}, nrows, ncols),
             scratch.allocator()));
         return numkit::narrowDoubleToSingleIf(keel::move(r), x.type() == ValueType::COMPLEX_SINGLE, mr);
     }
@@ -158,8 +159,8 @@ Value fillgaps(const Value &x, const Value &maxlenArg, const Value &orderArg, ke
     const bool xSingle = (x.type() == ValueType::SINGLE);
     Value r = createLike(x, ValueType::DOUBLE, mr);
     keel::discard(stem::signal::fillgaps_cols(
-        keel::MatRef<keel::f64>(x.viewDouble(scratch), nrows, ncols), maxlen, order,
-        keel::MutMatRef<keel::f64>({r.doubleDataMut(), total}, nrows, ncols),
+        keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), nrows, ncols), maxlen, order,
+        keel::MutMatRef<keel::f64>({r.dataMut<keel::f64>(), total}, nrows, ncols),
         scratch.allocator()));
     return numkit::narrowDoubleToSingleIf(keel::move(r), xSingle, mr);
 }
@@ -180,11 +181,11 @@ void sgolay(const Value &orderArg, const Value &framelenArg, const Value &weight
         throw Error("sgolay: weights length must equal framelen", 0, 0, "sgolay", "", "numkit:sgolay:badWeights");
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const keel::ArrayRef<keel::f64> wv = hasW ? weightsArg.viewDouble(scratch) : keel::ArrayRef<keel::f64>{};
+    const keel::ArrayRef<keel::f64> wv = hasW ? coerce::viewDouble(weightsArg, scratch) : keel::ArrayRef<keel::f64>{};
     Value B = Value::matrix(n, n, ValueType::DOUBLE, mr);
     if (outs.size() <= 1u) {
         const keel::Error st = stem::signal::sgolay(
-            order, framelen, wv, keel::MutMatRef<keel::f64>({B.doubleDataMut(), n * n}, n, n),
+            order, framelen, wv, keel::MutMatRef<keel::f64>({B.dataMut<keel::f64>(), n * n}, n, n),
             {}, scratch.allocator());
         if (st.code == keel::ErrorCode::Singular || st.code == keel::ErrorCode::InvalidArgument)
             throw Error("sgolay: invalid weights or singular normal equations",
@@ -195,8 +196,8 @@ void sgolay(const Value &orderArg, const Value &framelenArg, const Value &weight
 
     Value G = Value::matrix(n, p, ValueType::DOUBLE, mr);
     const keel::Error st = stem::signal::sgolay(
-        order, framelen, wv, keel::MutMatRef<keel::f64>({B.doubleDataMut(), n * n}, n, n),
-        keel::MutMatRef<keel::f64>({G.doubleDataMut(), n * p}, n, p), scratch.allocator());
+        order, framelen, wv, keel::MutMatRef<keel::f64>({B.dataMut<keel::f64>(), n * n}, n, n),
+        keel::MutMatRef<keel::f64>({G.dataMut<keel::f64>(), n * p}, n, p), scratch.allocator());
     if (st.code == keel::ErrorCode::Singular || st.code == keel::ErrorCode::InvalidArgument)
         throw Error("sgolay: invalid weights or singular normal equations",
                     0, 0, "sgolay", "", "numkit:sgolay:singular");
@@ -240,7 +241,7 @@ Value sgolayfilt(const Value &x, const Value &orderArg, const Value &framelenArg
         if (keel::as<keel::i32>(weightsArg.numel()) != framelen)
             throw Error("sgolayfilt: weights must have length framelen",
                         0, 0, "sgolayfilt", "", "numkit:sgolayfilt:weightsLen");
-        wRef = weightsArg.viewDouble(scratch);
+        wRef = coerce::viewDouble(weightsArg, scratch);
         if (!stem::signal::all_positive_finite(wRef))
             throw Error("sgolayfilt: weights must be real and positive",
                         0, 0, "sgolayfilt", "", "numkit:sgolayfilt:weights");
@@ -248,10 +249,10 @@ Value sgolayfilt(const Value &x, const Value &orderArg, const Value &framelenArg
 
     Value out = createLike(x, ValueType::DOUBLE, mr);
     if (x.numel() == 0u) return out;
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
     const keel::Error st = stem::signal::sgolayfilt_batch(
         keel::MatRef<keel::f64>(xv, R, C), order, framelen, wRef, useDim,
-        keel::MutMatRef<keel::f64>({out.doubleDataMut(), out.numel()}, R, C),
+        keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), out.numel()}, R, C),
         scratch.allocator());
     if (st.code == keel::ErrorCode::Singular)
         throw Error("sgolay: singular normal equations (framelen too small for order)",

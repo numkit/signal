@@ -11,6 +11,7 @@
 #include <keel/ref.h>
 #include <stem/signal.h>
 #include <numkit/value/transform.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::signal {
 
@@ -22,11 +23,11 @@ Value alignPadSignal(const Value &src, keel::usize leadPad, keel::usize finalLen
     const bool isRow = (src.dims().rows() == 1u);
     Value out = isRow ? Value::matrix(1u, finalLen, ValueType::DOUBLE, mr)
                       : Value::matrix(finalLen, 1u, ValueType::DOUBLE, mr);
-    keel::f64 *dst = out.doubleDataMut();
+    keel::f64 *dst = out.dataMut<keel::f64>();
     keel::fill(dst, dst + finalLen, 0.0);
     if (leadPad < finalLen && !src.isEmpty()) {
         keel::ArenaTemp scratch = keel::get_scratch(mr);
-        auto sv = src.viewDouble(scratch);
+        auto sv = coerce::viewDouble(src, scratch);
         const keel::usize copyN = keel::min(sv.size(), finalLen - leadPad);
         keel::copy_n(sv.data(), copyN, dst + leadPad);
     }
@@ -60,16 +61,16 @@ Value cconv(const Value &a, const Value &b, const Value &n, keel::Allocator *mr)
     if (isCplx) {
         Value out = Value::forDimsUninit(outDims, ValueType::COMPLEX, mr);
         keel::discard(stem::signal::cconv(
-            a.viewComplex(scratch), b.viewComplex(scratch), nEff,
-            keel::MutArrayRef<keel::c64>(out.complexDataMut(), nEff),
+            coerce::viewComplex(a, scratch), coerce::viewComplex(b, scratch), nEff,
+            keel::MutArrayRef<keel::c64>(out.dataMut<keel::c64>(), nEff),
             scratch.allocator()));
         return numkit::narrowDoubleToSingleIf(keel::move(out), wantSingle, mr);
     }
 
     Value out = Value::forDimsUninit(outDims, ValueType::DOUBLE, mr);
     keel::discard(stem::signal::cconv(
-        a.viewDouble(scratch), b.viewDouble(scratch), nEff,
-        keel::MutArrayRef<keel::f64>(out.doubleDataMut(), nEff),
+        coerce::viewDouble(a, scratch), coerce::viewDouble(b, scratch), nEff,
+        keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), nEff),
         scratch.allocator()));
     return numkit::narrowDoubleToSingleIf(keel::move(out), wantSingle, mr);
 }
@@ -117,17 +118,17 @@ Value xcorr2(const Value &a, const Value &bArg, keel::Allocator *mr)
     if (anyCplx) {
         auto outC = Value::matrix(rOut, cOut, ValueType::COMPLEX, mr);
         keel::discard(stem::signal::xcorr2(
-            keel::MatRef<keel::c64>(a.viewComplex(scratch), rA, cA),
-            keel::MatRef<keel::c64>(b.viewComplex(scratch), rB, cB),
-            keel::MutMatRef<keel::c64>({outC.complexDataMut(), rOut * cOut}, rOut, cOut)));
+            keel::MatRef<keel::c64>(coerce::viewComplex(a, scratch), rA, cA),
+            keel::MatRef<keel::c64>(coerce::viewComplex(b, scratch), rB, cB),
+            keel::MutMatRef<keel::c64>({outC.dataMut<keel::c64>(), rOut * cOut}, rOut, cOut)));
         return outC;
     }
 
     auto out = Value::matrix(rOut, cOut, ValueType::DOUBLE, mr);
     keel::discard(stem::signal::xcorr2(
-        keel::MatRef<keel::f64>(a.viewDouble(scratch), rA, cA),
-        keel::MatRef<keel::f64>(b.viewDouble(scratch), rB, cB),
-        keel::MutMatRef<keel::f64>({out.doubleDataMut(), rOut * cOut}, rOut, cOut),
+        keel::MatRef<keel::f64>(coerce::viewDouble(a, scratch), rA, cA),
+        keel::MatRef<keel::f64>(coerce::viewDouble(b, scratch), rB, cB),
+        keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), rOut * cOut}, rOut, cOut),
         scratch.allocator()));
     return numkit::narrowDoubleToSingleIf(keel::move(out), anySingle, mr);
 }
@@ -146,7 +147,7 @@ Value finddelay(const Value &x, const Value &y, const Value &maxlagArg, keel::Al
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (x.dims().isVector() && y.dims().isVector()) {
         if (hasMaxlag && maxLag == 0) return Value::scalar(0.0, mr);
-        const auto res = stem::signal::finddelay(x.viewDouble(scratch), y.viewDouble(scratch),
+        const auto res = stem::signal::finddelay(coerce::viewDouble(x, scratch), coerce::viewDouble(y, scratch),
                                                  maxLag, scratch.allocator());
         return Value::scalar(keel::as<keel::f64>(res.value_or(0)), mr);
     }
@@ -160,9 +161,9 @@ Value finddelay(const Value &x, const Value &y, const Value &maxlagArg, keel::Al
     const keel::usize nCols = keel::max(cx, cy);
     Value out = Value::matrix(1u, nCols, ValueType::DOUBLE, mr);
     const keel::Error err = stem::signal::finddelay_cols(
-        keel::MatRef<keel::f64>(x.viewDouble(scratch), rx, cx),
-        keel::MatRef<keel::f64>(y.viewDouble(scratch), ry, cy),
-        maxLag, hasMaxlag, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), nCols), scratch.allocator());
+        keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), rx, cx),
+        keel::MatRef<keel::f64>(coerce::viewDouble(y, scratch), ry, cy),
+        maxLag, hasMaxlag, keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), nCols), scratch.allocator());
     if (!err.is_ok())
         throw Error("finddelay: column delay estimation failed", 0, 0, "finddelay", "", "numkit:finddelay:failed");
     return out;
@@ -188,7 +189,7 @@ void alignsignals(const Value &x, const Value &y, keel::ArrayRef<Value> opts,
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const keel::i64 d = (hasMaxlag && maxLag == 0)
         ? 0
-        : stem::signal::finddelay(x.viewDouble(scratch), y.viewDouble(scratch),
+        : stem::signal::finddelay(coerce::viewDouble(x, scratch), coerce::viewDouble(y, scratch),
                                   maxLag, scratch.allocator()).value_or(0);
     const keel::usize padX = (d > 0) ? keel::as<keel::usize>(d) : 0u;
     const keel::usize padY = (d < 0) ? keel::as<keel::usize>(-d) : 0u;

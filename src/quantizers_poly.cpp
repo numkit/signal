@@ -12,6 +12,7 @@
 #include <keel/string.h>
 #include <stem/signal.h>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::signal {
 
@@ -43,7 +44,7 @@ Value uencode(const Value &u, const Value &nArg, const Value &vArg,
     if (u.numel() == 0u) return Value::forDims(u.dims(), vt, mr);
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto uView = u.viewDouble(scratch);
+    auto uView = coerce::viewDouble(u, scratch);
     auto qBuf = scratch.alloc_slice<keel::f64>(u.numel());
     stem::signal::uencode_quantize(uView, vPeak, n, signedOut, qBuf);
     return fromBuffer(u.dims(), keel::ArrayRef<keel::f64>(qBuf.data(), qBuf.size()), vt, mr);
@@ -83,8 +84,8 @@ Value udecode(const Value &u, const Value &nArg, const Value &vArg,
     Value out = Value::forDims(u.dims(), ValueType::DOUBLE, mr);
     if (u.numel() == 0u) return out;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    stem::signal::udecode_values(u.viewDouble(scratch), n, vPeak, isSigned, wrap,
-                                 {out.doubleDataMut(), out.numel()});
+    stem::signal::udecode_values(coerce::viewDouble(u, scratch), n, vPeak, isSigned, wrap,
+                                 {out.dataMut<keel::f64>(), out.numel()});
     return out;
 }
 
@@ -108,15 +109,15 @@ Value polyscale(const Value &p, const Value &scale, keel::Allocator *mr)
         if (p.isComplex() || scale.isComplex()) {
             Value out = Value::matrix(m, m, ValueType::COMPLEX, mr);
             keel::discard(stem::signal::polyscale_outer(
-                p.viewComplex(scratch), scale.viewComplex(scratch),
-                keel::MutMatRef<keel::c64>({out.complexDataMut(), total}, m, m),
+                coerce::viewComplex(p, scratch), coerce::viewComplex(scale, scratch),
+                keel::MutMatRef<keel::c64>({out.dataMut<keel::c64>(), total}, m, m),
                 scratch.allocator()));
             return out;
         }
         Value out = Value::matrix(m, m, ValueType::DOUBLE, mr);
         keel::discard(stem::signal::polyscale_outer(
-            p.viewDouble(scratch), scale.viewDouble(scratch),
-            keel::MutMatRef<keel::f64>({out.doubleDataMut(), total}, m, m),
+            coerce::viewDouble(p, scratch), coerce::viewDouble(scale, scratch),
+            keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), total}, m, m),
             scratch.allocator()));
         return numkit::narrowDoubleToSingleIf(keel::move(out), pSingle, mr);
     }
@@ -134,18 +135,18 @@ Value polyscale(const Value &p, const Value &scale, keel::Allocator *mr)
     if (p.isComplex() || scale.isComplex()) {
         Value out = Value::matrix(m, n, ValueType::COMPLEX, mr);
         keel::discard(stem::signal::polyscale(
-            keel::MatRef<keel::c64>(p.viewComplex(scratch), m, n),
-            scale.viewComplex(scratch),
-            keel::MutMatRef<keel::c64>({out.complexDataMut(), total}, m, n),
+            keel::MatRef<keel::c64>(coerce::viewComplex(p, scratch), m, n),
+            coerce::viewComplex(scale, scratch),
+            keel::MutMatRef<keel::c64>({out.dataMut<keel::c64>(), total}, m, n),
             scratch.allocator()));
         return out;
     }
 
     Value out = Value::matrix(m, n, ValueType::DOUBLE, mr);
     keel::discard(stem::signal::polyscale(
-        keel::MatRef<keel::f64>(p.viewDouble(scratch), m, n),
-        scale.viewDouble(scratch),
-        keel::MutMatRef<keel::f64>({out.doubleDataMut(), total}, m, n),
+        keel::MatRef<keel::f64>(coerce::viewDouble(p, scratch), m, n),
+        coerce::viewDouble(scale, scratch),
+        keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), total}, m, n),
         scratch.allocator()));
     return numkit::narrowDoubleToSingleIf(keel::move(out), pSingle, mr);
 }
@@ -163,12 +164,12 @@ Value polystab(const Value &a, keel::Allocator *mr)
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (a.isComplex()) {
         keel::Array<keel::c64> res(scratch.allocator());
-        keel::discard(stem::signal::polystab_trim(a.viewComplex(scratch), res, scratch.allocator()));
+        keel::discard(stem::signal::polystab_trim(coerce::viewComplex(a, scratch), res, scratch.allocator()));
         return fromRow(res.as_ref(), mr);
     }
 
     keel::Array<keel::f64> res(scratch.allocator());
-    keel::discard(stem::signal::polystab_trim(a.viewDouble(scratch), res, scratch.allocator()));
+    keel::discard(stem::signal::polystab_trim(coerce::viewDouble(a, scratch), res, scratch.allocator()));
     return numkit::narrowDoubleToSingleIf(fromRow(res.as_ref(), mr), aSingle, mr);
 }
 

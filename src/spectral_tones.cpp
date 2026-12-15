@@ -14,6 +14,7 @@
 #include <keel/ref.h>
 #include <keel/string.h>
 #include <stem/signal.h>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::signal {
 
@@ -66,7 +67,7 @@ stem::signal::PspectrumOptions validateAndBuildPspecOpts(
             if (!fsOrT.dims().isVector() || fsOrT.numel() != N)
                 throw Error(keel::format("{}: time vector T must match signal length", caller),
                             0, 0, caller, "", keel::format("numkit:{}:invalidTimeVector", caller));
-            const auto tv = fsOrT.viewDouble(scratch);
+            const auto tv = coerce::viewDouble(fsOrT, scratch);
             if (!stem::signal::is_strictly_increasing_finite(tv))
                 throw Error(keel::format("{}: time vector T must be finite and strictly increasing", caller),
                             0, 0, caller, "", keel::format("numkit:{}:invalidTimeVector", caller));
@@ -96,18 +97,18 @@ void runInstBatch(const Value &x, const stem::signal::PspectrumOptions &kopts,
     keel::Array<keel::f64> tArr(scratch.allocator());
     keel::usize nT = 0u;
     if (x.isComplex()) {
-        keel::discard(fnCplx(keel::MatRef<keel::c64>(x.viewComplex(scratch), N, nCh),
+        keel::discard(fnCplx(keel::MatRef<keel::c64>(coerce::viewComplex(x, scratch), N, nCh),
                      kopts, flat, tArr, &nT, scratch.allocator()));
     } else {
-        const auto xv = x.viewDouble(scratch);
+        const auto xv = coerce::viewDouble(x, scratch);
         keel::discard(fnReal(keel::MatRef<keel::f64>(xv, N, nCh), kopts, flat, tArr, &nT, scratch.allocator()));
     }
     Value mat = Value::matrix(nT, nCh, ValueType::DOUBLE, mr);
-    if (!flat.empty()) keel::copy_n(flat.data(), flat.size(), mat.doubleDataMut());
+    if (!flat.empty()) keel::copy_n(flat.data(), flat.size(), mat.dataMut<keel::f64>());
     outs[0] = keel::move(mat);
     if (outs.size() > 1u) {
         Value tv = Value::matrix(tArr.size(), 1u, ValueType::DOUBLE, mr);
-        if (!tArr.empty()) keel::copy_n(tArr.data(), tArr.size(), tv.doubleDataMut());
+        if (!tArr.empty()) keel::copy_n(tArr.data(), tArr.size(), tv.dataMut<keel::f64>());
         outs[1] = keel::move(tv);
     }
 }
@@ -118,7 +119,7 @@ void parseFreqLimitsVal(const Value &val, const char *caller, keel::f64 &fmin, k
         throw Error(keel::format("{}: 'FrequencyLimits' must be a 2-element real numeric vector", caller),
                     0, 0, caller, "", keel::format("numkit:{}:invalidFrequencyLimits", caller));
     keel::ArenaTemp scratch = keel::get_scratch(nullptr);
-    const auto fv = val.viewDouble(scratch);
+    const auto fv = coerce::viewDouble(val, scratch);
     if (!keel::is_finite(fv[0]) || !keel::is_finite(fv[1]))
         throw Error(keel::format("{}: 'FrequencyLimits' elements must be finite", caller),
                     0, 0, caller, "", keel::format("numkit:{}:invalidFrequencyLimits", caller));
@@ -137,8 +138,8 @@ void runTfdInst(const Value &p, const Value &fArg, const Value &tArg, keel::f64 
     if (p.dims().ndim() != 2u || fArg.numel() != p.dims().rows() || tArg.numel() != p.dims().cols())
         throw Error(keel::format("{}: P dimensions must match F and T", fn),
                     0, 0, fn, "", keel::format("numkit:{}:badTfdDims", fn));
-    const auto pv = p.viewDouble(scratch);
-    const auto fv = fArg.viewDouble(scratch);
+    const auto pv = coerce::viewDouble(p, scratch);
+    const auto fv = coerce::viewDouble(fArg, scratch);
     const keel::usize nf = p.dims().rows(), nt = p.dims().cols();
     Value out = Value::matrix(nt, 1u, ValueType::DOUBLE, mr);
     if (!keel::is_nan(fmin) && !keel::is_nan(fmax)) {
@@ -149,16 +150,16 @@ void runTfdInst(const Value &p, const Value &fArg, const Value &tArg, keel::f64 
         stem::signal::filter_tfd_freq_limits(
             keel::MatRef<keel::f64>(pv, nf, nt), fv, fmin, fmax, pSub, fSub, scratch.allocator());
         keel::discard(kernel(keel::MatRef<keel::f64>(pSub.as_ref(), fSub.size(), nt),
-                             fSub.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), nt)));
+                             fSub.as_ref(), keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), nt)));
     } else {
         keel::discard(kernel(keel::MatRef<keel::f64>(pv, nf, nt),
-                             fv, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), nt)));
+                             fv, keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), nt)));
     }
     outs[0] = keel::move(out);
     if (outs.size() > 1u) {
-        const auto tv = tArg.viewDouble(scratch);
+        const auto tv = coerce::viewDouble(tArg, scratch);
         Value tOut = Value::matrix(nt, 1u, ValueType::DOUBLE, mr);
-        keel::copy_n(tv.data(), nt, tOut.doubleDataMut());
+        keel::copy_n(tv.data(), nt, tOut.dataMut<keel::f64>());
         outs[1] = keel::move(tOut);
     }
 }
@@ -208,19 +209,19 @@ void pspectrum(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Val
     stem::signal::PspectrumResult kres(scratch.allocator());
     if (x.isComplex()) {
         auto r = stem::signal::pspectrum(
-            keel::MatRef<keel::c64>(x.viewComplex(scratch), N, nCh),
+            keel::MatRef<keel::c64>(coerce::viewComplex(x, scratch), N, nCh),
             kopts, scratch.allocator());
         if (r.is_ok()) kres = keel::move(*r);
     } else {
         auto r = stem::signal::pspectrum(
-            keel::MatRef<keel::f64>(x.viewDouble(scratch), N, nCh), kopts, scratch.allocator());
+            keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), N, nCh), kopts, scratch.allocator());
         if (r.is_ok()) kres = keel::move(*r);
     }
 
     Value P = Value::matrix(kres.n_freq, kres.n_cols, ValueType::DOUBLE, mr);
-    if (!kres.p.empty()) keel::copy_n(kres.p.data(), kres.p.size(), P.doubleDataMut());
+    if (!kres.p.empty()) keel::copy_n(kres.p.data(), kres.p.size(), P.dataMut<keel::f64>());
     Value F = Value::matrix(kres.n_freq, 1u, ValueType::DOUBLE, mr);
-    if (!kres.f.empty()) keel::copy_n(kres.f.data(), kres.f.size(), F.doubleDataMut());
+    if (!kres.f.empty()) keel::copy_n(kres.f.data(), kres.f.size(), F.dataMut<keel::f64>());
     outs[0] = keel::move(P);
     if (outs.size() > 1u) outs[1] = keel::move(F);
     if (outs.size() > 2u) {
@@ -228,7 +229,7 @@ void pspectrum(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Val
             outs[2] = Value::Empty;
         } else {
             Value T = Value::matrix(kres.t.size(), 1u, ValueType::DOUBLE, mr);
-            keel::copy_n(kres.t.data(), kres.t.size(), T.doubleDataMut());
+            keel::copy_n(kres.t.data(), kres.t.size(), T.dataMut<keel::f64>());
             outs[2] = keel::move(T);
         }
     }
@@ -281,9 +282,9 @@ void instfreq(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Valu
         Value out = Value::matrix(n - 1u, 1u, ValueType::DOUBLE, mr);
         Value tOut = Value::matrix(n - 1u, 1u, ValueType::DOUBLE, mr);
         keel::discard(stem::signal::instfreq_hilbert(
-            x.viewDouble(scratch), effFs, tStart,
-            keel::MutArrayRef<keel::f64>(out.doubleDataMut(), n - 1u),
-            keel::MutArrayRef<keel::f64>(tOut.doubleDataMut(), n - 1u),
+            coerce::viewDouble(x, scratch), effFs, tStart,
+            keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), n - 1u),
+            keel::MutArrayRef<keel::f64>(tOut.dataMut<keel::f64>(), n - 1u),
             scratch.allocator()));
         outs[0] = keel::move(out);
         if (outs.size() > 1u) outs[1] = keel::move(tOut);
@@ -365,7 +366,7 @@ void instbw(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value>
     }
     if (scaleFactor != defScale) {
         stem::signal::scale_inplace(
-            keel::MutArrayRef<keel::f64>(outs[0].doubleDataMut(), outs[0].numel()),
+            keel::MutArrayRef<keel::f64>(outs[0].dataMut<keel::f64>(), outs[0].numel()),
             scaleFactor / defScale);
     }
 }
@@ -381,8 +382,8 @@ void runTfdInst(const Value &p, const Value &fArg, const Value &tArg, keel::f64 
     if (p.dims().ndim() != 2u || fArg.numel() != p.dims().rows() || tArg.numel() != p.dims().cols())
         throw Error(keel::format("{}: P dimensions must match F and T", fn),
                     0, 0, fn, "", keel::format("numkit:{}:badTfdDims", fn));
-    const auto pv = p.viewDouble(scratch);
-    const auto fv = fArg.viewDouble(scratch);
+    const auto pv = coerce::viewDouble(p, scratch);
+    const auto fv = coerce::viewDouble(fArg, scratch);
     const keel::usize nf = p.dims().rows(), nt = p.dims().cols();
     Value out = Value::matrix(nt, 1u, ValueType::DOUBLE, mr);
     if (!keel::is_nan(fmin) && !keel::is_nan(fmax)) {
@@ -393,16 +394,16 @@ void runTfdInst(const Value &p, const Value &fArg, const Value &tArg, keel::f64 
         stem::signal::filter_tfd_freq_limits(
             keel::MatRef<keel::f64>(pv, nf, nt), fv, fmin, fmax, pSub, fSub, scratch.allocator());
         keel::discard(kernel(keel::MatRef<keel::f64>(pSub.as_ref(), fSub.size(), nt),
-                             fSub.as_ref(), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), nt)));
+                             fSub.as_ref(), keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), nt)));
     } else {
         keel::discard(kernel(keel::MatRef<keel::f64>(pv, nf, nt),
-                             fv, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), nt)));
+                             fv, keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), nt)));
     }
     outs[0] = keel::move(out);
     if (outs.size() > 1u) {
-        const auto tv = tArg.viewDouble(scratch);
+        const auto tv = coerce::viewDouble(tArg, scratch);
         Value tOut = Value::matrix(nt, 1u, ValueType::DOUBLE, mr);
-        keel::copy_n(tv.data(), nt, tOut.doubleDataMut());
+        keel::copy_n(tv.data(), nt, tOut.dataMut<keel::f64>());
         outs[1] = keel::move(tOut);
     }
 }

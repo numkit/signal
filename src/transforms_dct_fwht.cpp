@@ -60,8 +60,8 @@ Value runDctCommon(const Value &x, keel::ArrayRef<Value> opts, bool inverse,
     if (n == 0 && dim == 0 && dtype == stem::signal::DctType::Type2 && !(x.dims().rows() > 1u && x.dims().cols() > 1u)) {
         Value out = createLike(x, ValueType::DOUBLE, mr);
         keel::ArenaTemp scratch = keel::get_scratch(mr);
-        const auto xv = x.viewDouble(scratch);
-        keel::MutArrayRef<keel::f64> dst(out.doubleDataMut(), out.numel());
+        const auto xv = coerce::viewDouble(x, scratch);
+        keel::MutArrayRef<keel::f64> dst(out.dataMut<keel::f64>(), out.numel());
         if (inverse) keel::discard(stem::signal::idct(xv, dst, scratch.allocator()));
         else         keel::discard(stem::signal::dct(xv, dst, scratch.allocator()));
         return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
@@ -76,10 +76,10 @@ Value runDctCommon(const Value &x, keel::ArrayRef<Value> opts, bool inverse,
                               : Value::matrix(R, nOut, ValueType::DOUBLE, mr);
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
     keel::discard(stem::signal::dct_batch(
         keel::MatRef<keel::f64>(xv, R, C), nOut, effDim, dtype, inverse,
-        keel::MutMatRef<keel::f64>({out.doubleDataMut(), out.numel()}, out.dims().rows(), out.dims().cols()),
+        keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), out.numel()}, out.dims().rows(), out.dims().cols()),
         scratch.allocator()));
     return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
 }
