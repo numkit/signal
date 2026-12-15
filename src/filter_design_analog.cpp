@@ -10,6 +10,7 @@
 #include <keel/memory.h>
 #include <keel/ref.h>
 #include <stem/signal.h>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::signal {
 
@@ -41,9 +42,9 @@ void emitSsResult(const keel::Result<stem::signal::StateSpaceResult> &res, const
                     0, 0, fn, "", keel::format("numkit:{}:invalidSs", fn));
     }
     const keel::usize n = res->order;
-    if (!outs.empty()) outs[0] = Value::fromBuffer(Dims{n, n}, res->a.as_ref(), ValueType::DOUBLE, mr);
-    if (outs.size() > 1u) outs[1] = Value::fromBuffer(Dims{n, 1u}, res->b.as_ref(), ValueType::DOUBLE, mr);
-    if (outs.size() > 2u) outs[2] = Value::fromBuffer(Dims{1u, n}, res->c.as_ref(), ValueType::DOUBLE, mr);
+    if (!outs.empty()) outs[0] = fromBuffer(Dims{n, n}, res->a.as_ref(), ValueType::DOUBLE, mr);
+    if (outs.size() > 1u) outs[1] = fromBuffer(Dims{n, 1u}, res->b.as_ref(), ValueType::DOUBLE, mr);
+    if (outs.size() > 2u) outs[2] = fromBuffer(Dims{1u, n}, res->c.as_ref(), ValueType::DOUBLE, mr);
     if (outs.size() > 3u) outs[3] = Value::scalar(res->d, mr);
 }
 
@@ -56,7 +57,7 @@ Value stripLeadingExactZeros(const Value &b, keel::Allocator *mr)
     const auto *it = keel::find_if(bv.data(), bv.data() + n - 1u, [](keel::f64 x) { return x != 0.0; });
     const keel::usize lead = keel::as<keel::usize>(it - bv.data());
     if (lead == 0u) return b;
-    return Value::fromRow(bv.slice(lead, n - lead), mr);
+    return fromRow(bv.slice(lead, n - lead), mr);
 }
 
 template <class ZpkFn, class SsFn>
@@ -253,8 +254,8 @@ void bilinear(const Value &b, const Value &a, const Value &fsArg, const Value &f
     if (!res.is_ok())
         throw Error("bilinear: invalid sample or prewarp frequency",
                     0, 0, "bilinear", "", "numkit:bilinear:invalidSpec");
-    if (!outs.empty()) outs[0] = Value::fromRow(res->b.as_ref(), mr);
-    if (outs.size() > 1u) outs[1] = Value::fromRow(res->a.as_ref(), mr);
+    if (!outs.empty()) outs[0] = fromRow(res->b.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = fromRow(res->a.as_ref(), mr);
 }
 
 void impinvar(const Value &b, const Value &a, const Value &fsArg, const Value &tolArg,
@@ -266,8 +267,8 @@ void impinvar(const Value &b, const Value &a, const Value &fsArg, const Value &t
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto res = stem::signal::impinvar(b.viewDouble(scratch), a.viewDouble(scratch), fs, tol, scratch.allocator());
     if (!res.is_ok()) throw Error("impinvar: invalid filter order or parameters", 0, 0, "impinvar", "", "numkit:impinvar:badSpec");
-    if (!outs.empty()) outs[0] = Value::fromRow(res->b.as_ref(), mr);
-    if (outs.size() > 1u) outs[1] = Value::fromRow(res->a.as_ref(), mr);
+    if (!outs.empty()) outs[0] = fromRow(res->b.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = fromRow(res->a.as_ref(), mr);
 }
 
 void freqs(const Value &b, const Value &a, const Value &wArg,
@@ -286,7 +287,7 @@ void freqs(const Value &b, const Value &a, const Value &wArg,
                                             scratch.allocator())
             : stem::signal::freqs_auto_grid(b.viewDouble(scratch), a.viewDouble(scratch), npts,
                                             scratch.allocator());
-        wVal = g.is_ok() ? Value::fromBuffer(Dims{g->size(), 1u}, g->as_ref(), ValueType::DOUBLE, mr)
+        wVal = g.is_ok() ? fromBuffer(Dims{g->size(), 1u}, g->as_ref(), ValueType::DOUBLE, mr)
                          : Value::matrix(keel::as<keel::usize>(npts), 1u, ValueType::DOUBLE, mr);
     } else {
         wVal = wArg;
@@ -295,7 +296,7 @@ void freqs(const Value &b, const Value &a, const Value &wArg,
     const auto wv = wVal.viewDouble(scratch);
     const keel::usize r = (wVal.dims().rows() == 1u && wVal.dims().cols() == wv.size()) ? 1u : wv.size();
     const keel::usize c = (r == 1u) ? wv.size() : 1u;
-    Value h = Value::complexMatrix(r, c, mr);
+    Value h = createComplexMatrix(r, c, mr);
     if (isCplx) {
         keel::discard(stem::signal::freqs(
             b.viewComplex(scratch), a.viewComplex(scratch), wv, {h.complexDataMut(), wv.size()}));

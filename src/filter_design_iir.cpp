@@ -12,6 +12,7 @@
 #include <keel/ref.h>
 #include <keel/string.h>
 #include <stem/signal.h>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::signal {
 
@@ -98,9 +99,9 @@ void emitIirDesign(const char *fn, TfFn &&tfFn, ZpkFn &&zpkFn, SsFn &&ssFn,
             throw Error(keel::format("{}: invalid filter specification", fn),
                         0, 0, fn, "", keel::format("numkit:{}:invalidSpec", fn));
         const keel::usize n = ssRes->order;
-        outs[0] = Value::fromBuffer(Dims{n, n}, ssRes->a.as_ref(), ValueType::DOUBLE, mr);
-        outs[1] = Value::fromBuffer(Dims{n, 1u}, ssRes->b.as_ref(), ValueType::DOUBLE, mr);
-        outs[2] = Value::fromBuffer(Dims{1u, n}, ssRes->c.as_ref(), ValueType::DOUBLE, mr);
+        outs[0] = fromBuffer(Dims{n, n}, ssRes->a.as_ref(), ValueType::DOUBLE, mr);
+        outs[1] = fromBuffer(Dims{n, 1u}, ssRes->b.as_ref(), ValueType::DOUBLE, mr);
+        outs[2] = fromBuffer(Dims{1u, n}, ssRes->c.as_ref(), ValueType::DOUBLE, mr);
         outs[3] = Value::scalar(ssRes->d, mr);
         return;
     }
@@ -122,8 +123,8 @@ void emitIirDesign(const char *fn, TfFn &&tfFn, ZpkFn &&zpkFn, SsFn &&ssFn,
     if (!tfRes.is_ok())
         throw Error(keel::format("{}: invalid filter specification", fn),
                     0, 0, fn, "", keel::format("numkit:{}:invalidSpec", fn));
-    if (!outs.empty()) outs[0] = Value::fromRow(tfRes->b.as_ref(), mr);
-    if (outs.size() > 1u) outs[1] = Value::fromRow(tfRes->a.as_ref(), mr);
+    if (!outs.empty()) outs[0] = fromRow(tfRes->b.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = fromRow(tfRes->a.as_ref(), mr);
 }
 
 bool isCellOption(const Value &v)
@@ -143,7 +144,7 @@ void emitOrderResult(const keel::Result<stem::signal::OrderResult> &res, const c
     if (outs.size() > 1u) {
         outs[1] = (res->wn_count == 1u)
             ? Value::scalar(res->wn[0], mr)
-            : Value::fromRow(keel::ArrayRef<keel::f64>(res->wn.data(), res->wn_count), mr);
+            : fromRow(keel::ArrayRef<keel::f64>(res->wn.data(), res->wn_count), mr);
     }
 }
 
@@ -291,7 +292,7 @@ void ellipord(const Value &wpArg, const Value &wsArg, const Value &rpArg, const 
     if (!res.is_ok())
         throw Error("ellipord: invalid filter spec", 0, 0, "ellipord", "", "numkit:ellipord:BadSpec");
     if (!outs.empty()) outs[0] = Value::scalar(keel::as<keel::f64>(res->order), mr);
-    if (outs.size() > 1u) outs[1] = Value::fromRow(keel::ArrayRef<keel::f64>(res->wn.data(), res->wn_count), mr);
+    if (outs.size() > 1u) outs[1] = fromRow(keel::ArrayRef<keel::f64>(res->wn.data(), res->wn_count), mr);
 }
 
 void kaiserord(const Value &fArg, const Value &aArg, const Value &devArg, const Value &fsArg,
@@ -326,7 +327,7 @@ void kaiserord(const Value &fArg, const Value &aArg, const Value &devArg, const 
     if (cellMode) {
         Value c = Value::cell(1u, 5u, mr);
         c.cellAt(0u) = Value::scalar(keel::as<keel::f64>(r.order), mr);
-        c.cellAt(1u) = Value::fromRow(r.wn.as_ref(), mr);
+        c.cellAt(1u) = fromRow(r.wn.as_ref(), mr);
         c.cellAt(2u) = Value::fromString(ft, mr);
         c.cellAt(3u) = kaiser(Value::scalar(keel::as<keel::f64>(r.order + 1), mr),
                               Value::scalar(r.beta, mr), mr);
@@ -336,7 +337,7 @@ void kaiserord(const Value &fArg, const Value &aArg, const Value &devArg, const 
     }
 
     if (!outs.empty()) outs[0] = Value::scalar(keel::as<keel::f64>(r.order), mr);
-    if (outs.size() > 1u) outs[1] = Value::fromRow(r.wn.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = fromRow(r.wn.as_ref(), mr);
     if (outs.size() > 2u) outs[2] = Value::scalar(r.beta, mr);
     if (outs.size() > 3u) outs[3] = Value::fromString(ft, mr);
 }
@@ -368,17 +369,17 @@ void firpmord(const Value &fArg, const Value &aArg, const Value &devArg, const V
     if (cellMode) {
         Value c = Value::cell(1u, 4u, mr);
         c.cellAt(0u) = Value::scalar(keel::as<keel::f64>(r.order), mr);
-        c.cellAt(1u) = Value::fromCol(r.f.as_ref(), mr);
-        c.cellAt(2u) = Value::fromCol(r.a.as_ref(), mr);
-        c.cellAt(3u) = Value::fromCol(r.w.as_ref(), mr);
+        c.cellAt(1u) = fromCol(r.f.as_ref(), mr);
+        c.cellAt(2u) = fromCol(r.a.as_ref(), mr);
+        c.cellAt(3u) = fromCol(r.w.as_ref(), mr);
         if (!outs.empty()) outs[0] = keel::move(c);
         return;
     }
 
     if (!outs.empty()) outs[0] = Value::scalar(keel::as<keel::f64>(r.order), mr);
-    if (outs.size() > 1u) outs[1] = Value::fromCol(r.f.as_ref(), mr);
-    if (outs.size() > 2u) outs[2] = Value::fromCol(r.a.as_ref(), mr);
-    if (outs.size() > 3u) outs[3] = Value::fromCol(r.w.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = fromCol(r.f.as_ref(), mr);
+    if (outs.size() > 2u) outs[2] = fromCol(r.a.as_ref(), mr);
+    if (outs.size() > 3u) outs[3] = fromCol(r.w.as_ref(), mr);
 }
 
 } // namespace numkit::signal

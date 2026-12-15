@@ -13,6 +13,7 @@
 #include <keel/ref.h>
 #include <keel/string.h>
 #include <stem/signal.h>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::signal {
 
@@ -82,7 +83,7 @@ bool isMatrix2d(const Value &v) noexcept
 
 Value wrapColVector(keel::ArrayRef<keel::f64> v, keel::Allocator *mr)
 {
-    return v.empty() ? Value::matrix(0u, 1u, ValueType::DOUBLE, mr) : Value::fromCol(v, mr);
+    return v.empty() ? Value::matrix(0u, 1u, ValueType::DOUBLE, mr) : fromCol(v, mr);
 }
 
 struct BandSpecArgs {
@@ -250,7 +251,7 @@ Value bandpowerPsdImpl(const Value &pxx, const Value &f, const Value &freqrange,
         keel::MatRef<keel::f64>(pxx.viewDouble(scratch), nRows, nCols),
         f.viewDouble(scratch), fLo, fHi, outVals.as_mut_ref()),
         "bandpower", "numkit:bandpower:freqRange");
-    Value out = mat ? Value::fromRow(outVals.as_ref(), mr) : Value::scalar(outVals[0], mr);
+    Value out = mat ? fromRow(outVals.as_ref(), mr) : Value::scalar(outVals[0], mr);
     return numkit::narrowDoubleToSingleIf(out, anySingle, mr);
 }
 
@@ -320,7 +321,7 @@ Value bandpower(const Value &x, const Value &arg2, const Value &arg3, const Valu
             ? stem::signal::bandpower_cols(keel::MatRef<keel::c64>(x.viewComplex(scratch), nRows, nCols), outVals.as_mut_ref())
             : stem::signal::bandpower_cols(keel::MatRef<keel::f64>(x.viewDouble(scratch), nRows, nCols), outVals.as_mut_ref());
         throwOnStemError(err, "bandpower", "numkit:bandpower:badArgs");
-        Value out = mat ? Value::fromRow(outVals.as_ref(), mr) : Value::scalar(outVals[0], mr);
+        Value out = mat ? fromRow(outVals.as_ref(), mr) : Value::scalar(outVals[0], mr);
         return numkit::narrowDoubleToSingleIf(out, xSingle, mr);
     }
 
@@ -350,7 +351,7 @@ Value bandpower(const Value &x, const Value &arg2, const Value &arg3, const Valu
         : stem::signal::bandpower_time_cols(keel::MatRef<keel::f64>(x.viewDouble(scratch), nRows, nCols),
                                             fsv, frv[0], frv[1], outVals.as_mut_ref(), scratch.allocator());
     throwOnStemError(err, "bandpower", "numkit:bandpower:badArgs");
-    Value out = mat ? Value::fromRow(outVals.as_ref(), mr) : Value::scalar(outVals[0], mr);
+    Value out = mat ? fromRow(outVals.as_ref(), mr) : Value::scalar(outVals[0], mr);
     return numkit::narrowDoubleToSingleIf(out, xSingle, mr);
 }
 

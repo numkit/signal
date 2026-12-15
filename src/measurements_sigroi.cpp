@@ -12,6 +12,7 @@
 #include <keel/memory.h>
 #include <keel/ref.h>
 #include <stem/signal.h>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::signal {
 
@@ -67,13 +68,13 @@ void assignRoiCell(keel::usize idx, keel::usize start, keel::usize len, void *op
     auto *c = static_cast<ExtractRoiCellCtx *>(opaque);
     if (c->isComplex) {
         c->out->cellAt(idx) = (len == 0u)
-            ? Value::complexMatrix(0u, 1u, c->mr)
-            : Value::fromBuffer(Dims{len, 1u}, keel::ArrayRef<keel::c64>(c->xd + start, len),
+            ? createComplexMatrix(0u, 1u, c->mr)
+            : fromBuffer(Dims{len, 1u}, keel::ArrayRef<keel::c64>(c->xd + start, len),
                                 ValueType::COMPLEX, c->mr);
     } else {
         c->out->cellAt(idx) = (len == 0u)
             ? Value::matrix(0u, 0u, c->realType, c->mr)
-            : Value::fromBuffer(Dims{len, 1u}, c->xv.slice(start, len), c->realType, c->mr);
+            : fromBuffer(Dims{len, 1u}, c->xv.slice(start, len), c->realType, c->mr);
     }
 }
 
@@ -194,13 +195,13 @@ Value extractsigroi(const Value &x, const Value &roi, const Value &concatArg, ke
         if (xComplex) {
             const auto cat = stem::signal::extractsigroi_concat(
                 x.viewComplex(scratch), rois.as_ref(), scratch.allocator());
-            if (!cat.is_ok() || cat->empty()) return Value::complexMatrix(0u, 1u, mr);
-            return Value::fromBuffer(Dims{cat->size(), 1u}, cat->as_ref(), ValueType::COMPLEX, mr);
+            if (!cat.is_ok() || cat->empty()) return createComplexMatrix(0u, 1u, mr);
+            return fromBuffer(Dims{cat->size(), 1u}, cat->as_ref(), ValueType::COMPLEX, mr);
         }
         const auto xv = x.viewDouble(scratch);
         const auto cat = stem::signal::extractsigroi_concat(xv, rois.as_ref(), scratch.allocator());
         if (!cat.is_ok() || cat->empty()) return Value::matrix(0u, 1u, realOutType, mr);
-        return Value::fromBuffer(Dims{cat->size(), 1u}, cat->as_ref(), realOutType, mr);
+        return fromBuffer(Dims{cat->size(), 1u}, cat->as_ref(), realOutType, mr);
     }
 
     const keel::usize N = rois.size();

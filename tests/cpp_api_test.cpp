@@ -6,6 +6,7 @@
 #include <numkit/signal.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
+#include <numkit/value/value_factory.hpp>
 
 using namespace numkit;
 
@@ -58,7 +59,7 @@ TEST(SignalCppApiTest, TransformsSpectralAndMeasurements)
 {
     auto *mr = keel::default_allocator();
     const keel::f64 xArr[] = {1, 2, 3, 4, 4, 3, 2, 1};
-    Value x = Value::fromBuffer(Dims{1u, 8u}, keel::ArrayRef<keel::f64>(xArr, 8u), ValueType::DOUBLE, mr);
+    Value x = fromBuffer(Dims{1u, 8u}, keel::ArrayRef<keel::f64>(xArr, 8u), ValueType::DOUBLE, mr);
 
     Value d = signal::dct(x, {}, mr);
     Value rx = signal::idct(d, {}, mr);
@@ -75,7 +76,7 @@ TEST(SignalCppApiTest, TransformsSpectralAndMeasurements)
     EXPECT_EQ(locs.numel(), 0u);
 
     const keel::f64 x2Arr[] = {0, 3, 1, 5, 0};
-    Value x2 = Value::fromBuffer(Dims{1u, 5u}, keel::ArrayRef<keel::f64>(x2Arr, 5u), ValueType::DOUBLE, mr);
+    Value x2 = fromBuffer(Dims{1u, 5u}, keel::ArrayRef<keel::f64>(x2Arr, 5u), ValueType::DOUBLE, mr);
     auto [pk2, lc2] = signal::findpeaks<2>(x2, {}, mr);
     ASSERT_EQ(pk2.numel(), 2u);
     EXPECT_NEAR(pk2.doubleData()[0], 3.0, 1e-12);

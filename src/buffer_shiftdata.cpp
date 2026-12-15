@@ -10,6 +10,7 @@
 #include <keel/ref.h>
 #include <keel/string.h>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/tensor_ops.hpp>
 #include <stem/signal.h>
 
 namespace numkit::signal {
@@ -85,7 +86,7 @@ void buffer(const Value &x, const Value &nArg, const Value &pArg, const Value &o
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto xv = x.viewDouble(scratch);
     const auto r = execBuffer(x, n, p, opt, wantTwo, scratch);
-    Value Y = Value::fromBuffer(Dims{r.frame_len, r.num_frames}, r.frames.as_ref(), ValueType::DOUBLE, mr);
+    Value Y = fromBuffer(Dims{r.frame_len, r.num_frames}, r.frames.as_ref(), ValueType::DOUBLE, mr);
     if (!outs.empty()) outs[0] = keel::move(Y);
     if (wantTwo) {
         const keel::usize len = (r.partial_end > r.partial_start) ? (r.partial_end - r.partial_start) : 0u;
@@ -94,7 +95,7 @@ void buffer(const Value &x, const Value &nArg, const Value &pArg, const Value &o
         const keel::usize cols = isRow ? len : (len == 0u ? 0u : 1u);
         outs[1] = (len == 0u)
             ? Value::matrix(rows, cols, ValueType::DOUBLE, mr)
-            : Value::fromBuffer(Dims{rows, cols}, xv.slice(r.partial_start, len), ValueType::DOUBLE, mr);
+            : fromBuffer(Dims{rows, cols}, xv.slice(r.partial_start, len), ValueType::DOUBLE, mr);
     }
 }
 
@@ -105,10 +106,10 @@ void shiftdata(const Value &x, const Value &dimArg, keel::MutArrayRef<Value> out
         : 0;
 
     if (dim == 0) {
-        auto res = x.shiftdimAuto(mr);
-        if (!outs.empty()) outs[0] = keel::move(res.first);
+        auto res = shiftdimAuto(x, mr);
+        if (!outs.empty()) outs[0] = keel::move(res.v);
         if (outs.size() > 1u) outs[1] = Value::matrix(0u, 0u, ValueType::DOUBLE, mr);
-        if (outs.size() > 2u) outs[2] = Value::scalar(keel::as<keel::f64>(res.second), mr);
+        if (outs.size() > 2u) outs[2] = Value::scalar(keel::as<keel::f64>(res.dropped), mr);
         return;
     }
     if (dim < 1)
@@ -119,7 +120,7 @@ void shiftdata(const Value &x, const Value &dimArg, keel::MutArrayRef<Value> out
     keel::Array<keel::i32> perm(scratch.allocator());
     keel::discard(stem::signal::shiftdata_perm(keel::as<keel::usize>(dim), nd, perm, scratch.allocator()));
 
-    Value shifted = x.permute(perm.as_ref(), mr);
+    Value shifted = permute(x, perm.as_ref(), mr);
     if (!outs.empty()) outs[0] = keel::move(shifted);
     if (outs.size() > 1u) outs[1] = fromVectorDouble(perm.as_ref(), true, mr);
     if (outs.size() > 2u) outs[2] = Value::matrix(0u, 0u, ValueType::DOUBLE, mr);
@@ -137,7 +138,7 @@ Value unshiftdata(const Value &x, const Value &perm, const Value &nshifts, keel:
     if (perm.isEmpty()) {
         const keel::f64 ns = nshifts.isEmpty() ? 0.0
             : (nshifts.isComplex() ? nshifts.toComplexScalar().real() : nshifts.toScalar());
-        return x.shiftdim(-keel::as<keel::i32>(ns), mr);
+        return shiftdim(x, -keel::as<keel::i32>(ns), mr);
     }
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
@@ -147,7 +148,7 @@ Value unshiftdata(const Value &x, const Value &perm, const Value &nshifts, keel:
         throw Error(keel::format("unshiftdata: perm must be a permutation of 1..{}", perm.numel()),
                     0, 0, "unshiftdata", "", "numkit:unshiftdata:badPerm");
     }
-    return x.ipermute(permVec.as_ref(), mr);
+    return ipermute(x, permVec.as_ref(), mr);
 }
 
 } // namespace numkit::signal

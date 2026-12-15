@@ -11,6 +11,7 @@
 #include <keel/ref.h>
 #include <keel/string.h>
 #include <stem/signal.h>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::signal {
 
@@ -136,7 +137,7 @@ Value evalFreqzH(const ParsedFilterArgs &p, keel::ArrayRef<keel::f64> wRad, cons
                  keel::Allocator *mr)
 {
     const keel::usize n = wRad.size();
-    Value H = Value::complexMatrix(outDims.rows(), outDims.cols(), mr);
+    Value H = createComplexMatrix(outDims.rows(), outDims.cols(), mr);
     if (n == 0u) return H;
     keel::MutArrayRef<keel::c64> hRef(H.complexDataMut(), n);
     if (p.isCplxTf) keel::discard(stem::signal::freqz(p.bc, p.ac, wRad, hRef));

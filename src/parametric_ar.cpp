@@ -13,6 +13,7 @@
 #include <keel/ref.h>
 #include <stem/signal.h>
 #include <stem/specfun.h>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::signal {
 
@@ -33,19 +34,19 @@ keel::i32 validateArOrder(const Value &x, const Value &pVal, const char *fn)
 template <typename ResT>
 void emitLevinsonOuts(const ResT &res, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    outs[0] = Value::fromRow(res.a.as_ref(), mr);
+    outs[0] = fromRow(res.a.as_ref(), mr);
     if (outs.size() > 1u) outs[1] = Value::scalar(res.e, mr);
-    if (outs.size() > 2u) outs[2] = Value::fromCol(res.k.as_ref(), mr);
+    if (outs.size() > 2u) outs[2] = fromCol(res.k.as_ref(), mr);
 }
 
 template <typename T, typename ResT>
 void emitRlevinsonOuts(const ResT &res, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    outs[0] = Value::fromCol(res.r.as_ref(), mr);
+    outs[0] = fromCol(res.r.as_ref(), mr);
     if (outs.size() > 1u) {
         const keel::usize dim = res.r.size();
         if constexpr (keel::IsSame<T, keel::c64>) {
-            Value uMat = Value::complexMatrix(dim, dim, mr);
+            Value uMat = createComplexMatrix(dim, dim, mr);
             keel::copy_n(res.u.data(), dim * dim, uMat.complexDataMut());
             outs[1] = keel::move(uMat);
         } else {
@@ -54,8 +55,8 @@ void emitRlevinsonOuts(const ResT &res, keel::MutArrayRef<Value> outs, keel::All
             outs[1] = keel::move(uMat);
         }
     }
-    if (outs.size() > 2u) outs[2] = Value::fromCol(res.k.as_ref(), mr);
-    if (outs.size() > 3u) outs[3] = Value::fromRow(res.e.as_ref(), mr);
+    if (outs.size() > 2u) outs[2] = fromCol(res.k.as_ref(), mr);
+    if (outs.size() > 3u) outs[3] = fromRow(res.e.as_ref(), mr);
 }
 
 } // namespace
@@ -142,9 +143,9 @@ void arburg(const Value &x, const Value &pVal, keel::MutArrayRef<Value> outs, ke
     if (isMat) {
         const keel::usize up = keel::as<keel::usize>(p);
         if (x.isComplex()) {
-            Value aOut = Value::complexMatrix(cols, up + 1u, mr);
+            Value aOut = createComplexMatrix(cols, up + 1u, mr);
             Value eOut = (outs.size() > 1u) ? Value::matrix(1u, cols, ValueType::DOUBLE, mr) : Value();
-            Value kOut = (outs.size() > 2u) ? Value::complexMatrix(up, cols, mr) : Value();
+            Value kOut = (outs.size() > 2u) ? createComplexMatrix(up, cols, mr) : Value();
             keel::discard(stem::signal::arburg_cols(
                 keel::MatRef<keel::c64>(x.viewComplex(scratch), rows, cols), p,
                 keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(aOut.complexDataMut(), cols * (up + 1u)), cols, up + 1u),
@@ -213,7 +214,7 @@ void lpc(const Value &x, const Value &pVal, keel::MutArrayRef<Value> outs, keel:
     auto resOpt = stem::signal::aryule(xv, p, scratch.allocator());
     const stem::signal::LevinsonResult res =
         resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::LevinsonResult(scratch.allocator());
-    outs[0] = Value::fromRow(res.a.as_ref(), mr);
+    outs[0] = fromRow(res.a.as_ref(), mr);
     if (outs.size() > 1u) outs[1] = Value::scalar(res.e, mr);
 }
 
@@ -226,7 +227,7 @@ void ac2poly(const Value &r, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
     auto resOpt = stem::signal::levinson(rv, p, scratch.allocator());
     const stem::signal::LevinsonResult res =
         resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::LevinsonResult(scratch.allocator());
-    outs[0] = Value::fromRow(res.a.as_ref(), mr);
+    outs[0] = fromRow(res.a.as_ref(), mr);
     if (outs.size() > 1u) outs[1] = Value::scalar(res.e, mr);
 }
 
@@ -251,9 +252,9 @@ void ac2rc(const Value &r, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
         auto resOpt = stem::signal::levinson(rv, p, scratch.allocator());
         const stem::signal::LevinsonComplexResult res =
             resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::LevinsonComplexResult(scratch.allocator());
-        outs[0] = Value::fromCol(res.k.as_ref(), mr);
+        outs[0] = fromCol(res.k.as_ref(), mr);
         if (outs.size() > 1u) {
-            Value r0 = Value::complexMatrix(cols, 1u, mr);
+            Value r0 = createComplexMatrix(cols, 1u, mr);
             stem::signal::copy_row0(keel::MatRef<keel::c64>(rv, rows, cols),
                                     keel::MutArrayRef<keel::c64>(r0.complexDataMut(), cols));
             outs[1] = keel::move(r0);
@@ -264,7 +265,7 @@ void ac2rc(const Value &r, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
     auto resOpt = stem::signal::levinson(rv, p, scratch.allocator());
     const stem::signal::LevinsonResult res =
         resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::LevinsonResult(scratch.allocator());
-    outs[0] = Value::fromCol(res.k.as_ref(), mr);
+    outs[0] = fromCol(res.k.as_ref(), mr);
     if (outs.size() > 1u) {
         Value r0 = Value::matrix(cols, 1u, ValueType::DOUBLE, mr);
         stem::signal::copy_row0(keel::MatRef<keel::f64>(rv, rows, cols),
@@ -329,7 +330,7 @@ void poly2rc(const Value &a, const Value &efinalVal, keel::MutArrayRef<Value> ou
     if (a.isComplex()) {
         const auto av = a.viewComplex(scratch);
         const keel::usize kLen = (av.size() > 1u) ? (av.size() - 1u) : 0u;
-        Value kOut = Value::complexMatrix(kLen, 1u, mr);
+        Value kOut = createComplexMatrix(kLen, 1u, mr);
         const auto r0Res = stem::signal::poly2rc(
             av, efinal, keel::MutArrayRef<keel::c64>(kOut.complexDataMut(), kLen), scratch.allocator());
         if (!r0Res.is_ok())

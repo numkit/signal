@@ -16,6 +16,7 @@
 #include <keel/ref.h>
 #include <keel/string.h>
 #include <stem/signal.h>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::signal {
 
@@ -372,7 +373,7 @@ void cpsd(const Value &x, const Value &y, keel::ArrayRef<Value> opts,
     const keel::usize nPairs = a.fMimo ? (mx * py) : keel::max(mx, py);
     Value Pxy = a.fMimo
         ? Value::matrix3d(nOut, mx, py, ValueType::COMPLEX, mr)
-        : Value::complexMatrix(nOut, nPairs, mr);
+        : createComplexMatrix(nOut, nPairs, mr);
     Value F = Value::matrix(nOut, 1u, ValueType::DOUBLE, mr);
     const keel::Error err = stem::signal::cpsd_ext(
         keel::MatRef<keel::f64>(x.viewDouble(scratch), nx, mx),
@@ -432,7 +433,7 @@ void tfestimate(const Value &x, const Value &y, keel::ArrayRef<Value> opts,
     resolveCrossDims(x, y, a, "tfestimate", scratch, win, nx, mx, py, noverlap, nfftEff, nOut, rng);
 
     const keel::usize nCols = keel::max(mx, py);
-    Value Txy = Value::complexMatrix(nOut, nCols, mr);
+    Value Txy = createComplexMatrix(nOut, nCols, mr);
     Value F = Value::matrix(nOut, 1u, ValueType::DOUBLE, mr);
     const keel::Error err = stem::signal::tfestimate_ext(
         keel::MatRef<keel::f64>(x.viewDouble(scratch), nx, mx),

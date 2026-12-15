@@ -3,6 +3,8 @@
 #include "signal_internal.hpp"
 #include <numkit/signal.hpp>
 #include <numkit/value/reductions.hpp>
+#include <numkit/value/transform.hpp>
+#include <numkit/value/value_factory.hpp>
 
 #include <keel/algo.h>
 #include <keel/arena.h>
@@ -61,7 +63,7 @@ Value downsample(const Value &x, const Value &nArg, const Value &phaseArg, keel:
     const GatherShape gs = computeGatherShape(x);
     const keel::usize outRows = (gs.rows > phase) ? ((gs.rows - phase + n - 1u) / n) : 0u;
     const Dims outDims = multirateOutDims(x, gs, outRows);
-    return Value::transformByElemWidthToDims(
+    return transformByElemWidthToDims(
         x, outDims, mr,
         [&]<class Elem>(keel::ArrayRef<Elem> in, keel::MutArrayRef<Elem> out) {
             keel::discard(stem::signal::downsample_cols(
@@ -86,7 +88,7 @@ Value upsample(const Value &x, const Value &nArg, const Value &phaseArg, keel::A
     const GatherShape gs = computeGatherShape(x);
     const keel::usize outRows = gs.rows * n;
     const Dims outDims = multirateOutDims(x, gs, outRows);
-    return Value::transformByElemWidthToDims(
+    return transformByElemWidthToDims(
         x, outDims, mr,
         [&]<class Elem>(keel::ArrayRef<Elem> in, keel::MutArrayRef<Elem> out) {
             keel::discard(stem::signal::upsample_cols(
@@ -220,10 +222,10 @@ void resample(const Value &x, const Value &pOrTx, keel::ArrayRef<Value> opts,
             ? Dims(1u, nOutDim)
             : x.dims().withDim(opDim - 1, nOutDim);
         outs[0] = numkit::narrowDoubleToSingleIf(
-            Value::fromBuffer(outDims, outFlat.as_ref(), ValueType::DOUBLE, mr), isSingle, mr);
+            fromBuffer(outDims, outFlat.as_ref(), ValueType::DOUBLE, mr), isSingle, mr);
         if (outs.size() > 1u) outs[1] = sameOrient(pOrTx, tyArr.size(), ValueType::DOUBLE, mr);
         if (outs.size() > 1u && !tyArr.empty()) keel::copy_n(tyArr.data(), tyArr.size(), outs[1].doubleDataMut());
-        if (outs.size() > 2u) outs[2] = Value::fromBuffer(Dims{1u, bArr.size()}, bArr.as_ref(), ValueType::DOUBLE, mr);
+        if (outs.size() > 2u) outs[2] = fromBuffer(Dims{1u, bArr.size()}, bArr.as_ref(), ValueType::DOUBLE, mr);
         return;
     }
 
@@ -273,7 +275,7 @@ void resample(const Value &x, const Value &pOrTx, keel::ArrayRef<Value> opts,
             throw Error("resample: rational resampling failed", 0, 0, "resample", "", "numkit:resample:failed");
     }
     outs[0] = numkit::narrowDoubleToSingleIf(keel::move(yOut), isSingle, mr);
-    if (outs.size() > 1u) outs[1] = Value::fromBuffer(Dims{1u, bArr.size()}, bArr.as_ref(), ValueType::DOUBLE, mr);
+    if (outs.size() > 1u) outs[1] = fromBuffer(Dims{1u, bArr.size()}, bArr.as_ref(), ValueType::DOUBLE, mr);
 }
 
 void resample(const Value &x, const Value &pArg, const Value &qArg, const Value &nArg,
@@ -354,7 +356,7 @@ Value intfilt(const Value &rArg, const Value &lArg, const Value &alphaArg, keel:
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         const auto h = stem::signal::intfilt_lagrange(r, n, scratch.allocator());
         if (!h.is_ok()) throw Error("intfilt: failed Lagrange filter computation", 0, 0, "intfilt", "", "numkit:intfilt:badSpec");
-        return Value::fromRow(h->as_ref(), mr);
+        return fromRow(h->as_ref(), mr);
     }
 
     const keel::f64 alpha = alphaArg.toScalar();
@@ -366,8 +368,8 @@ Value intfilt(const Value &rArg, const Value &lArg, const Value &alphaArg, keel:
     keel::Array<keel::f64> f2(scratch.allocator()), m(scratch.allocator());
     keel::discard(stem::signal::intfilt_band_spec(r, n, alpha, f2, m, scratch.allocator()));
     return firls(Value::scalar(order, mr),
-                 Value::fromBuffer(Dims{1u, f2.size()}, f2.as_ref(), ValueType::DOUBLE, mr),
-                 Value::fromBuffer(Dims{1u, m.size()}, m.as_ref(), ValueType::DOUBLE, mr),
+                 fromBuffer(Dims{1u, f2.size()}, f2.as_ref(), ValueType::DOUBLE, mr),
+                 fromBuffer(Dims{1u, m.size()}, m.as_ref(), ValueType::DOUBLE, mr),
                  Value(), Value(), mr);
 }
 
@@ -415,7 +417,7 @@ void interp(const Value &x, const Value &rArg, const Value &lArg, const Value &a
     Value yOut = sameOrient(x, res->y.size(), ValueType::DOUBLE, mr);
     if (!res->y.empty()) keel::copy_n(res->y.data(), res->y.size(), yOut.doubleDataMut());
     outs[0] = numkit::narrowDoubleToSingleIf(keel::move(yOut), isSingle, mr);
-    if (outs.size() > 1u) outs[1] = Value::fromCol(res->b.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = fromCol(res->b.as_ref(), mr);
 }
 
 Value fftfilt(const Value &b, const Value &x, const Value &nfftArg, keel::Allocator *mr)

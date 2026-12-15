@@ -11,6 +11,8 @@
 #include <keel/ref.h>
 #include <numkit/value/coercions.hpp>
 #include <numkit/value/slice_iter.hpp>
+#include <numkit/value/transform.hpp>
+#include <numkit/value/value_factory.hpp>
 #include <stem/signal.h>
 
 namespace numkit::signal {
@@ -32,7 +34,7 @@ Value dftmtx(const Value &nArg, keel::Allocator *mr)
         argcheck::expectedReal(nArg, 1, "n", "dftmtx"), 1, "n", "dftmtx"));
     if (n == 0u)
         throw Error("dftmtx: N must be positive", 0, 0, "dftmtx", "", "numkit:dftmtx:badN");
-    auto out = Value::complexMatrix(n, n, mr);
+    auto out = createComplexMatrix(n, n, mr);
     keel::discard(stem::signal::dftmtx(
         keel::MutMatRef<keel::c64>({out.complexDataMut(), n * n}, n, n)));
     return numkit::narrowComplexIfReal(out, mr);
@@ -47,7 +49,7 @@ void bitrevorder(const Value &x, keel::MutArrayRef<Value> outs, keel::Allocator 
         throw Error("bitrevorder: input length must be a power of two",
                     0, 0, "bitrevorder", "", "numkit:bitrevorder:badLength");
 
-    Value y = Value::transformByElemWidthToDims(
+    Value y = transformByElemWidthToDims(
         x, x.dims(), mr, [nSlice]<class Elem>(keel::ArrayRef<Elem> in, keel::MutArrayRef<Elem> out) {
             keel::discard(stem::signal::bitrevorder_slices(in, nSlice, out));
         });

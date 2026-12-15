@@ -178,7 +178,7 @@ Value sosfilt(const Value &sos, const Value &x, const Value &dim, keel::Allocato
     const auto sosMat = prepareSos(sos, sosD, "sosfilt", mr);
     if (!isFloatType(x.type())) {
         throw Error(keel::format("sosfilt: signal x must have floating point precision (got a {} {} array)",
-                                 x.shapeString(), mtypeName(x.type())),
+                                 x.dims().toString(), mtypeName(x.type())),
                     0, 0, "sosfilt", "", "numkit:sosfilt:xType");
     }
 
@@ -224,7 +224,7 @@ Value sosfiltfilt(const Value &sos, const Value &x, keel::Allocator *mr)
     const auto sosMat = prepareSos(sos, sosD, "sosfiltfilt", mr);
     if (x.type() != ValueType::DOUBLE && x.type() != ValueType::SINGLE) {
         throw Error(keel::format("sosfiltfilt: signal x must have floating point precision (got a {} {} array)",
-                                 x.shapeString(), mtypeName(x.type())),
+                                 x.dims().toString(), mtypeName(x.type())),
                     0, 0, "sosfiltfilt", "", "numkit:sosfiltfilt:xType");
     }
 

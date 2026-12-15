@@ -88,7 +88,7 @@ inline Value realColIfFlat(const keel::c64 *v, keel::usize n, keel::Allocator *m
         if (n > 0u) keel::vmath::real(v, out.doubleDataMut(), n);
         return out;
     }
-    return Value::fromCol(keel::ArrayRef<keel::c64>(v, n), mr);
+    return fromCol(keel::ArrayRef<keel::c64>(v, n), mr);
 }
 
 inline keel::Tuple<Value, Value, Value>
@@ -120,8 +120,8 @@ polyZp2Tf(const Value &z, const Value &p, keel::f64 k, keel::Allocator *mr)
     auto zv = readVecAsComplex(z, "zp2tf", scratch.allocator());
     auto pv = readVecAsComplex(p, "zp2tf", scratch.allocator());
     auto res = stem::poly::zp2tf(zv.as_ref(), pv.as_ref(), k, scratch.allocator());
-    return keel::make_tuple(Value::fromRow(res.num.as_ref(), mr),
-                            Value::fromRow(res.den.as_ref(), mr));
+    return keel::make_tuple(fromRow(res.num.as_ref(), mr),
+                            fromRow(res.den.as_ref(), mr));
 }
 
 void registerDspClasses(PluginContext &ctx);

@@ -12,6 +12,8 @@
 #include <keel/ref.h>
 #include <keel/vmath.h>
 #include <stem/signal.h>
+#include <numkit/value/datatypes.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::signal {
 
@@ -61,7 +63,7 @@ void requireSos(const Value &sos, const char *fn)
 Value complexColOrReal(keel::ArrayRef<keel::c64> v, keel::Allocator *mr)
 {
     if (keel::vmath::max_abs_imag(v.data(), v.size()) > 1e-12)
-        return Value::fromBuffer(Dims{v.size(), 1u}, v, ValueType::COMPLEX, mr);
+        return fromBuffer(Dims{v.size(), 1u}, v, ValueType::COMPLEX, mr);
     Value out = Value::matrix(v.size(), 1u, ValueType::DOUBLE, mr);
     keel::vmath::real(v.data(), out.doubleDataMut(), v.size());
     return out;
@@ -127,7 +129,7 @@ void cell2sos(const Value &c, keel::MutArrayRef<Value> outs, keel::Allocator *mr
         keel::fill(sd, sd + outRows * 6u, 0.0);
         keel::MutMatRef<keel::f64> sosRef({sd, outRows * 6u}, outRows, 6u);
         keel::ArenaTemp scratch = keel::get_scratch(mr);
-        c.forEachCell([&](keel::usize idx, const Value &pair) {
+        forEachCell(c, [&](keel::usize idx, const Value &pair) {
             if (idx < startIdx) return;
             if (!pair.isCell() || pair.numel() != 2u)
                 throw Error("cell2sos: each cell must be {B, A} pair", 0, 0, "cell2sos", "", "numkit:cell2sos:BadPair");
@@ -226,7 +228,7 @@ void tf2sos(const Value &b, const Value &a, const Value &order, const Value &sca
     if (!res.is_ok())
         throw Error("zp2sos: complex root has no conjugate in input", 0, 0, "zp2sos", "", "numkit:zp2sos:noConj");
 
-    Value sos = Value::fromBuffer(Dims{res->num_sections, 6u}, res->sos.as_ref(), ValueType::DOUBLE, mr);
+    Value sos = fromBuffer(Dims{res->num_sections, 6u}, res->sos.as_ref(), ValueType::DOUBLE, mr);
     sos = numkit::narrowDoubleToSingleIf(keel::move(sos), anySingle, mr);
     if (outs.size() > 1u) {
         outs[0] = keel::move(sos);
@@ -259,7 +261,7 @@ void zp2sos(const Value &z, const Value &p, const Value &kArg, const Value &orde
     if (!res.is_ok())
         throw Error("zp2sos: complex root has no conjugate in input", 0, 0, "zp2sos", "", "numkit:zp2sos:noConj");
 
-    Value sos = Value::fromBuffer(Dims{res->num_sections, 6u}, res->sos.as_ref(), ValueType::DOUBLE, mr);
+    Value sos = fromBuffer(Dims{res->num_sections, 6u}, res->sos.as_ref(), ValueType::DOUBLE, mr);
     sos = numkit::narrowDoubleToSingleIf(keel::move(sos), anySingle, mr);
     if (outs.size() > 1u) {
         outs[0] = keel::move(sos);
@@ -277,8 +279,8 @@ void sos2tf(const Value &sos, const Value &gArg, keel::MutArrayRef<Value> outs, 
     const keel::usize L = sos.dims().rows();
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto res = stem::signal::sos2tf(keel::MatRef<keel::f64>(sos.viewDouble(scratch), L, 6u), g, scratch.allocator());
-    if (!outs.empty()) outs[0] = res.is_ok() ? Value::fromBuffer(Dims{1u, res->b.size()}, res->b.as_ref(), ValueType::DOUBLE, mr) : Value::matrix(1u, 0u, ValueType::DOUBLE, mr);
-    if (outs.size() > 1u) outs[1] = res.is_ok() ? Value::fromBuffer(Dims{1u, res->a.size()}, res->a.as_ref(), ValueType::DOUBLE, mr) : Value::matrix(1u, 0u, ValueType::DOUBLE, mr);
+    if (!outs.empty()) outs[0] = res.is_ok() ? fromBuffer(Dims{1u, res->b.size()}, res->b.as_ref(), ValueType::DOUBLE, mr) : Value::matrix(1u, 0u, ValueType::DOUBLE, mr);
+    if (outs.size() > 1u) outs[1] = res.is_ok() ? fromBuffer(Dims{1u, res->a.size()}, res->a.as_ref(), ValueType::DOUBLE, mr) : Value::matrix(1u, 0u, ValueType::DOUBLE, mr);
 }
 
 void sos2zp(const Value &sos, const Value &gArg, keel::MutArrayRef<Value> outs, keel::Allocator *mr)

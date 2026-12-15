@@ -11,6 +11,7 @@
 #include <keel/ref.h>
 #include <keel/string.h>
 #include <stem/signal.h>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::signal {
 
@@ -45,7 +46,7 @@ Value uencode(const Value &u, const Value &nArg, const Value &vArg,
     auto uView = u.viewDouble(scratch);
     auto qBuf = scratch.alloc_slice<keel::f64>(u.numel());
     stem::signal::uencode_quantize(uView, vPeak, n, signedOut, qBuf);
-    return Value::fromBuffer(u.dims(), keel::ArrayRef<keel::f64>(qBuf.data(), qBuf.size()), vt, mr);
+    return fromBuffer(u.dims(), keel::ArrayRef<keel::f64>(qBuf.data(), qBuf.size()), vt, mr);
 }
 
 Value udecode(const Value &u, const Value &nArg, const Value &vArg,
@@ -163,12 +164,12 @@ Value polystab(const Value &a, keel::Allocator *mr)
     if (a.isComplex()) {
         keel::Array<keel::c64> res(scratch.allocator());
         keel::discard(stem::signal::polystab_trim(a.viewComplex(scratch), res, scratch.allocator()));
-        return Value::fromRow(res.as_ref(), mr);
+        return fromRow(res.as_ref(), mr);
     }
 
     keel::Array<keel::f64> res(scratch.allocator());
     keel::discard(stem::signal::polystab_trim(a.viewDouble(scratch), res, scratch.allocator()));
-    return numkit::narrowDoubleToSingleIf(Value::fromRow(res.as_ref(), mr), aSingle, mr);
+    return numkit::narrowDoubleToSingleIf(fromRow(res.as_ref(), mr), aSingle, mr);
 }
 
 } // namespace numkit::signal

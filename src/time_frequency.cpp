@@ -15,6 +15,7 @@
 #include <keel/ref.h>
 #include <keel/string.h>
 #include <stem/signal.h>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::signal {
 
@@ -96,7 +97,7 @@ Value transposeMat2d(const Value &src, keel::Allocator *mr)
 {
     const keel::usize r = src.dims().rows(), c = src.dims().cols();
     if (src.isComplex()) {
-        Value dst = Value::complexMatrix(c, r, mr);
+        Value dst = createComplexMatrix(c, r, mr);
         stem::signal::transpose_mat(
             keel::MatRef<keel::c64>(keel::ArrayRef<keel::c64>(src.complexData(), r * c), r, c),
             keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(dst.complexDataMut(), r * c), c, r));
@@ -240,7 +241,7 @@ void spectrogram(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<V
     const keel::usize nFreqs = fVecPtr ? fVecPtr->numel()
                                      : ((rng == stem::signal::StftRange::OneSided) ? (nfft / 2u + 1u) : nfft);
 
-    Value S = Value::complexMatrix(nFreqs, nSegments, mr);
+    Value S = createComplexMatrix(nFreqs, nSegments, mr);
     Value F = Value::matrix(nFreqs, 1u, ValueType::DOUBLE, mr);
     Value T = Value::matrix(1u, nSegments, ValueType::DOUBLE, mr);
     const keel::MutMatRef<keel::c64> sMat = (nFreqs > 0u && nSegments > 0u)
@@ -327,7 +328,7 @@ void stft(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> o
     const keel::usize N = isMatrix ? x.dims().rows() : x.numel();
     const keel::usize nCh = isMatrix ? x.dims().cols() : 1u;
     if (N == 0u || x.numel() == 0u) {
-        outs[0] = Value::complexMatrix(0u, 0u, mr);
+        outs[0] = createComplexMatrix(0u, 0u, mr);
         if (outs.size() > 1u) outs[1] = Value::matrix(0u, 1u, ValueType::DOUBLE, mr);
         if (outs.size() > 2u) outs[2] = Value::matrix(0u, 1u, ValueType::DOUBLE, mr);
         return;
@@ -352,7 +353,7 @@ void stft(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> o
 
     Value S = (nCh > 1u)
         ? Value::matrix3d(outRows, K, nCh, ValueType::COMPLEX, mr)
-        : Value::complexMatrix(outRows, K, mr);
+        : createComplexMatrix(outRows, K, mr);
     keel::MutArrayRef<keel::c64> sRef(S.complexDataMut(), outRows * K * nCh);
     if (x.isComplex()) {
         keel::discard(stem::signal::stft_batch(
@@ -438,7 +439,7 @@ void istft(const Value &s, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> 
 
     const keel::usize hop = M - OL;
     const keel::usize Nout = (K - 1u) * hop + M;
-    Value cOut = Value::complexMatrix(Nout, 1u, mr);
+    Value cOut = createComplexMatrix(Nout, 1u, mr);
     bool isReal = true;
     keel::discard(stem::signal::istft(
         keel::MatRef<keel::c64>(s.toComplexArray(scratch.allocator()).as_ref(), inRows, K),

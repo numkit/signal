@@ -10,6 +10,7 @@
 #include <keel/memory.h>
 #include <keel/ref.h>
 #include <stem/signal.h>
+#include <numkit/value/transform.hpp>
 
 namespace numkit::signal {
 
@@ -87,7 +88,7 @@ Value convmtx(const Value &h, const Value &nArg, keel::Allocator *mr)
     const keel::usize outRows = hIsCol ? (n + nh - 1u) : n;
     const keel::usize outCols = hIsCol ? n : (n + nh - 1u);
 
-    return Value::transformByElemWidthToDims(
+    return transformByElemWidthToDims(
         h, Dims(outRows, outCols), mr,
         [&]<class Elem>(keel::ArrayRef<Elem> in, keel::MutArrayRef<Elem> out) {
             keel::discard(stem::signal::convmtx(in, n, hIsCol, keel::MutMatRef<Elem>(out, outRows, outCols)));

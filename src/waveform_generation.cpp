@@ -12,6 +12,7 @@
 #include <keel/string.h>
 #include <numkit/sys/plugin.hpp>
 #include <stem/signal.h>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::signal {
 
@@ -73,7 +74,7 @@ struct PulstranCtx {
 keel::Error pulstranHandleCb(keel::ArrayRef<keel::f64> shifted, keel::MutArrayRef<keel::f64> pulse, void *opaque)
 {
     auto *pc = static_cast<PulstranCtx *>(opaque);
-    Value shiftedVal = Value::fromBuffer(pc->tDims, shifted, ValueType::DOUBLE, pc->mr);
+    Value shiftedVal = fromBuffer(pc->tDims, shifted, ValueType::DOUBLE, pc->mr);
     keel::Array<Value> callArgs(1u + pc->opts.size(), Value(), pc->mr);
     callArgs[0] = keel::move(shiftedVal);
     if (!pc->opts.empty()) keel::copy_n(pc->opts.data(), pc->opts.size(), callArgs.data() + 1u);

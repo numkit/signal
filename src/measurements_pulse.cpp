@@ -13,6 +13,7 @@
 #include <keel/ref.h>
 #include <keel/string.h>
 #include <stem/signal.h>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::signal {
 
@@ -31,7 +32,7 @@ constexpr argcheck::EnumChoice<stem::signal::PulsePolarity> kPulsePolarity[] = {
 Value colFromArr(keel::ArrayRef<keel::f64> a, keel::Allocator *mr)
 {
     if (a.empty()) return Value::matrix(0u, 1u, ValueType::DOUBLE, mr);
-    return Value::fromCol(a, mr);
+    return fromCol(a, mr);
 }
 
 void parseFsOrT(const Value *v, keel::usize nx, keel::ArrayRef<keel::f64> &tOut, keel::f64 &fsOut,

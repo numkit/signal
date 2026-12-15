@@ -4,6 +4,8 @@
 #include <numkit/signal.hpp>
 #include <numkit/value/reductions.hpp>
 #include <numkit/value/vecdim.hpp>
+#include <numkit/value/tensor_ops.hpp>
+#include <numkit/value/value_factory.hpp>
 
 #include <keel/algo.h>
 #include <keel/arena.h>
@@ -187,12 +189,12 @@ void cusum(const Value &x, const Value &climitVal, const Value &mshiftVal,
         throw Error("cusum: invalid parameters", 0, 0, "cusum", "", "numkit:cusum:badParam");
 
     outs[0] = res->iupper.empty() ? Value::matrix(0u, 1u, ValueType::DOUBLE, mr)
-                                  : Value::fromCol(res->iupper.as_ref(), mr);
+                                  : fromCol(res->iupper.as_ref(), mr);
     if (outs.size() > 1u)
         outs[1] = res->ilower.empty() ? Value::matrix(0u, 1u, ValueType::DOUBLE, mr)
-                                      : Value::fromCol(res->ilower.as_ref(), mr);
-    if (outs.size() > 2u) outs[2] = Value::fromCol(res->uppersum.as_ref(), mr);
-    if (outs.size() > 3u) outs[3] = Value::fromCol(res->lowersum.as_ref(), mr);
+                                      : fromCol(res->ilower.as_ref(), mr);
+    if (outs.size() > 2u) outs[2] = fromCol(res->uppersum.as_ref(), mr);
+    if (outs.size() > 3u) outs[3] = fromCol(res->lowersum.as_ref(), mr);
 }
 
 [[nodiscard]] bool parseRmsNanFlag(const Value &v, bool &omitNan)
@@ -250,7 +252,7 @@ Value rms(const Value &x, const Value &dim, const Value &nanflag, keel::Allocato
     if (!vecdimSet.empty()) {
         if (vecdim::coversAllDims(vecdimSet, work)) {
             Value flat = (work.numel() == 0u) ? Value::matrix(1u, 0u, ValueType::DOUBLE, scratch.allocator())
-                                              : numkit::toDoubleArray(work, scratch.allocator()).orientVector(false, scratch.allocator());
+                                              : orientVector(numkit::toDoubleArray(work, scratch.allocator()), false, scratch.allocator());
             out = reduceOne(flat, 2, mr);
         } else if (work.isEmpty()) {
             const keel::i32 rank = vecdim::realRank(work);
@@ -353,10 +355,10 @@ void envspectrum(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<V
     if (!res.is_ok())
         throw Error("envspectrum: computation failed", 0, 0, "envspectrum", "", "numkit:envspectrum:failed");
 
-    outs[0] = Value::fromCol(res->es.as_ref(), mr);
-    if (outs.size() > 1u) outs[1] = Value::fromCol(res->f.as_ref(), mr);
-    if (outs.size() > 2u) outs[2] = Value::fromCol(res->env.as_ref(), mr);
-    if (outs.size() > 3u) outs[3] = Value::fromCol(res->t.as_ref(), mr);
+    outs[0] = fromCol(res->es.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = fromCol(res->f.as_ref(), mr);
+    if (outs.size() > 2u) outs[2] = fromCol(res->env.as_ref(), mr);
+    if (outs.size() > 3u) outs[3] = fromCol(res->t.as_ref(), mr);
 }
 
 void tachorpm(const Value &x, const Value &fsVal, keel::ArrayRef<Value> opts,
@@ -399,9 +401,9 @@ void tachorpm(const Value &x, const Value &fsVal, keel::ArrayRef<Value> opts,
     const auto res = stem::signal::tachorpm_full(x.viewDouble(scratch), fs, topts, scratch.allocator());
     if (!res.is_ok())
         throw Error("tachorpm: invalid parameters or insufficient pulses", 0, 0, "tachorpm", "", "numkit:tachorpm:failed");
-    outs[0] = Value::fromCol(res->rpm.as_ref(), mr);
-    if (outs.size() > 1u) outs[1] = Value::fromCol(res->time.as_ref(), mr);
-    if (outs.size() > 2u) outs[2] = Value::fromCol(res->tp.as_ref(), mr);
+    outs[0] = fromCol(res->rpm.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = fromCol(res->time.as_ref(), mr);
+    if (outs.size() > 2u) outs[2] = fromCol(res->tp.as_ref(), mr);
 }
 
 void rainflow(const Value &c, const Value &arg2, const Value &arg3,
@@ -459,9 +461,9 @@ void rainflow(const Value &c, const Value &arg2, const Value &arg3,
         if (!res->rm.empty()) keel::copy_n(res->rm.data(), res->rm.size(), rmOut.doubleDataMut());
         outs[1] = keel::move(rmOut);
     }
-    if (outs.size() > 2u) outs[2] = Value::fromCol(res->rmr.as_ref(), mr);
-    if (outs.size() > 3u) outs[3] = Value::fromCol(res->rmm.as_ref(), mr);
-    if (outs.size() > 4u) outs[4] = Value::fromCol(res->idx.as_ref(), mr);
+    if (outs.size() > 2u) outs[2] = fromCol(res->rmr.as_ref(), mr);
+    if (outs.size() > 3u) outs[3] = fromCol(res->rmm.as_ref(), mr);
+    if (outs.size() > 4u) outs[4] = fromCol(res->idx.as_ref(), mr);
 }
 
 void tsa(const Value &x, const Value &fsVal, const Value &tpulse, keel::ArrayRef<Value> opts,
@@ -504,9 +506,9 @@ void tsa(const Value &x, const Value &fsVal, const Value &tpulse, keel::ArrayRef
         x.viewDouble(scratch), tIn, fs, tpulse.viewDouble(scratch), topts, scratch.allocator());
     if (!res.is_ok())
         throw Error("tsa: computation failed", 0, 0, "tsa", "", "numkit:tsa:failed");
-    outs[0] = Value::fromCol(res->avg.as_ref(), mr);
-    if (outs.size() > 1u) outs[1] = Value::fromCol(res->time.as_ref(), mr);
-    if (outs.size() > 2u) outs[2] = Value::fromCol(res->phase.as_ref(), mr);
+    outs[0] = fromCol(res->avg.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = fromCol(res->time.as_ref(), mr);
+    if (outs.size() > 2u) outs[2] = fromCol(res->phase.as_ref(), mr);
     if (outs.size() > 3u) outs[3] = Value::scalar(res->rpm, mr);
 }
 

@@ -15,6 +15,7 @@
 #include <keel/string.h>
 #include <numkit/sys/plugin.hpp>
 #include <stem/signal_stream.h>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::signal {
 
@@ -238,8 +239,8 @@ BuiltinClass makeArrayPlotClass()
         if (name.equals_ignore_ascii_case("XLabel")) { out = Value::fromString(p.xLabel, mr); return true; }
         if (name.equals_ignore_ascii_case("YLabel")) { out = Value::fromString(p.yLabel, mr); return true; }
         if (name.equals_ignore_ascii_case("Name")) { out = Value::fromString(p.name, mr); return true; }
-        if (name.equals_ignore_ascii_case("YLimits")) { out = Value::fromRow(p.yLimits.as_ref(), mr); return true; }
-        if (name.equals_ignore_ascii_case("Position")) { out = Value::fromRow(p.position.as_ref(), mr); return true; }
+        if (name.equals_ignore_ascii_case("YLimits")) { out = fromRow(p.yLimits.as_ref(), mr); return true; }
+        if (name.equals_ignore_ascii_case("Position")) { out = fromRow(p.position.as_ref(), mr); return true; }
         return false;
     };
     cls.propSet = [](Value &self, keel::StringRef name, const Value &val, CallContext &ctx) -> bool {

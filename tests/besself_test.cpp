@@ -8,6 +8,7 @@
 #include <numkit/bundle/standard_engine.hpp>
 #include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
+#include <numkit/value/subscripts.hpp>
 
 using namespace numkit;
 
@@ -64,5 +65,5 @@ TEST_F(BesselfTest, PublicApi)
     eval("[b, a] = besself(2, 1);");
     Value a = *engine.getVariable("a");
     ASSERT_EQ(a.numel(), 3u);
-    EXPECT_NEAR(a.elemAsDouble(1), 1.732051, 1e-5);
+    EXPECT_NEAR(elemAsDouble(a, 1), 1.732051, 1e-5);
 }

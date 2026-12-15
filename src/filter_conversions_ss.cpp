@@ -10,6 +10,7 @@
 #include <keel/memory.h>
 #include <keel/ref.h>
 #include <stem/signal.h>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::signal {
 
@@ -23,7 +24,7 @@ Value rightPadPolyRow(const Value &v, keel::usize targetLen, keel::Allocator *mr
     if (v.numel() > 0u) {
         v.copyAsDouble(keel::MutArrayRef<keel::f64>(buf.data(), v.numel()));
     }
-    return Value::fromRow(buf.as_ref(), mr);
+    return fromRow(buf.as_ref(), mr);
 }
 
 } // namespace
@@ -61,10 +62,10 @@ void tf2ss(const Value &b, const Value &a, keel::MutArrayRef<Value> outs, keel::
         if (!simo.is_ok())
             throw Error("tf2ss: transfer function is improper or invalid", 0, 0, "tf2ss", "", "numkit:tf2ss:badArg");
         const keel::usize N = simo->order;
-        if (!outs.empty()) outs[0] = Value::fromBuffer(Dims{N, N}, simo->a.as_ref(), ValueType::DOUBLE, mr);
-        if (outs.size() > 1u) outs[1] = Value::fromBuffer(Dims{N, 1u}, simo->b.as_ref(), ValueType::DOUBLE, mr);
-        if (outs.size() > 2u) outs[2] = Value::fromBuffer(Dims{M, N}, simo->c.as_ref(), ValueType::DOUBLE, mr);
-        if (outs.size() > 3u) outs[3] = Value::fromBuffer(Dims{M, 1u}, simo->d.as_ref(), ValueType::DOUBLE, mr);
+        if (!outs.empty()) outs[0] = fromBuffer(Dims{N, N}, simo->a.as_ref(), ValueType::DOUBLE, mr);
+        if (outs.size() > 1u) outs[1] = fromBuffer(Dims{N, 1u}, simo->b.as_ref(), ValueType::DOUBLE, mr);
+        if (outs.size() > 2u) outs[2] = fromBuffer(Dims{M, N}, simo->c.as_ref(), ValueType::DOUBLE, mr);
+        if (outs.size() > 3u) outs[3] = fromBuffer(Dims{M, 1u}, simo->d.as_ref(), ValueType::DOUBLE, mr);
         return;
     }
 
@@ -73,9 +74,9 @@ void tf2ss(const Value &b, const Value &a, keel::MutArrayRef<Value> outs, keel::
         throw Error("tf2ss: transfer function is improper or invalid", 0, 0, "tf2ss", "", "numkit:tf2ss:badArg");
     const stem::signal::StateSpaceResult &ss = *ssOpt;
     const keel::usize N = ss.order;
-    if (!outs.empty()) outs[0] = Value::fromBuffer(Dims{N, N}, ss.a.as_ref(), ValueType::DOUBLE, mr);
-    if (outs.size() > 1u) outs[1] = Value::fromBuffer(Dims{N, 1u}, ss.b.as_ref(), ValueType::DOUBLE, mr);
-    if (outs.size() > 2u) outs[2] = Value::fromBuffer(Dims{1u, N}, ss.c.as_ref(), ValueType::DOUBLE, mr);
+    if (!outs.empty()) outs[0] = fromBuffer(Dims{N, N}, ss.a.as_ref(), ValueType::DOUBLE, mr);
+    if (outs.size() > 1u) outs[1] = fromBuffer(Dims{N, 1u}, ss.b.as_ref(), ValueType::DOUBLE, mr);
+    if (outs.size() > 2u) outs[2] = fromBuffer(Dims{1u, N}, ss.c.as_ref(), ValueType::DOUBLE, mr);
     if (outs.size() > 3u) outs[3] = Value::scalar(ss.d, mr);
 }
 
@@ -95,8 +96,8 @@ void ss2tf(const Value &a, const Value &b, const Value &c, const Value &dArg,
     if (N == 0u) {
         const keel::f64 b1[1] = {d};
         const keel::f64 a1[1] = {1.0};
-        if (!outs.empty()) outs[0] = Value::fromRow(keel::ArrayRef<keel::f64>(b1, 1u), mr);
-        if (outs.size() > 1u) outs[1] = Value::fromRow(keel::ArrayRef<keel::f64>(a1, 1u), mr);
+        if (!outs.empty()) outs[0] = fromRow(keel::ArrayRef<keel::f64>(b1, 1u), mr);
+        if (outs.size() > 1u) outs[1] = fromRow(keel::ArrayRef<keel::f64>(a1, 1u), mr);
         return;
     }
 
@@ -104,8 +105,8 @@ void ss2tf(const Value &a, const Value &b, const Value &c, const Value &dArg,
     const auto res = stem::signal::ss2tf(
         keel::MatRef<keel::f64>(a.viewDouble(scratch), N, N),
         b.viewDouble(scratch), c.viewDouble(scratch), d, scratch.allocator());
-    if (!outs.empty()) outs[0] = res.is_ok() ? Value::fromRow(res->b.as_ref(), mr) : Value::fromRow<keel::f64>({}, mr);
-    if (outs.size() > 1u) outs[1] = res.is_ok() ? Value::fromRow(res->a.as_ref(), mr) : Value::fromRow<keel::f64>({}, mr);
+    if (!outs.empty()) outs[0] = res.is_ok() ? fromRow(res->b.as_ref(), mr) : fromRow<keel::f64>({}, mr);
+    if (outs.size() > 1u) outs[1] = res.is_ok() ? fromRow(res->a.as_ref(), mr) : fromRow<keel::f64>({}, mr);
 }
 
 void ss2zp(const Value &a, const Value &b, const Value &c, const Value &d,
@@ -126,9 +127,9 @@ void zp2ss(const Value &z, const Value &p, const Value &kArg,
     if (!res.is_ok())
         throw Error("zp2ss: invalid zero-pole-gain specification", 0, 0, "zp2ss", "", "numkit:zp2ss:badArg");
     const keel::usize N = res->order;
-    if (!outs.empty()) outs[0] = Value::fromBuffer(Dims{N, N}, res->a.as_ref(), ValueType::DOUBLE, mr);
-    if (outs.size() > 1u) outs[1] = Value::fromBuffer(Dims{N, 1u}, res->b.as_ref(), ValueType::DOUBLE, mr);
-    if (outs.size() > 2u) outs[2] = Value::fromBuffer(Dims{1u, N}, res->c.as_ref(), ValueType::DOUBLE, mr);
+    if (!outs.empty()) outs[0] = fromBuffer(Dims{N, N}, res->a.as_ref(), ValueType::DOUBLE, mr);
+    if (outs.size() > 1u) outs[1] = fromBuffer(Dims{N, 1u}, res->b.as_ref(), ValueType::DOUBLE, mr);
+    if (outs.size() > 2u) outs[2] = fromBuffer(Dims{1u, N}, res->c.as_ref(), ValueType::DOUBLE, mr);
     if (outs.size() > 3u) outs[3] = Value::scalar(res->d, mr);
 }
 

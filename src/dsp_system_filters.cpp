@@ -15,6 +15,7 @@
 #include <keel/string.h>
 #include <numkit/sys/plugin.hpp>
 #include <stem/signal_stream.h>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::signal {
 
@@ -212,8 +213,8 @@ BuiltinClass makeIirFilterClass()
         if (!os || !os->native) return false;
         const auto &p = *static_cast<const IirFilterPayload *>(os->native.get());
         if (name.equals_ignore_ascii_case("Structure")) { out = Value::fromString(p.structure, mr); return true; }
-        if (name.equals_ignore_ascii_case("Numerator")) { out = Value::fromRow(p.num.as_ref(), mr); return true; }
-        if (name.equals_ignore_ascii_case("Denominator")) { out = Value::fromRow(p.den.as_ref(), mr); return true; }
+        if (name.equals_ignore_ascii_case("Numerator")) { out = fromRow(p.num.as_ref(), mr); return true; }
+        if (name.equals_ignore_ascii_case("Denominator")) { out = fromRow(p.den.as_ref(), mr); return true; }
         return false;
     };
     cls.propSet = [](Value &self, keel::StringRef name, const Value &val, CallContext &ctx) -> bool {
@@ -248,7 +249,7 @@ BuiltinClass makeFirInterpClass()
         if (!os || !os->native) return false;
         const auto &p = *static_cast<const FirInterpPayload *>(os->native.get());
         if (name.equals_ignore_ascii_case("InterpolationFactor")) { out = Value::scalar(keel::as<keel::f64>(p.bank.factor), mr); return true; }
-        if (name.equals_ignore_ascii_case("Numerator")) { out = Value::fromRow(p.bank.num.as_ref(), mr); return true; }
+        if (name.equals_ignore_ascii_case("Numerator")) { out = fromRow(p.bank.num.as_ref(), mr); return true; }
         return false;
     };
     cls.propSet = [](Value &self, keel::StringRef name, const Value &val, CallContext &ctx) -> bool {

@@ -12,6 +12,7 @@
 #include <keel/memory.h>
 #include <keel/ref.h>
 #include <stem/signal.h>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::signal {
 
@@ -49,7 +50,7 @@ void runArCovMethod(const Value &x, const Value &pVal, keel::MutArrayRef<Value> 
         auto resOpt = cplxKernel(x.viewComplex(scratch), p, scratch.allocator());
         const stem::signal::ArComplexResult res =
             resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::ArComplexResult(scratch.allocator());
-        outs[0] = Value::fromRow(res.a.as_ref(), mr);
+        outs[0] = fromRow(res.a.as_ref(), mr);
         if (outs.size() > 1u) outs[1] = Value::scalar(res.e, mr);
         return;
     }
@@ -57,7 +58,7 @@ void runArCovMethod(const Value &x, const Value &pVal, keel::MutArrayRef<Value> 
     auto resOpt = realKernel(xv, p, scratch.allocator());
     const stem::signal::ArResult res =
         resOpt.is_ok() ? keel::move(*resOpt) : stem::signal::ArResult(scratch.allocator());
-    outs[0] = Value::fromRow(res.a.as_ref(), mr);
+    outs[0] = fromRow(res.a.as_ref(), mr);
     if (outs.size() > 1u) outs[1] = Value::scalar(res.e, mr);
 }
 
@@ -137,16 +138,16 @@ void runInvFreq(const Value &H, const Value &w, const Value &nbVal, const Value 
         if (!tfOpt.is_ok())
             throw Error(keel::format("{}: invalid fit arguments", fn),
                         0, 0, fn, "", keel::format("numkit:{}:invalidArgs", fn));
-        outs[0] = Value::fromRow(tfOpt->b.as_ref(), mr);
-        if (outs.size() > 1u) outs[1] = Value::fromRow(tfOpt->a.as_ref(), mr);
+        outs[0] = fromRow(tfOpt->b.as_ref(), mr);
+        if (outs.size() > 1u) outs[1] = fromRow(tfOpt->a.as_ref(), mr);
         return;
     }
 
     auto tfOpt = realKernel(Hv.as_ref(), wv, nb, na, wtRef, iter, tol, scratch.allocator());
     const stem::signal::TfResult tf =
         tfOpt.is_ok() ? keel::move(*tfOpt) : stem::signal::TfResult(scratch.allocator());
-    outs[0] = Value::fromRow(tf.b.as_ref(), mr);
-    if (outs.size() > 1u) outs[1] = Value::fromRow(tf.a.as_ref(), mr);
+    outs[0] = fromRow(tf.b.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = fromRow(tf.a.as_ref(), mr);
 }
 
 void runStmcbCore(const Value &y, const Value &x, keel::i32 nb, keel::i32 na,
@@ -184,8 +185,8 @@ void runStmcbCore(const Value &y, const Value &x, keel::i32 nb, keel::i32 na,
         scratch.allocator());
     const stem::signal::TfResult tf =
         tfOpt.is_ok() ? keel::move(*tfOpt) : stem::signal::TfResult(scratch.allocator());
-    outs[0] = Value::fromRow(tf.b.as_ref(), mr);
-    if (outs.size() > 1u) outs[1] = Value::fromRow(tf.a.as_ref(), mr);
+    outs[0] = fromRow(tf.b.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = fromRow(tf.a.as_ref(), mr);
 }
 
 } // namespace
@@ -247,8 +248,8 @@ void prony(const Value &h, const Value &nbVal, const Value &naVal,
     auto tfOpt = stem::signal::prony(hv, nb, na, scratch.allocator());
     const stem::signal::TfResult tf =
         tfOpt.is_ok() ? keel::move(*tfOpt) : stem::signal::TfResult(scratch.allocator());
-    outs[0] = Value::fromRow(tf.b.as_ref(), mr);
-    if (outs.size() > 1u) outs[1] = Value::fromRow(tf.a.as_ref(), mr);
+    outs[0] = fromRow(tf.b.as_ref(), mr);
+    if (outs.size() > 1u) outs[1] = fromRow(tf.a.as_ref(), mr);
 }
 
 void stmcb(const Value &x, const Value &qOrU, const Value &p, const Value &arg4,
@@ -300,8 +301,8 @@ void corrmtx(const Value &x, const Value &mVal, const Value &method,
     const keel::usize cols = keel::as<keel::usize>(m + 1);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (x.isComplex()) {
-        Value X = Value::complexMatrix(rows, cols, mr);
-        Value R = (outs.size() > 1u) ? Value::complexMatrix(cols, cols, mr) : Value();
+        Value X = createComplexMatrix(rows, cols, mr);
+        Value R = (outs.size() > 1u) ? createComplexMatrix(cols, cols, mr) : Value();
         const keel::Error err = stem::signal::corrmtx(
             x.viewComplex(scratch), m, meth,
             keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(X.complexDataMut(), rows * cols), rows, cols),
