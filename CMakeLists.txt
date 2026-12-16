@@ -101,7 +101,7 @@ if(NOT TARGET stem::signal)
     FetchContent_Declare(
         stem_signal
         GIT_REPOSITORY https://github.com/stemcpp/signal.git
-        GIT_TAG        6c9c9a65be6de932dfdb2c5a5245fd4b955c62d2
+        GIT_TAG        7b55ba33dbe33b3e4a3e40db6b0725e9b8809761
     )
     FetchContent_MakeAvailable(stem_signal)
 endif()
@@ -125,7 +125,7 @@ if(NOT TARGET stem::poly)
     FetchContent_Declare(
         stem_poly
         GIT_REPOSITORY https://github.com/stemcpp/poly.git
-        GIT_TAG        197b4dbfc9a48d4afd747082595060202f8482b7
+        GIT_TAG        19ced6cd40514f609815fb275b015a35a495fefb
     )
     FetchContent_MakeAvailable(stem_poly)
 endif()
@@ -150,7 +150,7 @@ if(NOT TARGET stem::specfun)
     FetchContent_Declare(
         stem_specfun
         GIT_REPOSITORY https://github.com/stemcpp/specfun.git
-        GIT_TAG        040a9614b19f1e3fee93116cfdb28abd47659ae8
+        GIT_TAG        76d8c84560169d99bbebc43bf99e3f1c531e977d
     )
     FetchContent_MakeAvailable(stem_specfun)
 endif()
