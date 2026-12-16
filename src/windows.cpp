@@ -18,7 +18,7 @@ namespace numkit::signal {
 
 namespace {
 
-keel::usize checkWindowLength(const Value &lVal, const char *fn)
+keel::usize checkWindowLength(const Value &lVal, keel::StringRef fn)
 {
     const keel::f64 raw = argcheck::expectedReal(lVal, 1, "L", fn);
     if (!keel::is_finite(raw) || raw < 0.0)
@@ -27,7 +27,7 @@ keel::usize checkWindowLength(const Value &lVal, const char *fn)
     return keel::as<keel::usize>(keel::round_i64(raw));
 }
 
-void parseWindowOpt(const Value &arg, const char *fn, bool allowSflag,
+void parseWindowOpt(const Value &arg, keel::StringRef fn, bool allowSflag,
                     bool &periodic, bool &wantSingle)
 {
     if (arg.isUnset() || arg.isEmpty()) return;
@@ -52,7 +52,7 @@ void parseWindowOpt(const Value &arg, const char *fn, bool allowSflag,
 
 template <typename Fn>
 Value buildSimpleWindow(const Value &lVal, const Value &opt1, const Value &opt2,
-                        const char *fn, bool allowSflag, Fn &&fillSym,
+                        keel::StringRef fn, bool allowSflag, Fn &&fillSym,
                         keel::Allocator *mr)
 {
     const keel::usize L = checkWindowLength(lVal, fn);
@@ -76,8 +76,8 @@ Value buildSimpleWindow(const Value &lVal, const Value &opt1, const Value &opt2,
     return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), wantSingle, mr);
 }
 
-keel::f64 checkRealParam(const Value &v, keel::i32 argPos, const char *name,
-                         const char *fn, keel::f64 dflt)
+keel::f64 checkRealParam(const Value &v, keel::i32 argPos, keel::StringRef name,
+                         keel::StringRef fn, keel::f64 dflt)
 {
     if (v.isUnset() || v.isEmpty()) return dflt;
     return argcheck::expectedReal(v, argPos, name, fn);

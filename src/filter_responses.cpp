@@ -18,7 +18,7 @@ namespace numkit::signal {
 
 namespace {
 
-bool isStrFlag(const Value &v, const char *target)
+bool isStrFlag(const Value &v, keel::StringRef target)
 {
     return !v.isUnset() && !v.isEmpty() && v.isText() && v.toString().equals_ignore_ascii_case(target);
 }
@@ -39,7 +39,7 @@ struct ParsedFilterArgs {
 };
 
 ParsedFilterArgs parseFilterArgs(const Value &b, const Value &aArg, keel::ArrayRef<const Value *> rest,
-                                 keel::usize defNpts, bool parseTolInsteadOfN, const char *fn,
+                                 keel::usize defNpts, bool parseTolInsteadOfN, keel::StringRef fn,
                                  keel::ArenaTemp &scratch, keel::Allocator *mr)
 {
     ParsedFilterArgs p;

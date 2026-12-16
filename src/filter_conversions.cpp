@@ -21,7 +21,7 @@ namespace numkit::signal {
 
 namespace {
 
-keel::Array<keel::c64> readZpkCoeffs(const Value &v, const char *fn, keel::Allocator *mr)
+keel::Array<keel::c64> readZpkCoeffs(const Value &v, keel::StringRef fn, keel::Allocator *mr)
 {
     if (v.isEmpty()) return keel::Array<keel::c64>(mr);
     if (v.type() != ValueType::COMPLEX && v.type() != ValueType::COMPLEX_SINGLE &&
@@ -55,7 +55,7 @@ void foldGainIntoFirstSection(Value &sos, keel::f64 g)
     }
 }
 
-void requireSos(const Value &sos, const char *fn)
+void requireSos(const Value &sos, keel::StringRef fn)
 {
     if (sos.dims().cols() != 6u || sos.dims().rows() == 0u)
         throw Error(keel::format("{}: sos must be an Lx6 matrix", fn),
@@ -71,7 +71,7 @@ Value complexColOrReal(keel::ArrayRef<keel::c64> v, keel::Allocator *mr)
     return out;
 }
 
-stem::signal::SosOrder parseSosOrder(const Value &v, const char *fn)
+stem::signal::SosOrder parseSosOrder(const Value &v, keel::StringRef fn)
 {
     if (v.isUnset() || v.isEmpty()) return stem::signal::SosOrder::Up;
     if (!v.isText())
@@ -85,7 +85,7 @@ stem::signal::SosOrder parseSosOrder(const Value &v, const char *fn)
                 0, 0, fn, "", keel::format("numkit:{}:invalidOrder", fn));
 }
 
-stem::signal::SosScale parseSosScale(const Value &v, const char *fn)
+stem::signal::SosScale parseSosScale(const Value &v, keel::StringRef fn)
 {
     if (v.isUnset() || v.isEmpty()) return stem::signal::SosScale::None;
     if (!v.isText())
@@ -297,7 +297,7 @@ void sos2zp(const Value &sos, const Value &gArg, keel::MutArrayRef<Value> outs, 
     if (outs.size() > 2u) outs[2] = Value::scalar(res.is_ok() ? res->k : 1.0, mr);
 }
 
-stem::signal::SosOrder parseSosOrder(const Value &v, const char *fn)
+stem::signal::SosOrder parseSosOrder(const Value &v, keel::StringRef fn)
 {
     if (v.isUnset() || v.isEmpty()) return stem::signal::SosOrder::Up;
     if (!v.isText())
@@ -311,7 +311,7 @@ stem::signal::SosOrder parseSosOrder(const Value &v, const char *fn)
                 0, 0, fn, "", keel::format("numkit:{}:invalidOrder", fn));
 }
 
-stem::signal::SosScale parseSosScale(const Value &v, const char *fn)
+stem::signal::SosScale parseSosScale(const Value &v, keel::StringRef fn)
 {
     if (v.isUnset() || v.isEmpty()) return stem::signal::SosScale::None;
     if (!v.isText())

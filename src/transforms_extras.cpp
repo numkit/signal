@@ -67,7 +67,7 @@ void bitrevorder(const Value &x, keel::MutArrayRef<Value> outs, keel::Allocator 
 namespace {
 
 template <typename KernelFn>
-Value runDstCommon(const Value &x, const Value &nArg, const char *fn, KernelFn &&kernel,
+Value runDstCommon(const Value &x, const Value &nArg, keel::StringRef fn, KernelFn &&kernel,
                    keel::Allocator *mr)
 {
     const bool hasN = !nArg.isUnset() && !nArg.isEmpty();

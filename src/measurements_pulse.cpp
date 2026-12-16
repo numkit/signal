@@ -37,7 +37,7 @@ Value colFromArr(keel::ArrayRef<keel::f64> a, keel::Allocator *mr)
 }
 
 void parseFsOrT(const Value *v, keel::usize nx, keel::ArrayRef<keel::f64> &tOut, keel::f64 &fsOut,
-                const char *fn, keel::ArenaTemp &scratch)
+                keel::StringRef fn, keel::ArenaTemp &scratch)
 {
     if (!v || v->isUnset() || v->isEmpty()) {
         tOut = {};
@@ -62,7 +62,7 @@ void parseFsOrT(const Value *v, keel::usize nx, keel::ArrayRef<keel::f64> &tOut,
     fsOut = 0.0;
 }
 
-void applyStateLevelsOpt(const Value &val, stem::signal::PulseOptions &popts, const char *fn,
+void applyStateLevelsOpt(const Value &val, stem::signal::PulseOptions &popts, keel::StringRef fn,
                          keel::ArenaTemp &scratch)
 {
     if (val.isUnset() || val.isEmpty()) return;
@@ -79,7 +79,7 @@ void applyStateLevelsOpt(const Value &val, stem::signal::PulseOptions &popts, co
     popts.high = v[1];
 }
 
-void applyPctRefOpt(const Value &val, stem::signal::PulseOptions &popts, const char *fn,
+void applyPctRefOpt(const Value &val, stem::signal::PulseOptions &popts, keel::StringRef fn,
                     keel::ArenaTemp &scratch)
 {
     if (val.isUnset() || val.isEmpty()) return;
@@ -96,7 +96,7 @@ void applyPctRefOpt(const Value &val, stem::signal::PulseOptions &popts, const c
 }
 
 void evalPulseRiseFallOrSlew(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs,
-                             bool isSlew, bool rising, const char *fn, keel::Allocator *mr)
+                             bool isSlew, bool rising, keel::StringRef fn, keel::Allocator *mr)
 {
     argcheck::checkNargout(outs.size(), 5u, fn);
     argcheck::requireRealFloat(x, fn, "x", 1);
@@ -136,7 +136,7 @@ void evalPulseRiseFallOrSlew(const Value &x, keel::ArrayRef<Value> opts, keel::M
 }
 
 void evalShoot(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs,
-               bool isOver, const char *fn, keel::Allocator *mr)
+               bool isOver, keel::StringRef fn, keel::Allocator *mr)
 {
     argcheck::checkNargout(outs.size(), 3u, fn);
     argcheck::requireRealFloat(x, fn, "x", 1);
@@ -176,7 +176,7 @@ void evalShoot(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Val
 }
 
 void evalPulseTiming(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs,
-                     stem::signal::PulseTimingKind kind, keel::usize maxOuts, const char *fn,
+                     stem::signal::PulseTimingKind kind, keel::usize maxOuts, keel::StringRef fn,
                      keel::Allocator *mr)
 {
     argcheck::checkNargout(outs.size(), maxOuts, fn);

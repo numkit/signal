@@ -208,7 +208,7 @@ BuiltinClass makeIirFilterClass()
     cls.methods.put(keel::String::from("step"), &iirStepImpl);
     cls.methods.put(keel::String::from("reset"), &detail::resetPayloadMethod<IirFilterPayload>);
     cls.methods.put(keel::String::from("release"), &detail::resetPayloadMethod<IirFilterPayload>);
-    cls.methods.put(keel::String::from("clone"), &detail::cloneObjectMethod<kIirClassName>);
+    cls.methods.put(keel::String::from("clone"), &detail::cloneObjectMethod);
     cls.propGet = [](const Value &self, keel::StringRef name, Value &out, CallContext &ctx) -> bool {
         auto *mr = detail::allocOf(ctx);
         const ObjectState *os = objects::stateConst(self);
@@ -244,7 +244,7 @@ BuiltinClass makeFirInterpClass()
     cls.methods.put(keel::String::from("step"), &firInterpStepImpl);
     cls.methods.put(keel::String::from("reset"), &detail::resetPayloadMethod<FirInterpPayload>);
     cls.methods.put(keel::String::from("release"), &detail::resetPayloadMethod<FirInterpPayload>);
-    cls.methods.put(keel::String::from("clone"), &detail::cloneObjectMethod<kFirInterpClassName>);
+    cls.methods.put(keel::String::from("clone"), &detail::cloneObjectMethod);
     cls.propGet = [](const Value &self, keel::StringRef name, Value &out, CallContext &ctx) -> bool {
         auto *mr = detail::allocOf(ctx);
         const ObjectState *os = objects::stateConst(self);

@@ -20,7 +20,7 @@ namespace numkit::signal {
 
 namespace {
 
-void checkSigroiMat(const Value &roi, const char *fn)
+void checkSigroiMat(const Value &roi, keel::StringRef fn)
 {
     argcheck::requireNumericOrLogical(roi, fn, "roi", 1);
     if (roi.dims().ndim() != 2u || roi.dims().cols() != 2u)
@@ -28,7 +28,7 @@ void checkSigroiMat(const Value &roi, const char *fn)
                     0, 0, fn, "", keel::format("numkit:{}:roiCols", fn));
 }
 
-keel::i64 sigroiInt(const Value &v, keel::i32 argNum, const char *name, const char *fn)
+keel::i64 sigroiInt(const Value &v, keel::i32 argNum, keel::StringRef name, keel::StringRef fn)
 {
     return keel::as<keel::i64>(argcheck::expectedInteger(argcheck::expectedReal(v, argNum, name, fn), argNum, name, fn));
 }

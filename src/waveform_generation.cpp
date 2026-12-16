@@ -19,7 +19,7 @@ namespace numkit::signal {
 
 namespace {
 
-keel::f64 carrierArg(const Value &v, keel::i32 argNum, const char *name, const char *fn)
+keel::f64 carrierArg(const Value &v, keel::i32 argNum, keel::StringRef name, keel::StringRef fn)
 {
     if (v.isText() || v.isCell() || v.isStruct())
         throw Error(keel::format("{}: input {} ({}) must be a real scalar (argument is not numeric)", fn, argNum, name),
@@ -46,7 +46,7 @@ Value vcoImpl(const Value &x, keel::f64 fc, keel::f64 range1, keel::f64 fs, keel
     return out;
 }
 
-stem::signal::ModulationMethod parseModMethod(const Value &v, bool allowSsb, const char *fn)
+stem::signal::ModulationMethod parseModMethod(const Value &v, bool allowSsb, keel::StringRef fn)
 {
     if (!v.isText())
         throw Error(keel::format("{}: method must be a string", fn),

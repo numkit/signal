@@ -23,7 +23,7 @@ Value packComplexCol(keel::ArrayRef<keel::c64> v, keel::Allocator *mr)
     return detail::realColIfFlat(v.data(), v.size(), mr);
 }
 
-void emitZpkResult(const keel::Result<stem::signal::ZpkResult> &res, const char *fn,
+void emitZpkResult(const keel::Result<stem::signal::ZpkResult> &res, keel::StringRef fn,
                    keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     if (!res.is_ok()) {
@@ -35,7 +35,7 @@ void emitZpkResult(const keel::Result<stem::signal::ZpkResult> &res, const char 
     if (outs.size() > 2u) outs[2] = Value::scalar(res->k, mr);
 }
 
-void emitSsResult(const keel::Result<stem::signal::StateSpaceResult> &res, const char *fn,
+void emitSsResult(const keel::Result<stem::signal::StateSpaceResult> &res, keel::StringRef fn,
                   keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     if (!res.is_ok()) {
@@ -62,7 +62,7 @@ Value stripLeadingExactZeros(const Value &b, keel::Allocator *mr)
 }
 
 template <class ZpkFn, class SsFn>
-void dispatchLp2x1(const char *fnName, const Value &a, const Value &b, const Value &c, const Value &d,
+void dispatchLp2x1(keel::StringRef fnName, const Value &a, const Value &b, const Value &c, const Value &d,
                    const Value &e, keel::MutArrayRef<Value> outs, ZpkFn &&fn, SsFn &&ssFn, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
@@ -98,7 +98,7 @@ void dispatchLp2x1(const char *fnName, const Value &a, const Value &b, const Val
 }
 
 template <class ZpkFn, class SsFn>
-void dispatchLp2x2(const char *fnName, const Value &a, const Value &b, const Value &c, const Value &d,
+void dispatchLp2x2(keel::StringRef fnName, const Value &a, const Value &b, const Value &c, const Value &d,
                    const Value &e, const Value &f, keel::MutArrayRef<Value> outs,
                    ZpkFn &&fn, SsFn &&ssFn, keel::Allocator *mr)
 {

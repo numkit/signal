@@ -32,7 +32,7 @@ void resolveStftWindow(const Value &win, keel::Array<keel::f64> &out, keel::Aren
     stem::signal::hann_periodic(out.as_mut_ref());
 }
 
-stem::signal::StftRange parseStftRange(keel::StringRef range, const char *fn)
+stem::signal::StftRange parseStftRange(keel::StringRef range, keel::StringRef fn)
 {
     if (range.equals_ignore_ascii_case("twosided")) return stem::signal::StftRange::TwoSided;
     if (range.equals_ignore_ascii_case("onesided")) return stem::signal::StftRange::OneSided;
@@ -41,7 +41,7 @@ stem::signal::StftRange parseStftRange(keel::StringRef range, const char *fn)
                 0, 0, fn, "", keel::format("numkit:{}:badRange", fn));
 }
 
-void parseStftArgs(keel::ArrayRef<Value> opts, const char *fn, bool &fsGiven, keel::f64 &fs,
+void parseStftArgs(keel::ArrayRef<Value> opts, keel::StringRef fn, bool &fsGiven, keel::f64 &fs,
                    Value &window, keel::usize &overlap, keel::usize &fftLength, keel::String &range,
                    keel::String *outTimeDim, keel::String *method, bool *conjSym)
 {
@@ -111,7 +111,7 @@ Value transposeMat2d(const Value &src, keel::Allocator *mr)
     return dst;
 }
 
-bool parseDownrowsFlag(const keel::String &s, const char *fn)
+bool parseDownrowsFlag(const keel::String &s, keel::StringRef fn)
 {
     if (s.equals_ignore_ascii_case("acrosscolumns")) return false;
     if (s.equals_ignore_ascii_case("downrows")) return true;

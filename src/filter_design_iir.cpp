@@ -20,7 +20,7 @@ namespace numkit::signal {
 
 namespace {
 
-keel::i32 extractIirOrder(const Value &v, const char *fn)
+keel::i32 extractIirOrder(const Value &v, keel::StringRef fn)
 {
     if (!v.isScalar()) {
         const Dims &d = v.dims();
@@ -48,7 +48,7 @@ struct IirFlags {
     bool analog = false;
 };
 
-void consumeFlag(const Value &v, IirFlags &flags, bool &ftypeSet, const char *fn)
+void consumeFlag(const Value &v, IirFlags &flags, bool &ftypeSet, keel::StringRef fn)
 {
     if (v.isUnset() || v.isEmpty()) return;
     if (!v.isText())
@@ -65,7 +65,7 @@ void consumeFlag(const Value &v, IirFlags &flags, bool &ftypeSet, const char *fn
                 0, 0, fn, "", keel::format("numkit:{}:invalidFlag", fn));
 }
 
-IirFlags resolveIirFlags(const Value &wn, const Value &f1, const Value &f2, const Value &f3, const char *fn)
+IirFlags resolveIirFlags(const Value &wn, const Value &f1, const Value &f2, const Value &f3, keel::StringRef fn)
 {
     IirFlags flags;
     bool ftypeSet = false;
@@ -92,7 +92,7 @@ void validateWnSize(stem::signal::FilterType ftype, keel::ArrayRef<keel::f64> wn
 }
 
 template <class TfFn, class ZpkFn, class SsFn>
-void emitIirDesign(const char *fn, TfFn &&tfFn, ZpkFn &&zpkFn, SsFn &&ssFn,
+void emitIirDesign(keel::StringRef fn, TfFn &&tfFn, ZpkFn &&zpkFn, SsFn &&ssFn,
                      keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     if (outs.size() >= 4u) {
@@ -137,7 +137,7 @@ bool isCellOption(const Value &v)
     return s == "cell";
 }
 
-void emitOrderResult(const keel::Result<stem::signal::OrderResult> &res, const char *fn,
+void emitOrderResult(const keel::Result<stem::signal::OrderResult> &res, keel::StringRef fn,
                      keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     if (!res.is_ok())
@@ -151,7 +151,7 @@ void emitOrderResult(const keel::Result<stem::signal::OrderResult> &res, const c
 }
 
 void validateOrdSpecs(keel::ArrayRef<keel::f64> wp, keel::ArrayRef<keel::f64> ws,
-                      keel::f64 rp, keel::f64 rs, const char *fn)
+                      keel::f64 rp, keel::f64 rs, keel::StringRef fn)
 {
     if (!((wp.size() == 1u && ws.size() == 1u) || (wp.size() == 2u && ws.size() == 2u)))
         throw Error("ord: Wp and Ws must both be scalar or both 2-vectors");
@@ -320,7 +320,7 @@ void kaiserord(const Value &fArg, const Value &aArg, const Value &devArg, const 
 
     auto res = stem::signal::kaiserord(fv, coerce::viewDouble(aArg, scratch), coerce::viewDouble(devArg, scratch), fs, scratch.allocator());
     const stem::signal::KaiserOrdResult r = res.is_ok() ? keel::move(*res) : stem::signal::KaiserOrdResult(scratch.allocator());
-    const char *ft = "low";
+    keel::StringRef ft = "low";
     if (r.ftype == stem::signal::KaiserBandType::High) ft = "high";
     else if (r.ftype == stem::signal::KaiserBandType::Stop) ft = "stop";
     else if (r.ftype == stem::signal::KaiserBandType::Dc0) ft = "DC-0";

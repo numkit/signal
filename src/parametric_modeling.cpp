@@ -20,7 +20,7 @@ namespace numkit::signal {
 namespace {
 
 template <typename Fn>
-Value mapParamVector(const Value &in, const char *fn, Fn &&kernel, keel::Allocator *mr)
+Value mapParamVector(const Value &in, keel::StringRef fn, Fn &&kernel, keel::Allocator *mr)
 {
     if (in.isComplex())
         throw Error(keel::format("{}: input must be real", fn),
@@ -39,7 +39,7 @@ Value mapParamVector(const Value &in, const char *fn, Fn &&kernel, keel::Allocat
 
 template <typename RealFn, typename CplxFn>
 void runArCovMethod(const Value &x, const Value &pVal, keel::MutArrayRef<Value> outs,
-                    const char *fn, RealFn &&realKernel, CplxFn &&cplxKernel, keel::Allocator *mr)
+                    keel::StringRef fn, RealFn &&realKernel, CplxFn &&cplxKernel, keel::Allocator *mr)
 {
     argcheck::checkNargout(outs.size(), 2u, fn);
     const keel::i32 p = argcheck::expectedPositiveInteger(argcheck::expectedReal(pVal, 2, "p", fn), 2, "p", fn);
@@ -65,7 +65,7 @@ void runArCovMethod(const Value &x, const Value &pVal, keel::MutArrayRef<Value> 
 
 template <typename RealFn, typename ComplexFn>
 void runInvFreq(const Value &H, const Value &w, const Value &nbVal, const Value &naVal,
-                keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, const char *fn,
+                keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::StringRef fn,
                 RealFn &&realKernel, ComplexFn &&cplxKernel, keel::Allocator *mr)
 {
     argcheck::checkNargout(outs.size(), 2u, fn);
@@ -387,7 +387,7 @@ namespace {
 
 template <typename FnVec, typename FnCorrReal, typename FnCorrCplx>
 void runSubspaceImpl(const Value &x, const Value &pVal, keel::ArrayRef<Value> opts,
-                     keel::MutArrayRef<Value> outs, const char *fn, FnVec &&fnVec,
+                     keel::MutArrayRef<Value> outs, keel::StringRef fn, FnVec &&fnVec,
                      FnCorrReal &&fnCorrR, FnCorrCplx &&fnCorrC, keel::Allocator *mr)
 {
     argcheck::checkNargout(outs.size(), 2u, fn);

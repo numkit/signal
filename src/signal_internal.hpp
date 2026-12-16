@@ -52,16 +52,15 @@ void resetPayloadMethod(Value &self, keel::ArrayRef<Value>, keel::usize,
     if (!outs.empty()) outs[0] = Value();
 }
 
-template <const char *ClassName>
-void cloneObjectMethod(Value &self, keel::ArrayRef<Value>, keel::usize,
-                       keel::MutArrayRef<Value> outs, CallContext &ctx)
+inline void cloneObjectMethod(Value &self, keel::ArrayRef<Value>, keel::usize,
+                              keel::MutArrayRef<Value> outs, CallContext &ctx)
 {
     keel::Allocator *mr = allocOf(ctx);
     if (const ObjectState *os = numkit::objects::stateConst(self))
-        outs[0] = numkit::objects::create(ClassName, os->deepCopy(mr), true, mr);
+        outs[0] = numkit::objects::create(numkit::objects::classNameRef(self), os->deepCopy(mr), true, mr);
 }
 
-inline keel::Array<keel::f64> readPolyAsDouble(const Value &p, const char *fn, keel::Allocator *mr)
+inline keel::Array<keel::f64> readPolyAsDouble(const Value &p, keel::StringRef fn, keel::Allocator *mr)
 {
     argcheck::ArgVoice voice;
     voice.notReal = "complex";
@@ -74,7 +73,7 @@ inline keel::Array<keel::f64> readPolyAsDouble(const Value &p, const char *fn, k
     return numkit::coerce::toDoubleArray(p, mr);
 }
 
-inline keel::Array<keel::c64> readVecAsComplex(const Value &v, const char *fn, keel::Allocator *mr)
+inline keel::Array<keel::c64> readVecAsComplex(const Value &v, keel::StringRef fn, keel::Allocator *mr)
 {
     if (!v.dims().isVector() && !v.isScalar() && !v.isEmpty())
         throw Error(keel::format("{}: argument must be a vector", fn),

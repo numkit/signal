@@ -21,7 +21,7 @@ namespace numkit::signal {
 
 namespace {
 
-keel::i32 parseSignalDim(const Value &dimVal, const Value &x, const char *fn)
+keel::i32 parseSignalDim(const Value &dimVal, const Value &x, keel::StringRef fn)
 {
     const keel::i32 dim = (!dimVal.isUnset() && !dimVal.isEmpty()) ? argcheck::dimArg(dimVal, fn) : 0;
     return numkit::resolveDim(x, dim, fn);
@@ -35,7 +35,7 @@ Value magWorkIfComplex(const Value &x, keel::ArenaTemp &scratch)
     return work;
 }
 
-bool matchTextCi(const Value &v, const char *lit)
+bool matchTextCi(const Value &v, keel::StringRef lit)
 {
     return v.isText() && v.toString().equals_ignore_ascii_case(lit);
 }

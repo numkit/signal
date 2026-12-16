@@ -42,7 +42,7 @@ Value mapDbTransform(const Value &x, FnReal &&fnReal, FnCplx &&fnCplx, keel::All
     return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), isSingle, mr);
 }
 
-void requireNonNegRealForPower(const Value &x, const char *fn, const char *errId, keel::Allocator *mr)
+void requireNonNegRealForPower(const Value &x, keel::StringRef fn, keel::StringRef errId, keel::Allocator *mr)
 {
     if (!x.isNumeric() || x.isComplex())
         throw Error(keel::format("{}: input must be real non-negative numeric", fn),

@@ -17,7 +17,7 @@ namespace numkit::signal {
 
 namespace {
 
-keel::i32 parseFirOrder(const Value &v, keel::i32 argNum, const char *name, const char *fn)
+keel::i32 parseFirOrder(const Value &v, keel::i32 argNum, keel::StringRef name, keel::StringRef fn)
 {
     const keel::f64 n = argcheck::expectedReal(v, argNum, name, fn);
     if (n != keel::floor(n)) {
@@ -43,7 +43,7 @@ void classifyFir1Opt(const Value &v, keel::String &type, Value &window, bool &sc
     }
 }
 
-stem::signal::FirFtype parseFirFtype(const Value &v, const char *fn)
+stem::signal::FirFtype parseFirFtype(const Value &v, keel::StringRef fn)
 {
     if (v.isUnset() || v.isEmpty()) return stem::signal::FirFtype::Standard;
     keel::String fl = v.toString();

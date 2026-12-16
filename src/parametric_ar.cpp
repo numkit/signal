@@ -20,7 +20,7 @@ namespace numkit::signal {
 
 namespace {
 
-keel::i32 validateArOrder(const Value &x, const Value &pVal, const char *fn)
+keel::i32 validateArOrder(const Value &x, const Value &pVal, keel::StringRef fn)
 {
     const bool isMat = (x.dims().rows() > 1u && x.dims().cols() > 1u);
     const keel::usize sigLen = isMat ? x.dims().rows() : x.numel();
@@ -372,7 +372,7 @@ namespace {
 
 template <typename FnReal, typename FnCplx>
 void runArPsdImpl(const Value &x, const Value &orderVal, keel::ArrayRef<Value> opts,
-                  keel::MutArrayRef<Value> outs, const char *fn, FnReal &&fnReal,
+                  keel::MutArrayRef<Value> outs, keel::StringRef fn, FnReal &&fnReal,
                   FnCplx &&fnCplx, keel::Allocator *mr)
 {
     argcheck::checkNargin(2u + opts.size(), 2u, 8u, fn);

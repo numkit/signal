@@ -27,17 +27,17 @@ keel::String toLowerText(const Value &v)
     return s;
 }
 
-[[noreturn]] void fail(const char *fn, const char *msg, const char *id)
+[[noreturn]] void fail(keel::StringRef fn, keel::StringRef msg, keel::StringRef id)
 {
     throw Error(keel::format("{}: {}", fn, msg), 0, 0, fn, "", id);
 }
 
-[[noreturn]] void failFmt(const char *fn, const keel::String &msg, const char *id)
+[[noreturn]] void failFmt(keel::StringRef fn, const keel::String &msg, keel::StringRef id)
 {
     throw Error(keel::format("{}: {}", fn, msg), 0, 0, fn, "", id);
 }
 
-keel::f64 requirePosScalar(const Value &v, const char *fn, const char *arg, const char *id)
+keel::f64 requirePosScalar(const Value &v, keel::StringRef fn, keel::StringRef arg, keel::StringRef id)
 {
     if (!v.isNumeric() || v.isComplex() || v.numel() != 1u)
         failFmt(fn, keel::format("{} must be a real positive scalar", arg), id);
@@ -47,7 +47,7 @@ keel::f64 requirePosScalar(const Value &v, const char *fn, const char *arg, cons
     return x;
 }
 
-keel::f64 requireNonNegScalar(const Value &v, const char *fn, const char *arg, const char *id)
+keel::f64 requireNonNegScalar(const Value &v, keel::StringRef fn, keel::StringRef arg, keel::StringRef id)
 {
     if (!v.isNumeric() || v.isComplex() || v.numel() != 1u)
         failFmt(fn, keel::format("{} must be a real non-negative scalar", arg), id);
@@ -57,7 +57,7 @@ keel::f64 requireNonNegScalar(const Value &v, const char *fn, const char *arg, c
     return x;
 }
 
-keel::i32 requirePosIntScalar(const Value &v, const char *fn, const char *arg)
+keel::i32 requirePosIntScalar(const Value &v, keel::StringRef fn, keel::StringRef arg)
 {
     const keel::f64 x = requirePosScalar(v, fn, arg, "numkit:signal:badHarmonicCount");
     if (keel::floor(x) != x || x > 1e6)
@@ -65,13 +65,13 @@ keel::i32 requirePosIntScalar(const Value &v, const char *fn, const char *arg)
     return keel::as<keel::i32>(x);
 }
 
-void throwOnStemError(const keel::Error &err, const char *fn, const char *id)
+void throwOnStemError(const keel::Error &err, keel::StringRef fn, keel::StringRef id)
 {
     if (!err.is_ok()) fail(fn, "invalid input arguments", id);
 }
 
 template <typename ResultT>
-ResultT unwrapOrThrow(keel::Result<ResultT> &&r, const char *fn, const char *id)
+ResultT unwrapOrThrow(keel::Result<ResultT> &&r, keel::StringRef fn, keel::StringRef id)
 {
     if (!r.is_ok()) fail(fn, "invalid input arguments", id);
     return keel::move(*r);
@@ -96,7 +96,7 @@ struct BandSpecArgs {
 };
 
 BandSpecArgs parseBandSpec(const Value &x, const Value &a2, const Value &a3, const Value &a4,
-                           const Value &a5, const char *fn)
+                           const Value &a5, keel::StringRef fn)
 {
     argcheck::requireRealFloat(x, fn, "x", 1, argcheck::Attr::None, detail::kInputRealVoice);
     const Value *raw[4] = {&a2, &a3, &a4, &a5};
@@ -127,7 +127,7 @@ BandSpecArgs parseBandSpec(const Value &x, const Value &a2, const Value &a3, con
     return out;
 }
 
-void parseOptionalFreqRange(const Value *fr, bool isPsd, keel::f64 fs, const char *fn,
+void parseOptionalFreqRange(const Value *fr, bool isPsd, keel::f64 fs, keel::StringRef fn,
                             keel::ArenaTemp &scratch, keel::Optional<keel::f64> &fLo,
                             keel::Optional<keel::f64> &fHi)
 {
@@ -162,7 +162,7 @@ struct DistArgs {
 };
 
 DistArgs parseDistortion(const Value &x, const Value &a2, const Value &a3, const Value &a4,
-                         const Value &a5, const Value &a6, const char *fn, bool allowPsd,
+                         const Value &a5, const Value &a6, keel::StringRef fn, bool allowPsd,
                          bool allowPower, bool allowAliased, bool allowNHarm, bool allowMsd)
 {
     argcheck::requireRealFloat(x, fn, "x", 1, argcheck::Attr::None, detail::kInputRealVoice);
@@ -276,7 +276,7 @@ void writeBwOuts(keel::f64 bw, keel::f64 flo, keel::f64 fhi, keel::f64 pwr,
 
 template <typename PsdFn, typename TimeFn>
 void evalMeanMedFreq(const Value &x, const Value &a2, const Value &a3, const Value &a4,
-                     const char *fn, PsdFn &&psdFn, TimeFn &&timeFn,
+                     keel::StringRef fn, PsdFn &&psdFn, TimeFn &&timeFn,
                      keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     argcheck::checkNargout(outs.size(), 2u, fn);

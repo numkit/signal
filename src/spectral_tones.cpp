@@ -24,7 +24,7 @@ stem::signal::PspectrumOptions validateAndBuildPspecOpts(
     const Value &x, const Value &fsOrT, stem::signal::PspectrumMode mode,
     keel::f64 leakage, keel::f64 overlapPct, keel::f64 timeRes,
     keel::f64 fmin, keel::f64 fmax, bool hasTwoSided, bool twoSided,
-    const char *caller, keel::ArenaTemp &scratch)
+    keel::StringRef caller, keel::ArenaTemp &scratch)
 {
     argcheck::requireFloat(x, caller, "x", 1);
     if (x.isEmpty() || x.numel() < 2u)
@@ -113,7 +113,7 @@ void runInstBatch(const Value &x, const stem::signal::PspectrumOptions &kopts,
     }
 }
 
-void parseFreqLimitsVal(const Value &val, const char *caller, keel::f64 &fmin, keel::f64 &fmax)
+void parseFreqLimitsVal(const Value &val, keel::StringRef caller, keel::f64 &fmin, keel::f64 &fmax)
 {
     if (!val.isNumeric() || val.isComplex() || val.numel() != 2u)
         throw Error(keel::format("{}: 'FrequencyLimits' must be a 2-element real numeric vector", caller),
@@ -129,7 +129,7 @@ void parseFreqLimitsVal(const Value &val, const char *caller, keel::f64 &fmin, k
 
 template <typename TfdFn>
 void runTfdInst(const Value &p, const Value &fArg, const Value &tArg, keel::f64 fmin, keel::f64 fmax,
-                const char *fn, TfdFn &&kernel, keel::MutArrayRef<Value> outs,
+                keel::StringRef fn, TfdFn &&kernel, keel::MutArrayRef<Value> outs,
                 keel::ArenaTemp &scratch, keel::Allocator *mr)
 {
     argcheck::requireRealFloat(p, fn, "p", 1);
@@ -373,7 +373,7 @@ void instbw(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value>
 
 template <typename TfdFn>
 void runTfdInst(const Value &p, const Value &fArg, const Value &tArg, keel::f64 fmin, keel::f64 fmax,
-                const char *fn, TfdFn &&kernel, keel::MutArrayRef<Value> outs,
+                keel::StringRef fn, TfdFn &&kernel, keel::MutArrayRef<Value> outs,
                 keel::ArenaTemp &scratch, keel::Allocator *mr)
 {
     argcheck::requireRealFloat(p, fn, "p", 1);

@@ -25,13 +25,13 @@ namespace {
 
 constexpr keel::f64 kDefaultFs = keel::kTau;
 
-keel::usize checkPosIntOpt(const Value &v, keel::i32 pos, const char *name, const char *fn)
+keel::usize checkPosIntOpt(const Value &v, keel::i32 pos, keel::StringRef name, keel::StringRef fn)
 {
     return keel::as<keel::usize>(
         argcheck::expectedPositiveInteger(argcheck::expectedReal(v, pos, name, fn), pos, name, fn));
 }
 
-keel::usize checkNonnegIntOpt(const Value &v, keel::i32 pos, const char *name, const char *fn)
+keel::usize checkNonnegIntOpt(const Value &v, keel::i32 pos, keel::StringRef name, keel::StringRef fn)
 {
     const keel::i32 n = argcheck::expectedInteger(argcheck::expectedReal(v, pos, name, fn), pos, name, fn);
     if (n < 0)
@@ -41,7 +41,7 @@ keel::usize checkNonnegIntOpt(const Value &v, keel::i32 pos, const char *name, c
 }
 
 keel::Array<keel::f64> resolveWelchWindow(const Value &window, keel::usize nx, keel::i32 pos,
-                                          const char *fn, keel::Allocator *alloc)
+                                          keel::StringRef fn, keel::Allocator *alloc)
 {
     if (!window.isUnset() && !window.isEmpty()) {
         if (window.numel() == 1u) {
@@ -105,7 +105,7 @@ struct WelchCommonArgs {
     keel::String estStr;
 };
 
-WelchCommonArgs parseWelchCommon(keel::ArrayRef<Value> opts, const char *fn, keel::usize firstPos,
+WelchCommonArgs parseWelchCommon(keel::ArrayRef<Value> opts, keel::StringRef fn, keel::usize firstPos,
                                  bool allowFvec, bool allowEst, bool allowMimo)
 {
     WelchCommonArgs a;
@@ -151,7 +151,7 @@ WelchCommonArgs parseWelchCommon(keel::ArrayRef<Value> opts, const char *fn, kee
     return a;
 }
 
-stem::signal::StftRange resolveRange(const WelchCommonArgs &a, bool isCplx, bool hasFvec, const char *fn)
+stem::signal::StftRange resolveRange(const WelchCommonArgs &a, bool isCplx, bool hasFvec, keel::StringRef fn)
 {
     if (isCplx && a.fOne)
         throw Error(keel::format("{}: 'onesided' is invalid for complex inputs", fn),
@@ -162,7 +162,7 @@ stem::signal::StftRange resolveRange(const WelchCommonArgs &a, bool isCplx, bool
     return (isCplx || hasFvec) ? stem::signal::StftRange::TwoSided : stem::signal::StftRange::OneSided;
 }
 
-void resolveCrossDims(const Value &x, const Value &y, const WelchCommonArgs &a, const char *fn,
+void resolveCrossDims(const Value &x, const Value &y, const WelchCommonArgs &a, keel::StringRef fn,
                       keel::ArenaTemp &scratch, keel::Array<keel::f64> &win,
                       keel::usize &nx, keel::usize &mx, keel::usize &py,
                       keel::usize &noverlap, keel::usize &nfftEff, keel::usize &nOut,

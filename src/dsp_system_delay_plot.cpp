@@ -120,7 +120,7 @@ BuiltinClass makeVarFracDelayClass()
     cls.methods.put(keel::String::from("step"), &vfdStepImpl);
     cls.methods.put(keel::String::from("reset"), &detail::resetPayloadMethod<VarFracDelayPayload>);
     cls.methods.put(keel::String::from("release"), &detail::resetPayloadMethod<VarFracDelayPayload>);
-    cls.methods.put(keel::String::from("clone"), &detail::cloneObjectMethod<kVfdClassName>);
+    cls.methods.put(keel::String::from("clone"), &detail::cloneObjectMethod);
     cls.propGet = [](const Value &self, keel::StringRef name, Value &out, CallContext &ctx) -> bool {
         auto *mr = detail::allocOf(ctx);
         const ObjectState *os = objects::stateConst(self);
@@ -227,7 +227,7 @@ BuiltinClass makeArrayPlotClass()
     cls.methods.put(keel::String::from("step"), &arrayPlotStepImpl);
     cls.methods.put(keel::String::from("reset"), &detail::resetPayloadMethod<ArrayPlotPayload>);
     cls.methods.put(keel::String::from("release"), &detail::resetPayloadMethod<ArrayPlotPayload>);
-    cls.methods.put(keel::String::from("clone"), &detail::cloneObjectMethod<kArrayPlotClassName>);
+    cls.methods.put(keel::String::from("clone"), &detail::cloneObjectMethod);
     cls.propGet = [](const Value &self, keel::StringRef name, Value &out, CallContext &ctx) -> bool {
         auto *mr = detail::allocOf(ctx);
         const ObjectState *os = objects::stateConst(self);
