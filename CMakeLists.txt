@@ -35,7 +35,7 @@ if(NOT TARGET numkit_value)
     endif()
 endif()
 
-if(NOT TARGET numkit_value_c AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../value/src/c_api.cpp")
+if(NOT EMSCRIPTEN AND NOT NUMKIT_STATIC_PLUGINS AND NOT TARGET numkit_value_c AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../value/src/c_api.cpp")
     add_library(numkit_value_c SHARED "${CMAKE_CURRENT_SOURCE_DIR}/../value/src/c_api.cpp")
     add_library(numkit::value_c ALIAS numkit_value_c)
     target_compile_definitions(numkit_value_c PRIVATE NUMKIT_VALUE_C_BUILD=1)
@@ -180,24 +180,45 @@ set(SIGNAL_SOURCES
     src/windows.cpp
 )
 
-# Shared plugin module
-add_library(numkit_signal SHARED ${SIGNAL_SOURCES})
-add_library(numkit::signal ALIAS numkit_signal)
+if(EMSCRIPTEN OR NUMKIT_STATIC_PLUGINS)
+    list(REMOVE_ITEM SIGNAL_SOURCES src/c_api.cpp)
+    add_library(numkit_signal STATIC ${SIGNAL_SOURCES})
+    add_library(numkit::signal ALIAS numkit_signal)
+    target_compile_definitions(numkit_signal
+        PUBLIC NUMKIT_SIGNAL_STATIC=1
+        PRIVATE NUMKIT_PLUGIN_BUILD=1 NUMKIT_STATIC_PLUGIN=1
+    )
+    target_include_directories(numkit_signal
+        PUBLIC
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+            $<INSTALL_INTERFACE:include>
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+    target_link_libraries(numkit_signal
+        PUBLIC numkit_value numkit_sys numkit_dsp
+        PRIVATE stem::signal stem::poly stem::specfun
+    )
+else()
+    # Shared plugin module
+    add_library(numkit_signal SHARED ${SIGNAL_SOURCES})
+    add_library(numkit::signal ALIAS numkit_signal)
 
-target_compile_definitions(numkit_signal PRIVATE NUMKIT_PLUGIN_BUILD=1)
+    target_compile_definitions(numkit_signal PRIVATE NUMKIT_PLUGIN_BUILD=1)
 
-target_include_directories(numkit_signal
-    PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<INSTALL_INTERFACE:include>
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/src
-)
+    target_include_directories(numkit_signal
+        PUBLIC
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+            $<INSTALL_INTERFACE:include>
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
 
-target_link_libraries(numkit_signal
-    PUBLIC numkit_value numkit_sys numkit_dsp numkit_value_c
-    PRIVATE stem::signal stem::poly stem::specfun
-)
+    target_link_libraries(numkit_signal
+        PUBLIC numkit_value numkit_sys numkit_dsp numkit_value_c
+        PRIVATE stem::signal stem::poly stem::specfun
+    )
+endif()
 if(NUMKIT_WITH_SIMD)
     target_compile_definitions(numkit_signal PUBLIC NUMKIT_WITH_SIMD=1)
 endif()
