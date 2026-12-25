@@ -98,7 +98,7 @@ Value runFwhtCommon(const Value &x, const Value &nArg, const Value &orderingArg,
 {
     const auto ord = parseFwhtOrdering(orderingArg, fn);
     const auto &d = x.dims();
-    if (d.ndim() > 2u)
+    if (d.ndim() > 2)
         throw Error("fwht: input must be a vector or matrix", 0, 0, fn, "", "numkit:fwht:notMatrix");
     if (x.numel() == 0u) return Value::matrix(0u, 0u, ValueType::DOUBLE, mr);
 

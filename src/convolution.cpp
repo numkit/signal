@@ -101,7 +101,7 @@ Value xcorr2(const Value &a, const Value &bArg, keel::Allocator *mr)
     const Value &b = bArg.isUnset() ? a : bArg;
     argcheck::requireNumericOrLogical(a, "xcorr2", "A", 1);
     argcheck::requireNumericOrLogical(b, "xcorr2", "B", 2);
-    if (a.dims().ndim() > 2u || b.dims().ndim() > 2u)
+    if (a.dims().ndim() > 2 || b.dims().ndim() > 2)
         throw Error("xcorr2: N-D arrays are not supported", 0, 0, "xcorr2", "", "numkit:xcorr2:nd");
 
     const bool anySingle = (a.type() == ValueType::SINGLE) || (b.type() == ValueType::SINGLE);
@@ -135,7 +135,7 @@ Value xcorr2(const Value &a, const Value &bArg, keel::Allocator *mr)
 
 Value finddelay(const Value &x, const Value &y, const Value &maxlagArg, keel::Allocator *mr)
 {
-    if (x.dims().ndim() > 2u || y.dims().ndim() > 2u)
+    if (x.dims().ndim() > 2 || y.dims().ndim() > 2)
         throw Error("finddelay: inputs must be at most 2-D", 0, 0, "finddelay", "", "numkit:finddelay:expected2D");
     const bool hasMaxlag = !maxlagArg.isUnset() && !maxlagArg.isEmpty();
     keel::i64 maxLag = 0;

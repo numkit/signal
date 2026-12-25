@@ -30,7 +30,7 @@ stem::signal::PspectrumOptions validateAndBuildPspecOpts(
     if (x.isEmpty() || x.numel() < 2u)
         throw Error(keel::format("{}: input signal X must have at least 2 samples", caller),
                     0, 0, caller, "", keel::format("numkit:{}:invalidSignal", caller));
-    if (x.dims().ndim() > 2u)
+    if (x.dims().ndim() > 2)
         throw Error(keel::format("{}: input signal X must be a vector or 2-D matrix", caller),
                     0, 0, caller, "", keel::format("numkit:{}:expected2D", caller));
     if (!keel::is_finite(leakage) || leakage < 0.0 || leakage > 1.0)
@@ -135,7 +135,7 @@ void runTfdInst(const Value &p, const Value &fArg, const Value &tArg, keel::f64 
     argcheck::requireRealFloat(p, fn, "p", 1);
     argcheck::requireRealFloat(fArg, fn, "f", 2);
     argcheck::requireRealFloat(tArg, fn, "t", 3);
-    if (p.dims().ndim() != 2u || fArg.numel() != p.dims().rows() || tArg.numel() != p.dims().cols())
+    if (p.dims().ndim() != 2 || fArg.numel() != p.dims().rows() || tArg.numel() != p.dims().cols())
         throw Error(keel::format("{}: P dimensions must match F and T", fn),
                     0, 0, fn, "", keel::format("numkit:{}:badTfdDims", fn));
     const auto pv = coerce::viewDouble(p, scratch);
@@ -379,7 +379,7 @@ void runTfdInst(const Value &p, const Value &fArg, const Value &tArg, keel::f64 
     argcheck::requireRealFloat(p, fn, "p", 1);
     argcheck::requireRealFloat(fArg, fn, "f", 2);
     argcheck::requireRealFloat(tArg, fn, "t", 3);
-    if (p.dims().ndim() != 2u || fArg.numel() != p.dims().rows() || tArg.numel() != p.dims().cols())
+    if (p.dims().ndim() != 2 || fArg.numel() != p.dims().rows() || tArg.numel() != p.dims().cols())
         throw Error(keel::format("{}: P dimensions must match F and T", fn),
                     0, 0, fn, "", keel::format("numkit:{}:badTfdDims", fn));
     const auto pv = coerce::viewDouble(p, scratch);

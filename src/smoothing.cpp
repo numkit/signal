@@ -219,7 +219,7 @@ Value sgolayfilt(const Value &x, const Value &orderArg, const Value &framelenArg
         throw Error("sgolayfilt: complex inputs are not supported",
                     0, 0, "sgolayfilt", "", "numkit:sgolayfilt:complex");
     const auto &d = x.dims();
-    if (d.ndim() > 2u)
+    if (d.ndim() > 2)
         throw Error("sgolayfilt: N-D (>2) inputs are not supported",
                     0, 0, "sgolayfilt", "", "numkit:sgolayfilt:ndims");
 

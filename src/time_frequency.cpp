@@ -312,7 +312,7 @@ void stft(const Value &x, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> o
 {
     argcheck::checkNargout(outs.size(), 3u, "stft");
     argcheck::requireFloat(x, "stft", "x", 1);
-    if (x.dims().ndim() > 2u)
+    if (x.dims().ndim() > 2)
         throw Error("stft: X must be two-dimensional", 0, 0, "stft", "", "numkit:stft:expected2D");
 
     bool fsGiven = false;
